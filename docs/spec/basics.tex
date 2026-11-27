@@ -1,0 +1,132 @@
+\newpage
+\chapter{Basics}
+
+\section{One-definition rule}
+\para Each of the following terms is termed a definable item.
+\subpara a class type
+\subpara a function
+\subpara a variable
+\subpara an enumeration type
+
+\para No program should shall contain more than one definition of any definable item.
+
+\para Whenever you read \textit{<???>} in this specification it means something is undecided. You may make suggestions.
+
+\section{Source file and Imports}
+\para You point your build system at a single file. That is your main file.
+\para The main file may import any number of other files or libraries.
+\para All files may import more things.
+\para Importing a file adds that file to the compilation context of the project.
+
+\begin{verbatim}
+Instead of having "translation units" we have only a single unit of compilation, the
+entire program. You add libraries (with interfaces) or additional source files.
+This is not C #include. It adds that file to the context and compiles it.
+Your program decides what files are imported.
+\end{verbatim}
+
+\para Example program
+\begin{verbatim}
+// includes other source file / library
+#import <std>
+
+fn main(i32 argc, char* argv[]) -> i32 {
+    return 0;
+}
+    
+\end{verbatim}
+
+
+\para a function declaration generally looks like this
+\begin{verbatim}
+fn foo(i32 x) -> i32;
+\end{verbatim}
+\para Qualifiers go infront of declarations.
+\begin{verbatim}
+export fn foo(i32 x) -> i32;
+\end{verbatim}
+\para Attributes go after the declaration.
+\begin{verbatim}
+fn foo(i32 x) -> i32 : <???> ;
+\end{verbatim}
+
+\para A function definition is a scope replacing the semicolon on a function declaration.
+
+
+\section{Declaration}
+
+
+
+
+\para The term "function" refers to a standalone executable function, like it is defined in C++.
+\para The term "method" refers to a function with a first parameter "this"
+
+\section{Object Model}
+\para Every "thing" in this language is an object. If you have an i32 on the stack, thats an object.
+\para The lifetime of an object is dependent on the scope block it is in, or if dynamically allocated on when it is destructed.
+\para Memory must not be interpreted as any type, except u08, unless it has that effective type.
+
+
+\para Constructors and destructors look the same, except a destructor is prefixed with a \textit{~}. 
+\para A class may have any amount of overloaded constructors. 
+\para A class may only have a single declared and defined destructor.
+\para Any constructor or \textit{operator Foo} may have the \textit{implicit} attribute
+\
+\begin{verbatim}
+    class Foo {
+        fn Foo(var Foo& this);       // Constructor (no args)
+        fn Foo(var Foo& this, i32 x) // Constructor (with args)
+        fn Foo(var Foo& this, const Foo& other) : implicit; // implicit copy constructor
+        fn Foo(var Foo& this, Foo other); // move constructor
+        fn Foo(var Foo& this, )
+        fn ~Foo();                   // Destructor
+    };
+\end{verbatim}
+
+\section{Memory Model}
+\para Every piece of memory has an effective type which must be respected.
+\subpara Memory allocated on the stack must never be interpreted as another type as its own, sans inheritance.
+\subpara The effective type of stack variables never changes.
+\subpara Memory allocated dynamically has effective type of \textit{void*}. It gets it effective type on the first write. It may change effective type during its lifetime. You are never allowed to interpret memory in a way where the effective type is not respected, sans inheritance.
+
+
+\section{Relocation}
+\para Any mutable identity can be relocated using the prefix operator \texttt{\$}.
+\para Relocation is destructive.
+\para Because there is no default implicit copy in this language and moves are destructive, this means that a move constructor actually takes a value argument.
+\begin{verbatim}
+i32 x = 5;
+i32 y = $x;
+// print(x)
+// ill formed: x has been moved from
+\end{verbatim}
+
+\para A \textit{const} qualified variable may be moved if an appropiate constructor is defined.
+\para The compiler shall implement a constructor with `const Foo` parameter when there is no user defined move constructor.
+\para When there is a user defined move constructor that takes a non const value, the const overload must be disabled, but may be overloaded aswell.
+\begin{verbatim}
+class Foo {
+    Foo(Foo other) = default;
+    Foo(const Foo other) = default;
+}
+\end{verbatim}
+
+\para Constness promises that the object is not mutated, not that it doesnt change location.
+
+\para A type qualified with \textit{const} shall be immutable. However it shall be moveable, if the other rules are matched.
+\para A variable declared in a scope outside of a while / for (or any of the sort) is immovable, but not immutable.
+\begin{verbatim}
+    Foo foo;
+    while (true) {
+        // $foo;
+        // ill formed : foo is immovable
+    }
+\end{verbatim}
+
+\section{Mutable Access}
+Mutable access in this language is a little bit different. You do not get implicit mutable access, you need to use the prefix operator \textit{@}.
+\para The \textit{@} operator is a prefix operator which allows mutating a non const object.
+\para If the object is const, \textit{@} does not override it, and only gives you const access.
+\para There needs to be a rule that allows implicit mutation inline. \textit{foo = Foo();} should not require an \textit{@}. The \textit{@} is intended to make mutating function calls apparent.
+
+
