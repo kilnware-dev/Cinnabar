@@ -1,0 +1,22 @@
+\chapter{Proposed Additions}
+
+\para This chapter will share some of the ideas for this language and will be added to the specification at a later date.
+
+
+
+
+\section{Error Handling}
+None of this is written in stone.
+
+\para There should be labels with parameters and overload resolution
+\begin{codeblock}
+fn A() {
+    goto B(5);
+    return;
+B(i32 a):
+}
+\end{codeblock}
+
+\para Tagged unions can be declared like \code{A | B | C}. You can use \code{void} to have an empty tagged union.
+\para You can check tagged unions by using a boolean operator with a type such as \code{if (a == B)} where a is a variable and B is a type.
+\para The compiler should find every possible way a union can be used, and give access like it. So a \code{Result | Error} becomes a \code{Result} after you checked it, if the if block returns.

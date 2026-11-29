@@ -1,0 +1,112 @@
+
+
+
+
+
+\chapter{Tools}
+
+\begin{verbatim}
+Just for your info:
+The official compiler is called catalyst.
+The official builder is called crucible.
+\end{verbatim}
+
+
+
+\section{Compiler}
+
+\para The \defterm{compiler} is a daemon, i.e. a persistent
+process.
+
+
+
+
+\section{Builder}
+
+
+
+\para The \defterm{builder} is a program that allows users
+to interact with the \term{compiler}.
+
+\para The \term{builder} may be implemented in any form,
+including, but not limited to, a command-line interface
+or a graphical user interface.
+
+
+     
+
+\section{Communication}
+
+\para Communication between the \term{builder} and the
+\term{compiler} is commonly implemented using pipes or
+similar mechanisms.
+
+\para The communication mechanism is implementation-defined.
+However, using a non-standard communication mechanism may
+make the compiler incompatible with existing builders.
+
+
+
+\section{Dependencies}
+
+\begin{verbatim}
+// cinnabar.yaml
+
+cinnabar: catalyst
+edition: "2026-11"
+
+targets:
+  - name: main
+    entry: src/main.cb
+
+providers:
+  - name: vcpkg
+    executable: cb-vcpkg
+
+  - name: local
+    executable: cb-local
+    search-paths: ["/home/user/projects", "/opt/cinnabar"]
+
+x
+compilers:
+  - name: cpp
+    files: ["*.cpp"]
+    command: g++
+    arguments: ["-std=c++23", "-c"]
+
+  - name: c
+    files: ["*.c"]
+    command: gcc
+    arguments: ["-std=c17", "-c"]
+
+\end{verbatim}
+
+\begin{verbatim}
+Providers are configured in cinnabar.yaml
+
+
+
+Source files can import libraries with
+#import <project::target>
+or other source files with
+#import "source.cb"
+\end{verbatim}
+
+\para A \defterm{dependency} is a resource required by the target.
+
+\para A \term{compiler} may provide dependencies obtained from any source, such as external package managers or locally compiled projects.
+
+\para A compiler may provide dependencies in different
+forms, including source files, header files, static
+libraries, and shared libraries.
+
+\para A compiler may obtain dependencies from other
+compiler instances.
+
+\para A compiler may provide dependencies obtained from
+other compiler instances to its own dependents.
+
+\section{Communication}
+
+\para Every cinnabar compiler shall implement an executable with these positional and flag arguments.
+\subpara[Repository] <string name>
