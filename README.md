@@ -1,6 +1,6 @@
 # Cinnabar Language
 
-<img align="left" src="https://github.com/kilnware-dev/kilnware/blob/main/assets/logo.svg?raw=true" alt="Cinnabar Language Logo" width="240" hspace="20" vspace="6">Hello! So happy to have you here. This is my first specification and language and my first attempt at designing a language at this scale. I would be extremely happy if you gave me any feedback on literally anything. The spec is also my first LaTeX document.
+<img align="left" src="https://github.com/kilnware-dev/kilnware/blob/main/assets/logo.svg?raw=true" alt="Cinnabar Language Logo" width="210" hspace="20" vspace="6">Hello! So happy to have you here. This is my first specification and language and my first attempt at designing a language at this scale. I would be extremely happy if you gave me any feedback on literally anything. The spec is also my first LaTeX document.
 <br clear="both" />
 ## Overview
 Cinnabar is a statically typed language compiled, general purpose programming language with a focus on applications and games. It supports low level operation such as direct pointer manipulation and raw memory allocation.
@@ -34,7 +34,5 @@ My compiler follows a front-end/middle-end/back-end architecture. By default the
 I read about this in another language proposal, which is the [kov](https://github.com/wube/kov}{kov) language. In these documents Kovarex proposes having a persistent compiler. I fell in love with this idea and have been thinking about it a ton. But until now, I can't figure out how to write such a compiler.
 
 ## How AI is used in this project
-There is no "purely" AI generated code or sentences in this project. I use AI to expose myself to more perspectives and ideas. These then trigger certain ideas in my head. It is not abused.
-
-This project is about the journey, not the destination
+I started this project using very little AI. But I don't think that is what I want to do anymore. I will use agentic coding sometimes, but importantly, I will reimplement everything AI writes. So I learn. The spec will still be written by me. But the implementation will not be entirely.
 

@@ -3,9 +3,10 @@
 \introduction
 \para This document defines how any implementation of Cinnabar has to work. If a compiler does not follow the rules defined in this document, it is non compliant and should be used with care.
 
-\para The Cinnabar language is an ahead of time compiled language that specializes in non-prescriptive abstractions. That is, abstractions that don't take away control from you, the developer. It has some unrestricted escape hatches in ways that C++ does not. Using higher level constructs may conceal some behavior, however one of the core philosophies is that you can always touch them. It is about abstraction without surrendering control.
+\para The Cinnabar language is an ahead of time compiled language that specializes in non-prescriptive abstractions. That is, abstractions that don't take away control from you, the developer. 
 
-\para Also see \crucible for the build system, as this is only the language specification.
+\para Using higher level constructs that you always grab the guts. Unlike in C++ where grabbing the guts is overly verbose, or forces the omission of certain language features. It is about abstraction with low level control.
+
 
 \newpage
 \tableofcontents
@@ -14,4 +15,5 @@
 \chapter{Scope}
 
 \para This document specifies requirements for any implementations of the Cinnabar programming language. It defines how the language must or musn't behave.
+
 

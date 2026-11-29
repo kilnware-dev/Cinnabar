@@ -1,20 +1,45 @@
+% !TEX program = lualatex
 \documentclass[article, oneside]{memoir}
 \title{Cinnabar Language}
 \author{Kilnware}
 \date{}
 
-\usepackage{../../submodules/kilnware/assets/kilnware}
+
+\makeatletter
+\def\input@path{{../../submodules/kilnware/assets/}}
+\makeatother
+\usepackage{kilnware}
 \usepackage{array}
 \usepackage[T1]{fontenc}
+\usepackage{fontspec}
+\usepackage{markdown}
+
+
+
+
+\newcommand{\assisted}[1]{%
+    \par\smallskip
+    {\footnotesize\textit{AI assistance: #1}}%
+    \par
+}
+
+
 
 \begin{document}
+
+
+
+\pagewidth=\paperwidth
+\pageheight=\paperheight
 
 \maketitle
 \input{foreword}
 \input{references}
 \input{terms}
+\input{tools}
 \input{basics}
 \input{expressions}
+\input{proposals}
 
 
 
