@@ -1,48 +1,56 @@
 \chapter{Terms and Definitions}
-The things defined here will never be referred to any other way, but the way they are defined.
 
 
-\section[Evaluate]{\textit{evaluate}}\hypertarget{term:evaluate}{} 
-\para Determine the \term{value} of an \term{expression}.
-    
-\section[Expression]{\textit{expression}}\hypertarget{term:expression}{} 
-\para A construct that, when \term[evaluate]{evaluated}, produces a \term{value} and/or side effects.
-    
-\section[Place]{\textit{place}}\hypertarget{term:place}{} 
-\para A physical or abstract location a valid \term{value} exists in.
-
-\section[Result type]{\textit{result type}}\hypertarget{term:result type}{} 
-\para The type that an \term{expression} \term[evaluate]{evaluates} to.
-    
-\section[Result value]{\textit{result value}}\hypertarget{term:result value}{} 
-\para The \term{value} that an \term{expression} \term[evaluate]{evaluates} to.
-    
-\section[Statement]{\textit{statement}}\hypertarget{term:statement}{} 
-\para A syntatic construct that specifies an action or controls the execution flow of a program.
-
-\section[Value]{\textit{value}}\hypertarget{term:value}{} 
-\para A temporary result of an \term{expression}. Temporaries are destroyed as soon as they are not needed anymore.
-\para The temporary may be the direct result of an expression (true value), or be the result of a relocate expression.
+\para The terms defined in this chapter have the meanings specified below.
 
 
-\section{Punctuator}
+
+\section[Evaluate]{\textit{evaluate}}\hypertarget{term:evaluate}{}
 
 
-\para The term \defterm{arrow} refers to the following few symbols.
-\subpara[Left Dash Arrow] \texttt{->}
-\subpara[Right Dash Arrow] \texttt{<-}
-
-\para The term \defterm{braces} refers to the following two symbols:
-\subpara[Left brace] \texttt{\{}
-\subpara[Right brace] \texttt{\}}
-
-\para The term \defterm{brackets} refers to the following two symbols:
-\subpara[Left bracket] \texttt{[}
-\subpara[Right bracket] \texttt{]}
-
-\needspace{5\baselineskip}
-\para The term \defterm{chevrons} refers to the following two symbols:
-\subpara[Left chevron] \texttt{<}
-\subpara[Right chevron] \texttt{>}
+\para Perform the operations described by an \term{expression}, including any side effects, and determine its result, if any.
 
 
+
+\section[Expression]{\textit{expression}}\hypertarget{term:expression}{}
+
+
+\para A construct that, when \term[evaluate]{evaluated}, produces a \term{value}, side effects, or both.
+
+
+
+\section[Place]{\textit{place}}\hypertarget{term:place}{}
+
+
+\para A physical or abstract location in which a valid \term{value} exists.
+
+
+
+\section[Result type]{\textit{result type}}\hypertarget{term:result type}{}
+
+
+\para The type of an \term{expression}'s result.
+
+
+
+\section[Result value]{\textit{result value}}\hypertarget{term:result value}{}
+
+
+\para The \term{value} produced by evaluating an \term{expression}.
+
+
+
+\section[Statement]{\textit{statement}}\hypertarget{term:statement}{}
+
+
+\para A syntactic construct that specifies an action or controls the flow of execution.
+
+
+
+\section[Value]{\textit{value}}\hypertarget{term:value}{}
+
+
+\para A temporary result of an \term{expression}. A temporary is destroyed as soon as it is no longer needed.
+
+
+\para A temporary may be the direct result of an \term{expression}, called a true value, or the result of a relocation expression.

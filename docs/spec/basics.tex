@@ -37,11 +37,33 @@ There is four kinds of operators.
 
 \section{Source file and Imports}
 
-\para A \term{function} definition is a scope replacing the semicolon on a \term{function} declaration.
+
+\subsection{Cinnabar Source}
+
+\para A Cinnabar source file is a file containing Cinnabar source code.
+
+\para A well-formed Cinnabar source file whose name ends in
+\code{.cb} may be imported.
+
+\para An import makes another source file part of the compilation.
+
+\begin{codeblock}
+#import "other.cb"
+\end{codeblock}
 
 
+\subsection{Interface}
 
+\para Each Cinnabar source file has an \defterm{interface}.
+The interface describes the declarations in the source file,
+which of those declarations are exported, and the dependencies
+needed to understand them.
 
+\para A declaration is private unless it is marked with
+\code{export}.
+
+\para Importing a Cinnabar source file makes its exported
+declarations available to the importing project target.
 
 
 \section{Declaration}

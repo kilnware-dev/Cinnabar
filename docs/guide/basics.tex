@@ -1,0 +1,60 @@
+\chapter{Basics}
+
+
+
+
+\section{Why Cinnabar?}
+There is no good reason to use Cinnabar at this moment. There is no huge ecosystem, there is no C++ interop yet. It is very small.
+
+I use Cinnabar because I got tired of the other big languages. I made Cinnabar as a tool for me to be more productive, not as a product for others to use. It fits what I need well. Maybe, just maybe, it fits for you too.
+
+
+
+
+\section{What to expect?}
+
+At this point, Cinnabar is not a memory-safe language. I will make attempts to make it one, but at the end of the day, raw pointer control is not something I want to take away. Gun ownership rights and whatnot.
+
+There will be pointer manipulation. There will be pointers to an array of function pointers that return an array...
+
+There will be pointer manipulation. There will be pointers to arrays of function pointers. There might even be function pointers to functions that return pointers to arrays of function pointers. I am sorry.
+
+Cinnabar is not designed to be an easy language. It is designed to be a simple language.
+
+
+
+
+\section{Hello World!}
+
+Lets start with something simple. What is the feel of the language? Okay, now that I've written it out, thats one of the most complex questions there are. Lets start with something actually simple: A "Hello World!" program.
+
+\begin{example}
+// main.cb
+#import <std>
+fn main(i32 argc, char* argv[]) -> i32 {
+    std::println("Hello World!);
+    return 0;
+}
+\end{example}
+
+
+
+
+\section{Declarations}
+
+A declaration introduces a name and describes what it refers to. For example, a function declaration describes the function's parameters and return type, while a class declaration introduces a class name.
+
+\begin{example}
+fn A(B b, C c) -> D;
+
+class E;
+\end{example}
+
+The first declaration introduces a function named \code{A}. It takes two parameters: \code{b} of type \code{B} and \code{c} of type \code{C}. Its return type is \code{D}.
+
+The second declaration introduces a class named \code{E}.
+
+Neither declaration tells us how the function is implemented or what the class contains. That information is provided by their definitions.
+
+
+

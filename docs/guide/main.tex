@@ -1,0 +1,57 @@
+\documentclass[oneside,openany]{memoir}
+
+
+\makeatletter
+\def\input@path{{../../submodules/kilnware/assets/}}
+\makeatother
+\usepackage{kilnware}
+\usepackage[inkscapepath={../../.build/}]{svg}
+
+\DefineVerbatimEnvironment{example}{Verbatim}{
+    fontsize=\small,
+}
+\newcounter{example}[chapter]
+\BeforeBeginEnvironment{example}{%
+    \par\medskip\refstepcounter{example}%
+    \noindent[ \textit{Example \theexample} ]\par\smallskip
+}
+\AfterEndEnvironment{example}{%
+    \noindent[ \textit{end example} ]\par\medskip
+}
+
+\chapterstyle{section}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\title{Cinnabar Language Guide}
+\author{Kilnware}
+\date{}
+
+\makeatletter
+\renewcommand{\maketitle}{%
+    \noindent{\Huge\bfseries\@title}\quad{\itshape\@author}%
+    \hfill\raisebox{\dimexpr 0.7em-0.5\height\relax}{\includesvg[height=2.5em,inkscapelatex=false]{../../submodules/kilnware/assets/logo.svg}}\par
+    \vspace{0.8em}
+    \noindent\rule{\linewidth}{0.4pt}\par
+}
+\makeatother
+
+\renewcommand{\introduction}{%
+    \section*{Introduction}%
+    \thispagestyle{empty}%
+}
+
+
+\begin{document}
+\maketitle
+
+\input{foreword}
+
+\tableofcontents
+
+\twocolumn
+
+\input{basics}
+
+
+\end{document}
