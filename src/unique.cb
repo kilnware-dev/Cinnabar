@@ -1,0 +1,8 @@
+
+
+namespace cb {
+	class unique<T> {
+		
+	}
+
+}

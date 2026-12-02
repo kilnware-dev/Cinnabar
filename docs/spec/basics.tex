@@ -1,230 +1,115 @@
-
-
 \chapter{Basics}
-\para Whenever you read \code{<???>} in this specification it means something is undecided. You may make suggestions.
+
+\section{Declarations}
+
+\para A declaration introduces or redeclares an entity. Declarations include the following:
+\subpara \code{class}
+\subpara \code{enum}
+\subpara \code{enum class}
+\subpara \code{fn}
+\subpara \code{union}
+\subpara \code{union class}
+\subpara variable declaration
 
 
 
+\section{Definitions}
 
-\section{Operators}
-There is four kinds of operators.
+\para A definition is a declaration that establishes the implementation or structure of an entity.
 
-\para[Prefix] Prefixes have one argument. 
-\subpara \code{&a}
-\subpara \code{++a}
-
-\para[Infix] Infixes have two arguments 
-\subpara \code{a + b} 
-\subpara \code{a << b}
-
-\para[Suffix] Suffixes have one amount of arguments. 
-\subpara \code{a++}
-
-\para[<???>] <???> have any amount of arguments, depending on the symbol that declared it.
-\subpara \code{a(b, c)}
-
-\section{One-definition rule}
-\para Each of the following terms is termed a \defterm{definable item}.
-\subpara a class type
-\subpara a \term{function}
-\subpara a variable
-\subpara an enumeration type
-
-\para No program shall contain more than one definition of any \term{definable item}.
+\para No entity shall have more than one definition within one program.
 
 
 
+\section{Scopes}
 
-\section{Source file and Imports}
+\para A scope is a region of the program which entities belong to.
 
 
-\subsection{Cinnabar Source}
+\subsection{Namespace Scope}
 
-\para A Cinnabar source file is a file containing Cinnabar source code.
+\para Entities declared in a namespace scope may be referred to before their declaration.
 
-\para A well-formed Cinnabar source file whose name ends in
-\code{.cb} may be imported.
+\para The scope resolution operator consists of two consecutive colons.
 
-\para An import makes another source file part of the compilation.
+\para A namespace declaration may introduce multiple nested namespaces using the scope resolution operator.
 
+\begin{example}
 \begin{codeblock}
-#import "other.cb"
+// Global
+namespace A {
+    // Global::A
+    namespace B::C {
+        // Global::A::B::C
+    }
+}    
 \end{codeblock}
-
-
-\subsection{Interface}
-
-\para Each Cinnabar source file has an \defterm{interface}.
-The interface describes the declarations in the source file,
-which of those declarations are exported, and the dependencies
-needed to understand them.
-
-\para A declaration is private unless it is marked with
-\code{export}.
-
-\para Importing a Cinnabar source file makes its exported
-declarations available to the importing project target.
-
-
-\section{Declaration}
-
-\para You may declare definable types in the global scope.
-
-\para Variables, functions, and types may be declared multiple times, provided all declarations are consistent and obey the One Definition Rule (ODR).
-
-\para Declaration order does not matter within the compilation context; an entity may be referenced before its declaration appears in the source.
-\subpara The compiler resolves all declarations across the program in phases: types first, followed by functions and variables. Followed by type definitions, then function definitions.
-
-\begin{codeblock}
-fn a() -> A;
-class A;
-\end{codeblock}
-
-\para a \term{function} declaration generally looks like this
-\subpara The arrow and return type may be omitted to default to \code{void}
-\begin{codeblock}
-fn a(B b) -> C;
-\end{codeblock}
-\para Qualifiers go infront of declarations.
-\para <???> : Most qualifiers can work with most declarations, with some exceptions that are unkown at this time.
-\begin{codeblock}
-export fn foo(i32 x) -> i32;
-\end{codeblock}
-\para Attributes go after the declaration.
-\para Attributes are context dependant. Only certain functions can use certain attributes.
-\begin{codeblock}
-fn foo(i32 x) -> i32 : noexcept;
-\end{codeblock}
-
-\para The term "\defterm{function}" refers to a standalone executable function, like it is defined in C++.
-\para The term "\defterm{method}" refers to a \term{function} with a first parameter "this"
+\end{example}
 
 
 
+\subsection{Class Scope}
 
-\section{Object Model}
+\para The rules governing namespace scope also apply to class scope, unless otherwise specified.
 
-\para Every runtime value or instance in Cinnabar is an \defterm{object}, including stack instances such as an \code{i32}.
-
-\para The lifetime of a stack or scope-local \term{object} is bound to the block in which it is declared, ending when control leaves that scope or when the \term{object} is relocated. Dynamically allocated \term{objects} live until explicitly destroyed and their storage reclaimed.
-
-\para Reading or interpreting memory as any type other than \code{u08} is invalid unless the memory holds an \term{object} of that \term{effective type} (see Section~\ref{sec:memory-model}).
-
-\para \defterm[constructor]{Constructors} share the name of their enclosing type and take \code{this} as their first parameter. A \term{constructor} may omit its return type (defaulting to \code{void}) or specify a return value; when a return value is specified, the rule for how it is surfaced or checked is \code{<???>}.
-
-\para \defterm[destructor]{Destructors} are named with \texttt{\textasciitilde} followed by the type name and take \code{this} as their first parameter. A class may declare and define at most one \term{destructor}.
-
-\para A class may overload \term{constructors} with different parameter lists after \code{this}. Any \term{constructor} or \defterm[conversion operator]{conversion operator} may carry the \code{implicit} attribute to allow implicit conversion.
-
-\begin{codeblock}
-class A {
-    // Constructor with explicit return type
-    fn A(this) -> i32;
-
-    // Default-void constructors (no args and with args)
-    fn A(this);
-    fn A(this, i32 x);
-
-    // Implicit copy constructor and move constructor
-    fn A(this, const Foo& other) : implicit;
-    fn A(this, Foo other);
-
-    // Destructor
-    fn ~A(this);
-};
-\end{codeblock}
+\para A class definition introduces a class scope.
 
 
+\subsection{Block Scope}
 
+\para Entities declared in a block scope shall not be referred to before their declaration.
 
-\section{Memory Model}
-
-\para Every piece of memory has an \term{effective type}.
-\para The \term{effective type} of a variable is fixed by its declaration and must not change.
-\para When allocating raw memory, it initially has no \term{effective type}. Writing a value of a given type into that memory sets—or updates—its \term{effective type}.
-\para You may only access or interpret memory as its \term{effective type}, a base class of its \term{effective type}, or a type whose underlying storage is \code{u08}:
-\subpara \code{u08}
-\subpara \code{class A : u08}
-\subpara \code{enum B : u08}
-\subpara \code{enum class C : u08}
-\section{Relocation}
-
-\para The \defterm{relocation operator} \code{\$} is a prefix operator applied to an identity to destructively relocate its \term{object} into the enclosing expression, ending the identity's lifetime.
-
-\para A \term{value} is an unnamed temporary \term{object}, either produced by an expression (a pure temporary) or yielded by applying the relocation operator \code{\$} to an identity.
-
-\para Both \code{var} and \code{const} may be moved if an appropriate constructor is defined.
-\subpara Top-level \code{const} applies only to the relocated \term{value} itself: a \code{const} \term{value} requires a constructor accepting a \code{const} parameter, but may initialize either a \code{var} or \code{const} destination.
-\subpara Inner \code{const} qualifiers are part of the underlying type and cannot be stripped by relocation without an explicit \code{const\_cast} (for example, \code{const char const*} may relocate into \code{const char*}, but not into \code{char const*}).
-
-\para When relocating from an identity, that identity becomes invalid to use afterwards.
-
-\begin{codeblock}
-i32 x = 5;
-i32 y = $x;
-// print(x);
-// Expected Error:
-// use after move: the identity 'x' is undefined
-// print(x);
-\end{codeblock}
-
-\para Relocation of an \term{identity} declared outside of the current scope is ill-formed.
-
-\begin{codeblock}
-A a;
-while (true) {
-    // \$a;
-    // ill formed : foo is immovable because it is declared outside the while
-// Expected Erorr:
-relocation of an immovable object: the identity 'a' is immovable in this context.
- │>$a;
- │>^^^^
-}
-\end{codeblock}
-
-
-
-
-
-\section{Mutable Access}
-
-\para To access an \term{object}, use the prefix operator \code{@}.
-
-\para \code{@} provides mutable access to an object unless it is \code{const}, in which case it provides \code{const} access instead. It never strips \code{const}.
-
-\para The access provided by \code{@} is determined by the constness of the \term{object}. Thus, the same implementation can accept both \code{const} and non-\code{const} objects without requiring separate implementations.
-
-\para Mutable access must be explicitly marked with \code{@} when passed as an argument, e.g. \code{foo(@bar)}.
-
-\para \code{<???>} : The interaction between \code{@} and inline assignment (e.g. \code{foo = 5;}) is currently unspecified.
-
+\para The body of a function definition introduces a block scope.
 
 
 \section{Types}
 
-\para The built in types are keywords.
+\para Types describe sets of values and the operations permitted on those values.
 
-\para These include
-\subpara[valueless type] \code{void}
-\subpara[signed integers] \code{i08}, \code{i16}, \code{i32}, \code{i64}
-\subpara[unsigned integers] \code{u08}, \code{u16}, \code{u32}, \code{u64}
-\subpara[char types] \code{char}, \code{wchar}, \code{wwchar}
-\subpara[size type] \code{usize}, \code{ptrdiff}
-\subpara[pointer types] \code{i08*}, \code{void*}
-\subpara[reference types] \code{char&}\ \code{u64&}
+\subsection{Primitive Types}
+
+\para Primitive types are built-in types provided by the language.
+
+\begin{center}
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Category} & \textbf{Keywords} \\
+        \hline
+        Void & \texttt{void} \\
+        \hline
+        Boolean & \texttt{bool} \\
+        \hline
+        Signed integer & \makecell[l]{
+            \texttt{i08, i16, i32,} \\
+            \texttt{i64, i128, ptrdiff}
+        } \\
+        \hline
+        Unsigned integer & \makecell[l]{
+            \texttt{u08, u16, u32,} \\
+            \texttt{u64, u128, usize}
+        } \\
+        \hline
+        Floating-point & \texttt{f32, f64} \\
+        \hline
+        Character & \texttt{char, wchar, wwchar} \\
+        \hline
+    \end{tabular}
+\end{center}
 
 
-\para A type can have the const qualifier when prefixed with the \code{const} keyword.
+\subsection{Type Specifiers}
 
-\para User types can be defined in various ways:
-\subpara \code{class}
-\subpara \code{enum}
-\subpara \code{union}
-\subpara \code{enum class}
-\subpara \code{union class}
+\ebnfdef{primitive-type-keyword}{\ebnfstr{void} | \ebnfstr{bool} | \ebnfstr{i08} | \ebnfstr{i16} | \ebnfstr{i32} | \ebnfstr{i64} | \ebnfstr{i128} | \ebnfstr{ptrdiff} | \ebnfstr{u08} | \ebnfstr{u16} | \ebnfstr{u32} | \ebnfstr{u64} | \ebnfstr{u128} | \ebnfstr{usize} | \ebnfstr{f32} | \ebnfstr{f64} | \ebnfstr{char} | \ebnfstr{wchar} | \ebnfstr{wwchar}}
 
-\para An alias can be created with the using keyword:
+\para A "type-name" shall denote a type according to scope and lookup rules.
+\ebnfdef{type-name}{identifier, \{ \ebnfstr{::}, identifier \}}
 
-\begin{codeblock}
-using int8_t = i08;
-\end{codeblock}
+\ebnfdef{base-type}{primitive-type-keyword | type-name}
+
+\ebnfdef{reference-suffix}{\ebnfstr{\&} | \ebnfstr{\&\&}}
+
+\ebnfdef{type}{base-type, \{ \ebnfstr{*} \}, [reference-suffix]}
+
+
+
+

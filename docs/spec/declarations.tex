@@ -1,0 +1,13 @@
+\chapter{Declarations}
+
+
+\section{Declarators}
+
+\para A declarator is the syntactic part of a declaration that introduces a name and selects the declaration form.
+
+
+\ebnfdef{parameter}{type, identifier}
+
+\ebnfdef{parameter-list}{[parameter, \{\ebnfstr{,}, parameter \}]}
+
+\ebnfdef{function-decl}{ \ebnfstr{fn}, identifier, \ebnfstr{(}, parameter-list, \ebnfstr{)}, [\ebnfstr{->}, return-type]}

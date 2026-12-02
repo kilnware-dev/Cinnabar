@@ -13,34 +13,27 @@
 \usepackage[T1]{fontenc}
 \usepackage{fontspec}
 \usepackage{markdown}
-
-
-
-
-\newcommand{\assisted}[1]{%
-    \par\smallskip
-    {\footnotesize\textit{AI assistance: #1}}%
-    \par
-}
-
+\usepackage{makecell}
 
 
 \begin{document}
 
-
-
 \pagewidth=\paperwidth
 \pageheight=\paperheight
 
+
 \maketitle
 \input{foreword}
+\input{scope}
 \input{references}
 \input{terms}
-\input{tools}
+\input{principles}
+\input{lex}
 \input{basics}
 \input{expressions}
+\input{declarations}
+\input{unspecified}
 \input{proposals}
-
 
 
 \end{document}
