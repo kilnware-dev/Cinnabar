@@ -16,9 +16,81 @@
 
 \begin{example}
 \begin{codeblock}
-    i32 x := 5;
-    $x;
-    // x;
-    // ^ : use of x after relocation is ill-formed
+i32 x = 5;
+$x;
+// x;
+// ^ : use of x after relocation is ill-formed
 \end{codeblock}
 \end{example}
+
+\section{New Expressions}
+
+\ebnfdef{new-expr}{\ebnfstr{new}, unary-expr, \ebnfstr{@}, unary-expr}
+
+\para A \code{new-expr} constructs an object
+in existing storage.
+
+\para If the first operand denotes the
+construction of an object of type \code{T},
+the second operand shall be of type \code{T*}.
+
+\para The second operand shall yield a pointer
+to storage of sufficient size and alignment
+for an object of type \code{T}.
+
+\para The object is constructed directly in
+the designated storage without introducing
+an intermediate temporary.
+
+\para The type of a \code{new-expr} is the
+return type of the invoked constructor.
+The result of the \code{new-expr} is the
+result of that invocation.
+
+\para Upon successful construction, the
+lifetime of the object begins.
+
+\para A \code{new-expr} neither allocates
+storage nor schedules the constructed object
+for automatic destruction.
+
+\begin{example}
+\begin{codeblock}
+// Construct an object using a constructor
+// whose return type is void.
+new Foo() @ ptr;
+
+// Relocate the object and discard the result.
+discard $(*ptr);
+\end{codeblock}
+\end{example}
+
+
+
+
+\section{Pound Expressions}
+
+\ebnfdef{pound-expr}{postfix-expr, \ebnfstr{??}, (identifier | pound-body)}
+
+\ebnfdef{pound-body}{\ebnfstr{\{}, pound-clause, \{pound-clause\}, \ebnfstr{\}}}
+
+\ebnfdef{pound-clause}{pound-label, statement, \{statement\}}
+
+\ebnfdef{pound-label}{(\ebnfstr{default} | (\ebnfstr{case}, identifier)), \ebnfstr{:}}
+
+\begin{example}
+\begin{codeblock}
+Foo* foo = allocate<Foo>(2) ?? ptr;
+
+std::string content = load_config("text.txt") ?? {
+    case content:
+        yield content;
+    case file_not_found:
+        yield "Default Config";
+    case no_permission:
+        std::io::println("{}", no_permission.str());
+        return 1;
+};
+\end{codeblock}
+\end{example}
+

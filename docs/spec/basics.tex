@@ -38,12 +38,13 @@
 \begin{codeblock}
 // Global
 namespace A {
-    // Global::A
+    // ::A
     namespace B::C {
-        // Global::A::B::C
+        // ::A::B::C
     }
 }    
 \end{codeblock}
+\para Here "Global" is not an actual namespace. It is just for the sake of the example.
 \end{example}
 
 
@@ -96,6 +97,33 @@ namespace A {
     \end{tabular}
 \end{center}
 
+
+
+
+\subsection{Untagged Unions}
+
+
+\ebnfdef{union-type}{\ebnfstr{union}, identifier, (\ebnfstr{;} | \ebnfstr{\{}, union-type-body, \ebnfstr{\}})}
+
+
+
+\subsection{Tagged Unions}
+
+\ebnfdef{class-union-type}{\ebnfstr{union}, \ebnfstr{class}, identifier, (\ebnfstr{;} | \ebnfstr{\{}, class-union-type-body, \ebnfstr{\}})}
+
+
+
+
+\subsection{Scoped Enumeration}
+
+\ebnfdef{class-enum-type}{\ebnfstr{enum}, \ebnfstr{class}, identifier, (\ebnfstr{;} | \ebnfstr{\{}, class-enum-type-body, \ebnfstr{\}})}
+
+
+
+
+\subsection{Classes}
+
+\ebnfdef{class-type}{\ebnfstr{class}, identifier, (\ebnfstr{;} | \ebnfstr{\{}, class-type-body, \ebnfstr{\}})}
 
 \subsection{Type Specifiers}
 
