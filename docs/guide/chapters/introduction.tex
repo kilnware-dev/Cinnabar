@@ -1,0 +1,14 @@
+\chapter{Introduction}
+
+
+\begin{verbatim}
+import <std>;
+
+fn main(char[][] argv) -> std::error_code {
+    std::vector<i32> foo = std::vector(2, 5) ?? {
+        case err.alloc: return std::errc;
+        case value: yield value;
+    }
+    return std::error_code::success;
+}
+\end{verbatim}
