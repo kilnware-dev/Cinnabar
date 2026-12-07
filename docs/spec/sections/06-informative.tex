@@ -14,40 +14,29 @@ class A {
     fn A(mut this) {
         void* ptr = malloc(1024);
         if (!ptr) {
-            raise alloc = err_alloc(1024);
+            raise err_alloc(1024);
         }
     }
 }
 
-fn make_a() -> A value | (err_alloc alloc) err {
+fn make_a() -> A | err_alloc {
     A a = A() ?? {
-        case alloc: return .err.alloc(alloc);
+        case err_alloc alloc: return alloc;
     };
-    return .value($a);
+    return $a;
 }
 \end{cbcode}
-The constructor introduces the failure \code{alloc}. If construction succeeds, the result initializes \code{a}; no branch executes. If construction fails, cleanup precedes the branch. The branch explicitly selects the function outcome \code{err.alloc}.
+The call to \code{malloc} uses an external facility; Cinnabar defines no storage-allocation operation. The constructor can fail with payload type \code{err_alloc}. If construction succeeds, the result initializes \code{a}; no branch executes. If construction fails, cleanup precedes the branch. Returning the bound payload selects the function’s \code{err_alloc} alternative by type.
 \end{example}
 
 \begin{example}
 
 \begin{cbcode}
 A a = A() ?? {
-    case alloc: yield make_fallback();
+    case err_alloc alloc: yield make_fallback();
 };
 \end{cbcode}
 If \code{A()} fails, the branch yields a replacement result. The rules for its construction destination remain open.
-\end{example}
-
-\begin{example}
-
-\begin{cbcode}
-Foo source = Foo();
-Foo destination = Foo($source) ?? {
-    case rejected: return;
-};
-\end{cbcode}
-Assume the selected new move constructor raises \code{rejected}. The destination never enters its lifetime, its constructed subobjects are cleaned up, and the source’s remaining destruction responsibility is discharged exactly once before the handler continues. The identity \code{source} remains relocated.
 \end{example}
 
 \begin{example}
@@ -103,7 +92,7 @@ The first argument transfers responsibility for \code{x} before \code{inspect()}
 \begin{cbcode}
 Foo x = Foo();
 consume($x, A() ?? {
-    case alloc: return;
+    case alloc_error: return;
 }, later());
 \end{cbcode}
 Assume the enclosing function returns \code{void}. If the second argument fails and its branch returns, \code{later()} is not evaluated and the first argument’s remaining responsibility is discharged during cleanup.
@@ -114,7 +103,7 @@ Assume the enclosing function returns \code{void}. If the second argument fails 
 \begin{cbcode}
 new Foo() @ ptr;
 Foo& old = *ptr;
-discard $(*ptr);
+discard $*ptr;
 new Foo() @ ptr;
 // inspect(old); // Undefined behavior if evaluated.
 \end{cbcode}
@@ -126,7 +115,7 @@ After the first object’s destruction, \code{old} does not designate the replac
 \begin{cbcode}
 new Foo() @ storage;
 Foo* stale = storage;
-discard $(*storage);
+discard $*storage;
 new Foo() @ storage;
 Foo* copied = stale;
 bool same = copied == stale;

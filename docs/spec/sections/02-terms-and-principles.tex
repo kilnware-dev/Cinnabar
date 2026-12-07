@@ -70,28 +70,10 @@ The object lifetime is the interval beginning when construction completes normal
 The storage duration of an object is the interval during which the storage designated for it is available. It includes the time during which the object occupies the storage.
 
 
-\subsection{Outcome}
-
-\provision
-An outcome is one of the alternatives of a function’s declared return form. Each outcome has a name and a declared type. An outcome whose type is \code{void} has no associated value.
-
-
-\subsection{Active Outcome}
-
-\provision
-The active outcome is the outcome selected by an evaluation that produces one of the declared alternatives.
-
-
-\subsection{Outcome Group}
-
-\provision
-An outcome group is a named grouping of outcome declarations. It can contain outcomes and other outcome groups. Group names qualify the names of the enclosed outcomes (\S\ref{sec:return-forms}).
-
-
 \subsection{Constructor Failure}
 
 \provision
-A constructor failure is a named alternative to completion of construction, introduced by a \code{raise} statement and carrying an associated value. Its selection and handling are specified in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
+A constructor failure is an alternative to completion of construction, introduced by a \code{raise} statement and identified by the payload type. It carries an associated value of that type. Its selection and handling are specified in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
 
 
 

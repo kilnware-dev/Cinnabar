@@ -87,11 +87,21 @@
 
 \newcounter{provision}[subsubsection]
 \renewcommand{\theprovision}{\arabic{provision}}
+\newcounter{subprovision}[provision]
+\renewcommand{\thesubprovision}{\theprovision.\arabic{subprovision}}
 \newcommand{\provision}{%
   \refstepcounter{provision}%
   \par\noindent\hangindent=0pt\hangafter=1%
   \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries\theprovision}%
     \hspace{.6em}}%
+  \ignorespaces
+}
+\newcommand{\subprov}{%
+  \refstepcounter{subprovision}%
+  \par\noindent\hangindent=1.5em\hangafter=1%
+  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries(\thesubprovision)}%
+    \hspace{.6em}}%
+  \textemdash\enspace
   \ignorespaces
 }
 
@@ -119,7 +129,6 @@
 }{\end{tcolorbox}}
 
 \newenvironment{specenum}{\begin{enumerate}[label=(\arabic*),leftmargin=3.5em,itemsep=.5em,topsep=.6em]}{\end{enumerate}}
-\newenvironment{subprovisions}{\begin{enumerate}[label=(\arabic*)\enspace\textemdash,leftmargin=4em,itemsep=.5em,topsep=.6em]}{\end{enumerate}}
 \newenvironment{speclist}{\begin{itemize}[label=\textcolor{MutedInk}{\small\textbullet},leftmargin=2.5em,itemsep=.5em,topsep=.6em]}{\end{itemize}}
 
 \newcommand{\EBNF}{\textsc{ebnf}}

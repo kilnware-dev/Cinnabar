@@ -91,6 +91,8 @@ A bit has one of the values 0 and 1. A byte consists of eight bits and is the sm
 \provision
 Each byte in a region of storage has an address. The size of the region is the number of bytes in it. Two regions overlap if they contain at least one common byte. Availability of a region and occupancy of its bytes by an object are distinct properties (\S\ref{sec:object-phases}).
 
+This specification does not define operations for acquiring or releasing storage. Its requirements for storage availability, occupancy, reuse, and release apply regardless of which external facility provides or releases the storage.
+
 \begin{openitem}
 The categories of storage duration and the rules that determine the availability of storage in each category remain to be specified.
 \end{openitem}
@@ -132,11 +134,11 @@ An object is nested within another object if it is a subobject of that object, i
 
 \provision
 A designated storage position identifies the first byte of storage for an object. From the start of construction until the end of occupancy, the object occupies the bytes of its object representation. During that interval the object is in one of the following phases:
-\begin{subprovisions}
-  \item under construction, from the start of construction until construction succeeds or the cleanup required on failure completes;
-  \item within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
-  \item under destruction, from invocation of its destructor until destruction completes as specified in \S\ref{sec:destruction}.
-\end{subprovisions}
+\subprov under construction, from the start of construction until construction succeeds or the cleanup required on failure completes;
+
+\subprov within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
+
+\subprov under destruction, from invocation of its destructor until destruction completes as specified in \S\ref{sec:destruction}.
 
 \provision
 Occupancy ends when destruction completes, when construction-failure cleanup completes, or when an operation ends the object’s lifetime and occupancy without destruction, as specified for abandonment (\S\ref{sec:abandon-statements}) and default physical relocation (\S\ref{sec:relocation-from-temporary-reference}).
@@ -153,13 +155,13 @@ In construction of a class object, direct base class subobjects shall be constru
 Array elements shall be constructed in ascending order of index.
 
 \provision
-A constructor has no return type. It may cancel construction with a \code{raise} statement introducing and selecting a named constructor failure (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.
+A constructor has no return type. It may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.
 
 \provision
 If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}.
 
 \provision
-After required cleanup, the failed object’s occupancy ends and the selected failure and its associated payload become available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Handling at the construction site is specified in \S\ref{sec:constructor-failures}.
+After required cleanup, the failed object’s occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Handling at the construction site is specified in \S\ref{sec:constructor-failures}.
 
 \begin{openitem}
 The general rules for selecting constructors and initializing subobjects remain to be specified. Inference of constructor failures and their handling are addressed in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
@@ -168,22 +170,16 @@ The general rules for selecting constructors and initializing subobjects remain 
 \subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
 
 \provision
-A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object is the source and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).
-
-\provision
-When move construction of an object of type \(T\) from a temporary reference to \(T\) is selected, the source shall be within its lifetime. An applicable user-defined new move constructor shall be invoked in place of default move construction.
+A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime, is the source, and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
 \provision
 Default move construction physically relocates the source as a whole into the destination. It establishes the destination with the value represented by the source and permits a bitwise transfer of the source’s object representation as an implementation of that operation. Upon completion, the source’s lifetime and occupancy end and its destruction responsibility is discharged. The source’s destructor is not invoked. Destruction responsibility for the destination is governed by the context in which it was initialized.
 
 \provision
-If a user-defined move constructor fails, the destination does not enter its lifetime and its successfully constructed subobjects are cleaned up under the construction rules above. The source identity remains relocated. Any destruction responsibility for a source still within its lifetime shall be discharged exactly once by the applicable cleanup, including destruction by its bearer if responsibility has not otherwise been discharged. Source cleanup shall complete before the construction-site failure handler executes. After that cleanup neither complete object is within its lifetime. Failure does not restore the source identity or reconstruct the source.
-
-\provision
 When default physical relocation or abandonment ends the lifetime and occupancy of an object as a whole, its live subobjects subject to the object’s ordinary subobject destruction rules also cease to occupy storage and end their lifetimes without destructor invocation. The rule applies recursively to those subobjects. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. The operation does not release the source storage.
 
 \begin{openitem}
-The syntax and overload selection rules for new move, and the disposition of the source following successful user-defined move construction, remain to be specified. The treatment of explicitly managed live union members during physical relocation or abandonment depends on the rules in \S\ref{sec:untagged-unions}.
+The treatment of explicitly managed live union members during physical relocation or abandonment depends on the rules in \S\ref{sec:untagged-unions}.
 \end{openitem}
 
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
@@ -216,11 +212,23 @@ Destruction of a tagged union shall destroy its active member, if any. The membe
 Destruction completes when the destructor has finished, including the destruction of the subobjects specified in this subclause. Destruction does not release storage.
 
 \provision
-An invoked destructor shall complete normally. It shall not return a value or propagate a constructor failure or other failure to its caller. Destruction has no language-level failure outcome. These execution requirements apply to explicit and implicit destruction, including cleanup after failed construction.
+An invoked destructor shall complete normally. It shall not return a value or propagate a constructor failure or other failure to its caller. Destruction does not report failure through language-level control flow. These execution requirements apply to explicit and implicit destruction, including cleanup after failed construction.
 
-\begin{openitem}
-The syntax for declaring and invoking destructors remains to be specified.
-\end{openitem}
+\provision
+A destructor is declared with a destructor name following \code{fn} and an explicit object parameter. Its declaration and invocation otherwise follow the corresponding C++ destructor forms.
+
+\begin{example}
+\begin{cbcode}
+class Foo {
+    fn ~Foo(mut this) {
+        // cleanup
+    }
+}
+
+Foo foo = Foo();
+foo.~Foo();
+\end{cbcode}
+\end{example}
 
 \subsubsection{Destruction Responsibility}\label{sec:destruction-responsibility}
 
@@ -243,31 +251,22 @@ The remaining categories of variables that schedule automatic destruction remain
 \subsubsection{Temporary Reference Lifetime}\label{sec:temporary-reference-lifetime}
 
 \provision
-A temporary reference’s lifetime begins when it is created. A declaration of temporary reference type shall be initialized by a temporary reference. The declared reference designates the same object and assumes any destruction responsibility borne by the initializer. The declared reference’s lifetime ends when the corresponding execution of its scope ends, whether by normal completion or a transfer of control, unless the lifetime has already ended (\S\ref{sec:scope-exit}).
+A temporary reference’s lifetime begins when it is created. A temporary reference is an expression result and shall not be stored in a local variable. A parameter of temporary reference type binds to a temporary-reference argument for the duration of the call. Binding designates the same object and assumes any destruction responsibility borne by the argument.
 
 \provision
 A temporary reference may remain within its lifetime without bearing destruction responsibility. Binding or using a reference as a designation is non-consuming unless the applicable rule ends the reference’s lifetime. Transfer of responsibility alone does not consume a reference or end the designated object’s lifetime.
 
 \provision
-A program shall use a temporary reference only within its lifetime. Discard and abandonment consume the operand temporary reference and end its lifetime (\S\ref{sec:discard-statements} and \S\ref{sec:abandon-statements}). When that lifetime ends, the designated object shall be destroyed if this reference still bears responsibility. Scope-exit destruction is ordered as specified in \S\ref{sec:scope-exit}.
+A program shall use a temporary reference only within its lifetime. A relocation consumes a temporary reference by transferring or discharging its destruction responsibility and ends the consumed reference’s lifetime. A temporary reference passed as a function argument remains available through the call. At the end of its lifetime, the designated object shall be destroyed if the reference still bears responsibility. Scope-exit destruction is ordered as specified in \S\ref{sec:scope-exit}.
 
 \begin{example}
 
 \begin{cbcode}
-{
-    Foo x = Foo();
-    Foo y = Foo();
-    Foo$ ref = $x;
-    Foo$ next = $ref;
-    discard ref;
-}
+Foo x = Foo();
+discard $($x);
 \end{cbcode}
-The relocation expression transfers destruction responsibility from \code{ref} through its result to \code{next}; it does not copy the temporary reference. Discarding \code{ref} then ends that reference’s lifetime without destroying the object. At scope exit, \code{next} ends its lifetime before \code{y}. Since \code{next} bears responsibility for the object designated by \code{x}, that object is destroyed before the object designated by \code{y}, in reverse order of initialization.
+The inner relocation creates a temporary reference that bears destruction responsibility for \code{x}. The outer relocation transfers that responsibility to a new temporary reference and ends the inner reference’s lifetime. The \code{discard} statement marks the resulting reference as unused. At the end of the full expression, that reference expires; since it bears destruction responsibility, cleanup invokes the destructor and ends the object’s lifetime.
 \end{example}
-
-\begin{openitem}
-An unnamed temporary reference expires at the full-expression boundary unless an operation ends its lifetime earlier (\S\ref{sec:full-expressions}).
-\end{openitem}
 
 \subsubsection{Size}
 
@@ -298,8 +297,8 @@ The syntax for requesting stricter alignment and the cases in which layout can i
 The object representation of an object is the sequence of bytes that it occupies. The value representation comprises the bits of that sequence that participate in encoding a value of the object’s type. The other bits of the object representation are padding bits.
 
 \subsubsection{Address}
-
 \provision
+
 The address of an object is the address of the first byte of storage it occupies. Distinct objects that occupy storage at the same time may have the same address only under \S\ref{sec:storage-reuse}. An object constructed in storage formerly occupied by another object is distinct from that object, even if it has the same address.
 
 \subsubsection{Overlapping Storage and Reuse}\label{sec:storage-reuse}
@@ -314,7 +313,7 @@ A program shall ensure that an earlier object’s occupancy has ended before rep
 Existing references and pointers to an earlier object do not acquire a designation of a replacement object solely because it occupies the same address, even when its type and representation are the same. Reuse does not rebind a reference or revive access through a stale pointer. Access to the replacement through such a reference or pointer violates an execution requirement and has undefined behavior. A pointer to available storage may designate that storage for construction under \S\ref{sec:new-expressions}. Pointer copying and comparison remain subject to the applicable pointer operation rules.
 
 \provision
-Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes.
+Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes, regardless of which facility provides or releases that storage.
 
 \begin{example}
 
@@ -361,17 +360,21 @@ A type determines the set of values, if any, and the operations associated with 
 \provision
 The following primitive types are provided by the language. Of these types, only \code{void} is not an object type.
 
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.28\linewidth}X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.38\linewidth}X@{}}
 \toprule
 \textbf{Type} & \textbf{Semantics} \\
 \midrule
 \code{void} & Absence of a value. \\
 \code{bool} & Boolean type with the values \code{false} and \code{true}. \\
-\code{i08} through \code{i128} & Fixed-width signed integers in two’s complement representation. \\
-\code{u08} through \code{u128} & Fixed-width unsigned binary integers. \\
+\addlinespace
+\code{i08}, \code{i16}, \code{i32}, \code{i64}, \code{i128} & Fixed-width signed integers in two’s complement representation. \\
+\code{u08}, \code{u16}, \code{u32}, \code{u64}, \code{u128} & Fixed-width unsigned binary integers. \\
+\addlinespace
 \code{usize} & Implementation-defined unsigned integer type for object sizes. \\
 \code{ptrdiff} & Implementation-defined signed integer type for pointer differences. \\
+\addlinespace
 \code{f32}, \code{f64} & IEEE 754 binary32 and binary64, respectively. \\
+\addlinespace
 \code{char}, \code{wchar}, \code{wwchar} & Character code units of 8, 16, and 32 bits, respectively. \\
 \bottomrule
 \end{tabularx}
@@ -411,7 +414,7 @@ The type \code{void} has no values. A program shall not declare or construct an 
 A pointer to \code{void} is permitted. Conversion to and from that type is specified in \S\ref{sec:pointer-conversions}. An indirection expression whose pointer operand has type \code{void*} is ill-formed. A reference type shall not have \code{void} as its designated type. In particular, \code{void&} and \code{void$} are ill-formed.
 
 \provision
-A function may declare \code{void} as its return type or as the type of a named outcome (\S\ref{sec:return-forms}).
+A function may declare \code{void} as its return type or as one of its alternative return types (\S\ref{sec:return-forms}).
 
 \subsubsection{Untagged Unions}\label{sec:untagged-unions}
 
@@ -432,6 +435,8 @@ The syntax for explicit destruction of a union member and whether a member may r
 
 \provision
 A tagged union type is declared with \code{union class}. It distinguishes alternatives by a tag identifying the active alternative. An alternative may have associated data. Destruction of an active member is governed by \S\ref{sec:destruction}.
+
+Each alternative is a type, without an associated identifier. A type may occur at most once in a tagged union. To represent multiple alternatives carrying values of the same type, a program shall wrap the values in distinct class types. The active alternative is selected by the type of the value used to initialize it.
 
 \begin{openitem}
 The representation of the tag, the form of associated data, and the operations that establish or change the active alternative remain to be specified.

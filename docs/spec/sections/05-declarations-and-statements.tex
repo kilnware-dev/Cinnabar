@@ -26,24 +26,20 @@ The remaining declarator and declaration forms, including the declaration syntax
 
 \begin{grammarcode}
 return form = type | alternative return form;
-alternative return form = outcome declaration, "|", outcome declaration, {"|", outcome declaration};
-outcome declaration = named outcome | outcome group declaration;
-named outcome = type, identifier;
-outcome group declaration = "(", outcome declaration, {"|", outcome declaration}, ")", identifier;
-outcome name = identifier, {".", identifier};
+alternative return form = type, "|", type, {"|", type};
 \end{grammarcode}
 
 \provision
-A function’s return form specifies a return type or its named return outcomes. A function shall not declare a temporary reference as its return type or as an outcome type. The type \code{void} is permitted in either position (\S\ref{sec:void-type}).
+A function’s return form specifies either one return type or a tagged union return type. In an alternative return form, each listed type is an alternative of the tagged union returned by the function. A function shall not declare a temporary reference as its return type or as an alternative type. The type \code{void} is permitted as an alternative type (\S\ref{sec:void-type}).
 
 \provision
-Within a function’s return form, names of outcomes and groups declared at the same level shall be distinct. Names in different groups may coincide. An outcome name includes the sequence of enclosing group names, if any, followed by the outcome’s identifier. Several outcomes may have the same associated type.
+The types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
 
 \provision
-The language assigns the same selection, dispatch, and propagation rules to every ordinary function outcome. A constructor failure is specified separately (\S\ref{sec:raise-statements}).
+The type of a returned value selects the matching tagged-union alternative. A constructor failure is specified separately (\S\ref{sec:raise-statements}).
 
 \begin{example}
-In \code{A a1 | (err_alloc alloc) err}, \code{a1} names an outcome of type \code{A}. The group \code{err} contains the outcome \code{err.alloc} of type \code{err_alloc}.
+In \code{A | err_alloc}, the function may return a value of type \code{A} or \code{err_alloc}. The type of the returned value selects the alternative.
 \end{example}
 
 \begin{openitem}
@@ -107,7 +103,7 @@ discard statement = "discard", expression, ";";
 \end{grammarcode}
 
 \provision
-A discard statement evaluates its operand and discards the result. If the result is a temporary reference, the statement consumes it, ending its lifetime. If it still bears destruction responsibility, its designated object shall be destroyed as specified in \S\ref{sec:temporary-reference-lifetime}.
+A discard statement evaluates its operand and explicitly marks its value as unused. It does not relocate a temporary reference, invoke a destructor, or itself end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
 
 \begin{openitem}
 The treatment of materialized objects representing discarded temporary values follows the remaining general expression lifetime rules.
@@ -142,15 +138,16 @@ Evaluation of \code{$foo} transfers destruction responsibility and relocates \co
 \subsection{Return Statements}\label{sec:return-statements}
 
 \begin{grammarcode}
-return statement = "return", [named return selection | expression], ";";
-named return selection = ".", outcome name, "(", [expression], ")";
+return statement = "return", [expression], ";";
 \end{grammarcode}
 
 \provision
 A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).
 
 \provision
-A function that declares named outcomes shall use a named return selection in its return statements. The name following the leading dot shall identify a declared outcome of that function, including any group qualification (\S\ref{sec:return-forms}). The selection is determined by the name. The operand in parentheses shall initialize the associated value unless the selected outcome has type \code{void}, in which case the parentheses shall be empty. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.
+A function that declares alternative return types shall return an expression whose type selects one of those alternatives. The expression initializes the selected alternative according to the ordinary initialization rules. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.
+
+If a function declares \code{void} as an alternative type, a return statement without an operand selects that alternative. In a function with a single \code{void} return type, it completes the function without a value.
 
 \provision
 A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
@@ -167,10 +164,10 @@ A function shall not return a temporary reference as a reference. A temporary re
 \begin{example}
 
 \begin{cbcode}
-return .a(42);
-return .err.alloc(error);
+return 42;
+return error;
 \end{cbcode}
-The first statement selects \code{a} and initializes its associated value with \code{42}. The second selects \code{alloc} in the group \code{err} and initializes its associated value with \code{error}.
+Each statement selects the alternative whose declared type matches the returned expression. No alternative name is written in the return statement.
 \end{example}
 
 \begin{example}
@@ -192,20 +189,20 @@ The remaining initialization and conversion rules for object and ordinary refere
 \subsection{Raise Statements}\label{sec:raise-statements}
 
 \begin{grammarcode}
-raise statement = "raise", identifier, "=", expression, ";";
+raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in the body of a constructor. It introduces a constructor failure with the given identifier. Its payload type is inferred from the type of the expression. The alternatives of the constructor are determined by whole-program analysis of its raise statements.
+A raise statement shall occur in the body of a constructor. It introduces a constructor failure whose payload type is the type of the expression. A constructor shall not raise the same payload type more than once. Its possible failures are determined by the types raised in its body.
 
 \provision
 The expression is evaluated and its value is established as the failure payload before any cleanup that would invalidate the value. The payload remains available to the construction-site handler after required cleanup. If represented by a temporary object, its lifetime and storage remain available through the handling branch, unless an explicitly defined operation ends them earlier. Its remaining destruction responsibility is discharged when the applicable full expression completes.
 
 \provision
-After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the named failure becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return an ordinary function outcome.
+After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
 
 \begin{openitem}
-Compatibility requirements for repeated raise statements with the same failure name, and the inference and representation of alternatives across compilation units, remain to be specified.
+The representation of constructor failure alternatives across compilation units remains to be specified.
 \end{openitem}
 
 
