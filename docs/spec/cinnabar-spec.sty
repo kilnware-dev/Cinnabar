@@ -26,22 +26,22 @@
 \setulmarginsandblock{25mm}{25mm}{*}
 \checkandfixthelayout
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.45em plus 0.1em minus 0.05em}
+\setlength{\parskip}{0.8em plus 0.15em minus 0.05em}
 \OnehalfSpacing
 \setsecnumdepth{subsubsection}
 \renewcommand{\thesection}{\arabic{section}}
 \renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
 \renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
-\settocdepth{subsubsection}
+\settocdepth{subsection}
 \setsecheadstyle{\Large\bfseries\color{Ink}}
 \setsubsecheadstyle{\large\bfseries\color{Ink}}
 \setsubsubsecheadstyle{\normalsize\bfseries\color{MutedInk}}
-\setbeforesecskip{2.1ex plus .6ex minus .2ex}
-\setaftersecskip{1.0ex plus .2ex}
-\setbeforesubsecskip{1.7ex plus .5ex minus .2ex}
-\setaftersubsecskip{.7ex plus .2ex}
-\setbeforesubsubsecskip{1.3ex plus .3ex minus .1ex}
-\setaftersubsubsecskip{.5ex plus .1ex}
+\setbeforesecskip{4ex plus 1ex minus .4ex}
+\setaftersecskip{2ex plus .4ex}
+\setbeforesubsecskip{3ex plus .8ex minus .3ex}
+\setaftersubsecskip{1.5ex plus .3ex}
+\setbeforesubsubsecskip{2.4ex plus .6ex minus .2ex}
+\setaftersubsubsecskip{1.2ex plus .2ex}
 
 \makepagestyle{cinnabar}
 \makeevenhead{cinnabar}{\small\scshape Cinnabar Specification}{}{\small\thepage}
@@ -87,34 +87,39 @@
 
 \newcounter{provision}[subsubsection]
 \renewcommand{\theprovision}{\arabic{provision}}
-\newcommand{\Provision}[1]{%
+\newcommand{\provision}{%
   \refstepcounter{provision}%
   \par\noindent\hangindent=0pt\hangafter=1%
-  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries\theprovision}\hspace{.6em}}%
-  \ignorespaces#1\par
+  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries\theprovision}%
+    \hspace{.6em}}%
+  \ignorespaces
 }
 
 \newcounter{example}[subsection]
 \newenvironment{example}{%
   \refstepcounter{example}%
   \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
-    arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
     title={\small\bfseries\color{Ink}Example \theexample},fonttitle=\small]
 }{\end{tcolorbox}}
 
 \newenvironment{openitem}{%
   \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,
-    boxrule=.55pt,arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    boxrule=.55pt,arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
     title={\small\bfseries\color{Ink}Open item},fonttitle=\small]
 }{\end{tcolorbox}}
 
 \newenvironment{informative}{%
   \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
-    arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
     title={\small\bfseries\color{MutedInk}Informative},fonttitle=\small]
 }{\end{tcolorbox}}
 
-\newenvironment{specenum}{\begin{enumerate}[label=(\arabic*),leftmargin=3.5em,itemsep=.25em,topsep=.2em]}{\end{enumerate}}
-\newenvironment{speclist}{\begin{itemize}[label=\textcolor{MutedInk}{\small\textbullet},leftmargin=2.5em,itemsep=.2em,topsep=.2em]}{\end{itemize}}
+\newenvironment{specenum}{\begin{enumerate}[label=(\arabic*),leftmargin=3.5em,itemsep=.5em,topsep=.6em]}{\end{enumerate}}
+\newenvironment{subprovisions}{\begin{enumerate}[label=(\arabic*)\enspace\textemdash,leftmargin=4em,itemsep=.5em,topsep=.6em]}{\end{enumerate}}
+\newenvironment{speclist}{\begin{itemize}[label=\textcolor{MutedInk}{\small\textbullet},leftmargin=2.5em,itemsep=.5em,topsep=.6em]}{\end{itemize}}
 
 \newcommand{\EBNF}{\textsc{ebnf}}

@@ -1,3 +1,6 @@
+
+
+
 \section{Unspecified}\label{sec:unspecified}
 
 \begin{informative}
@@ -5,6 +8,7 @@ The examples in this clause illustrate rules and open questions recorded elsewhe
 \end{informative}
 
 \begin{example}
+
 \begin{cbcode}
 class A {
     fn A(mut this) {
@@ -26,6 +30,7 @@ The constructor introduces the failure \code{alloc}. If construction succeeds, t
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 A a = A() ?? {
     case alloc: yield make_fallback();
@@ -35,6 +40,7 @@ If \code{A()} fails, the branch yields a replacement result. The rules for its c
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 Foo source = Foo();
 Foo destination = Foo($source) ?? {
@@ -45,6 +51,7 @@ Assume the selected new move constructor raises \code{rejected}. The destination
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 Foo source = Foo();
 Foo destination = Foo($source);
@@ -53,6 +60,7 @@ If default move construction is selected, the source lifetime and occupancy end 
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 foo(bar());
 \end{cbcode}
@@ -60,6 +68,7 @@ A temporary object created by evaluating \code{bar()} as an argument remains ava
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 fn identity(Foo& item) -> Foo& {
     return item;
@@ -71,6 +80,7 @@ Assuming the reference parameter binds to the caller-created temporary, the retu
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 // fn invalid(Foo$ item) -> Foo$ {
 //     return item;
@@ -80,6 +90,7 @@ The declaration of the temporary-reference return type is ill-formed. A function
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 Foo x = Foo();
 consume($x, inspect());
@@ -88,6 +99,7 @@ The first argument transfers responsibility for \code{x} before \code{inspect()}
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 Foo x = Foo();
 consume($x, A() ?? {
@@ -98,6 +110,7 @@ Assume the enclosing function returns \code{void}. If the second argument fails 
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 new Foo() @ ptr;
 Foo& old = *ptr;
@@ -109,6 +122,7 @@ After the first object’s destruction, \code{old} does not designate the replac
 \end{example}
 
 \begin{example}
+
 \begin{cbcode}
 new Foo() @ storage;
 Foo* stale = storage;
@@ -119,6 +133,8 @@ bool same = copied == stale;
 \end{cbcode}
 Copying and comparing the stale pointer do not access the former object. Neither operation grants access to the replacement.
 \end{example}
+
+
 
 \section{Proposed Additions}\label{sec:proposed-additions}
 

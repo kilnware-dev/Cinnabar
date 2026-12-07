@@ -1,7 +1,14 @@
+
+
+
 \section{Declarations}\label{sec:declarations}
 
+
 \subsection{Declarators}
-\Provision{A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.}
+
+\provision
+A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
+
 \begin{grammarcode}
 parameter = type, identifier;
 parameter list = [parameter, {",", parameter}];
@@ -9,11 +16,14 @@ function declarator = "fn", identifier, "(", parameter list, ")", ["->", return 
 function declaration = function declarator, (";" | function body);
 function body = compound statement;
 \end{grammarcode}
+
 \begin{openitem}
 The remaining declarator and declaration forms, including the declaration syntax for constructors, variable declarations, namespace declarations, and qualified function names, remain to be specified.
 \end{openitem}
 
+
 \subsection{Function Return Forms}\label{sec:return-forms}
+
 \begin{grammarcode}
 return form = type | alternative return form;
 alternative return form = outcome declaration, "|", outcome declaration, {"|", outcome declaration};
@@ -22,18 +32,30 @@ named outcome = type, identifier;
 outcome group declaration = "(", outcome declaration, {"|", outcome declaration}, ")", identifier;
 outcome name = identifier, {".", identifier};
 \end{grammarcode}
-\Provision{A function’s return form specifies a return type or its named return outcomes. A function shall not declare a temporary reference as its return type or as an outcome type. The type \code{void} is permitted in either position (\S\ref{sec:void-type}).}
-\Provision{Within a function’s return form, names of outcomes and groups declared at the same level shall be distinct. Names in different groups may coincide. An outcome name includes the sequence of enclosing group names, if any, followed by the outcome’s identifier. Several outcomes may have the same associated type.}
-\Provision{The language assigns the same selection, dispatch, and propagation rules to every ordinary function outcome. A constructor failure is specified separately (\S\ref{sec:raise-statements}).}
+
+\provision
+A function’s return form specifies a return type or its named return outcomes. A function shall not declare a temporary reference as its return type or as an outcome type. The type \code{void} is permitted in either position (\S\ref{sec:void-type}).
+
+\provision
+Within a function’s return form, names of outcomes and groups declared at the same level shall be distinct. Names in different groups may coincide. An outcome name includes the sequence of enclosing group names, if any, followed by the outcome’s identifier. Several outcomes may have the same associated type.
+
+\provision
+The language assigns the same selection, dispatch, and propagation rules to every ordinary function outcome. A constructor failure is specified separately (\S\ref{sec:raise-statements}).
+
 \begin{example}
 In \code{A a1 | (err_alloc alloc) err}, \code{a1} names an outcome of type \code{A}. The group \code{err} contains the outcome \code{err.alloc} of type \code{err_alloc}.
 \end{example}
+
 \begin{openitem}
 The remaining return declaration forms and defaults, including the meaning of omitting the return form, remain to be specified.
 \end{openitem}
 
+
 \subsection{Type Declarations}
-\Provision{The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.}
+
+\provision
+The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
+
 \begin{grammarcode}
 class declaration = "class", identifier, (";" | "{", class body, "}");
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
@@ -46,13 +68,18 @@ tagged union body = ? incomplete ? (* <???> *);
 unscoped enumeration body = ? incomplete ? (* <???> *);
 scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
+
 \begin{openitem}
 The syntax of type declaration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
 \end{openitem}
 
+
+
 \section{Statements}\label{sec:statements}
 
+
 \subsection{Statement Grammar}\label{sec:statement-grammar}
+
 \begin{grammarcode}
 statement = compound statement | discard statement | abandon statement | return statement |
     raise statement | yield statement | other statement;
@@ -60,28 +87,50 @@ compound statement = "{", {statement}, "}";
 other statement = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
+
 \subsection{Scope Exit}\label{sec:scope-exit}
-\Provision{An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.}
-\Provision{Within each scope being exited, objects subject to automatic destruction at that exit shall be destroyed in reverse order of their successful initialization. Only an identity or temporary reference that still bears destruction responsibility at the point of destruction may cause that destruction. Transfer of responsibility does not initialize the object anew. Required destruction shall complete before execution continues at the destination of the transfer.}
-\Provision{A transfer that delivers a result, including return, raise, or yield, shall evaluate its operand and establish the result or failure value before the applicable scope-exit cleanup. This ordering also applies to temporaries whose scope ends with the transfer. Destruction and responsibility are governed by \S\ref{sec:destruction} and \S\ref{sec:destruction-responsibility}.}
+
+\provision
+An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.
+
+\provision
+Within each scope being exited, objects subject to automatic destruction at that exit shall be destroyed in reverse order of their successful initialization. Only an identity or temporary reference that still bears destruction responsibility at the point of destruction may cause that destruction. Transfer of responsibility does not initialize the object anew. Required destruction shall complete before execution continues at the destination of the transfer.
+
+\provision
+A transfer that delivers a result, including return, raise, or yield, shall evaluate its operand and establish the result or failure value before the applicable scope-exit cleanup. This ordering also applies to temporaries whose scope ends with the transfer. Destruction and responsibility are governed by \S\ref{sec:destruction} and \S\ref{sec:destruction-responsibility}.
+
 
 \subsection{Discard Statements}\label{sec:discard-statements}
+
 \begin{grammarcode}
 discard statement = "discard", expression, ";";
 \end{grammarcode}
-\Provision{A discard statement evaluates its operand and discards the result. If the result is a temporary reference, the statement consumes it, ending its lifetime. If it still bears destruction responsibility, its designated object shall be destroyed as specified in \S\ref{sec:temporary-reference-lifetime}.}
+
+\provision
+A discard statement evaluates its operand and discards the result. If the result is a temporary reference, the statement consumes it, ending its lifetime. If it still bears destruction responsibility, its designated object shall be destroyed as specified in \S\ref{sec:temporary-reference-lifetime}.
+
 \begin{openitem}
 The treatment of materialized objects representing discarded temporary values follows the remaining general expression lifetime rules.
 \end{openitem}
 
+
 \subsection{Abandon Statements}\label{sec:abandon-statements}
+
 \begin{grammarcode}
 abandon statement = "abandon", expression, ";";
 \end{grammarcode}
-\Provision{An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.}
-\Provision{The statement consumes the reference, discharges its destruction responsibility, and ends the designated object’s lifetime and occupancy without invoking its destructor. The subobject rule in \S\ref{sec:relocation-from-temporary-reference} applies. Any identity relocated during evaluation of the operand remains relocated.}
-\Provision{Abandonment does not release the designated storage or extend its duration. A different object may subsequently be constructed in the storage subject to the availability and occupancy requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}.}
+
+\provision
+An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.
+
+\provision
+The statement consumes the reference, discharges its destruction responsibility, and ends the designated object’s lifetime and occupancy without invoking its destructor. The subobject rule in \S\ref{sec:relocation-from-temporary-reference} applies. Any identity relocated during evaluation of the operand remains relocated.
+
+\provision
+Abandonment does not release the designated storage or extend its duration. A different object may subsequently be constructed in the storage subject to the availability and occupancy requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}.
+
 \begin{example}
+
 \begin{cbcode}
 Foo foo = Foo();
 abandon $foo;
@@ -89,25 +138,43 @@ abandon $foo;
 Evaluation of \code{$foo} transfers destruction responsibility and relocates \code{foo}. After \code{abandon}, the object is outside its lifetime and no longer occupies the storage. The destructor has not been invoked.
 \end{example}
 
+
 \subsection{Return Statements}\label{sec:return-statements}
+
 \begin{grammarcode}
 return statement = "return", [named return selection | expression], ";";
 named return selection = ".", outcome name, "(", [expression], ")";
 \end{grammarcode}
-\Provision{A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).}
-\Provision{A function that declares named outcomes shall use a named return selection in its return statements. The name following the leading dot shall identify a declared outcome of that function, including any group qualification (\S\ref{sec:return-forms}). The selection is determined by the name. The operand in parentheses shall initialize the associated value unless the selected outcome has type \code{void}, in which case the parentheses shall be empty. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.}
-\Provision{A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.}
-\Provision{For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.}
-\Provision{For an ordinary reference result, the return statement establishes the returned reference before scope exit. An ordinary reference may designate a temporary object, including one created by the caller. Returning it neither transfers destruction responsibility nor extends the object’s lifetime or storage duration. If the object’s lifetime ends before an access through the returned reference, that access violates an execution requirement (\S\ref{sec:lifetime-and-access}).}
-\Provision{A function shall not return a temporary reference as a reference. A temporary reference used to initialize an object-valued result instead constructs the returned object as specified above.}
+
+\provision
+A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).
+
+\provision
+A function that declares named outcomes shall use a named return selection in its return statements. The name following the leading dot shall identify a declared outcome of that function, including any group qualification (\S\ref{sec:return-forms}). The selection is determined by the name. The operand in parentheses shall initialize the associated value unless the selected outcome has type \code{void}, in which case the parentheses shall be empty. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.
+
+\provision
+A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
+
+\provision
+For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
+
+\provision
+For an ordinary reference result, the return statement establishes the returned reference before scope exit. An ordinary reference may designate a temporary object, including one created by the caller. Returning it neither transfers destruction responsibility nor extends the object’s lifetime or storage duration. If the object’s lifetime ends before an access through the returned reference, that access violates an execution requirement (\S\ref{sec:lifetime-and-access}).
+
+\provision
+A function shall not return a temporary reference as a reference. A temporary reference used to initialize an object-valued result instead constructs the returned object as specified above.
+
 \begin{example}
+
 \begin{cbcode}
 return .a(42);
 return .err.alloc(error);
 \end{cbcode}
 The first statement selects \code{a} and initializes its associated value with \code{42}. The second selects \code{alloc} in the group \code{err} and initializes its associated value with \code{error}.
 \end{example}
+
 \begin{example}
+
 \begin{cbcode}
 fn make() -> Foo {
     Foo foo = Foo();
@@ -116,25 +183,43 @@ fn make() -> Foo {
 \end{cbcode}
 The returned \code{Foo} is constructed from the object designated by the temporary reference. If initialization selects default move construction, the source ceases to occupy its storage without invocation of its destructor.
 \end{example}
+
 \begin{openitem}
 The remaining initialization and conversion rules for object and ordinary reference returns remain to be specified.
 \end{openitem}
 
+
 \subsection{Raise Statements}\label{sec:raise-statements}
+
 \begin{grammarcode}
 raise statement = "raise", identifier, "=", expression, ";";
 \end{grammarcode}
-\Provision{A raise statement shall occur in the body of a constructor. It introduces a constructor failure with the given identifier. Its payload type is inferred from the type of the expression. The alternatives of the constructor are determined by whole-program analysis of its raise statements.}
-\Provision{The expression is evaluated and its value is established as the failure payload before any cleanup that would invalidate the value. The payload remains available to the construction-site handler after required cleanup. If represented by a temporary object, its lifetime and storage remain available through the handling branch, unless an explicitly defined operation ends them earlier. Its remaining destruction responsibility is discharged when the applicable full expression completes.}
-\Provision{After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the named failure becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return an ordinary function outcome.}
+
+\provision
+A raise statement shall occur in the body of a constructor. It introduces a constructor failure with the given identifier. Its payload type is inferred from the type of the expression. The alternatives of the constructor are determined by whole-program analysis of its raise statements.
+
+\provision
+The expression is evaluated and its value is established as the failure payload before any cleanup that would invalidate the value. The payload remains available to the construction-site handler after required cleanup. If represented by a temporary object, its lifetime and storage remain available through the handling branch, unless an explicitly defined operation ends them earlier. Its remaining destruction responsibility is discharged when the applicable full expression completes.
+
+\provision
+After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the named failure becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return an ordinary function outcome.
+
 \begin{openitem}
 Compatibility requirements for repeated raise statements with the same failure name, and the inference and representation of alternatives across compilation units, remain to be specified.
 \end{openitem}
 
+
 \subsection{Yield Statements}\label{sec:yield-statements}
+
 \begin{grammarcode}
 yield statement = "yield", expression, ";";
 \end{grammarcode}
-\Provision{A yield statement shall occur within a branch of a compound result dispatch expression in the same function. Its target is the innermost such expression whose branch encloses the statement.}
-\Provision{The statement evaluates its operand and establishes the result of the target expression. Any materialization required to establish that result shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). Ordinary result initialization rules apply, subject to the remaining rules for construction recovery (\S\ref{sec:constructor-failures}).}
-\Provision{After establishing the result and completing exit processing, the statement completes evaluation of the target expression. Control shall not continue with a subsequent statement or branch of that expression.}
+
+\provision
+A yield statement shall occur within a branch of a compound result dispatch expression in the same function. Its target is the innermost such expression whose branch encloses the statement.
+
+\provision
+The statement evaluates its operand and establishes the result of the target expression. Any materialization required to establish that result shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). Ordinary result initialization rules apply, subject to the remaining rules for construction recovery (\S\ref{sec:constructor-failures}).
+
+\provision
+After establishing the result and completing exit processing, the statement completes evaluation of the target expression. Control shall not continue with a subsequent statement or branch of that expression.
