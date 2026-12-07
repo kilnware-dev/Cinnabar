@@ -1,11 +1,35 @@
-\documentclass{memoir}
-\author{Kilnware}
-\title{Cinnabar Guide}
+\documentclass[11pt,oneside,openany]{memoir}
+
+\usepackage{cinnabar-spec}
 
 \begin{document}
-\maketitle
+\frontmatter
+\thispagestyle{empty}
+\centering
+\vspace*{.18\textheight}
+{\large\scshape\color{MutedInk}Kilnware\par}
+\vspace{2.4em}
+{\color{Cinnabar}\rule{.58\linewidth}{1.2pt}\par}
+\vspace{2.2em}
+{\fontsize{32}{38}\selectfont\bfseries\color{CinnabarDark}Cinnabar\par}
+\vspace{.35em}
+{\fontsize{25}{31}\selectfont\color{Ink}Language Specification\par}
+\vspace{1.6em}
+{\large\color{MutedInk}Working draft\par}
+\vspace{.45em}
+{\normalsize\color{MutedInk}7 December 2026\par}
+\vfill
+{\small\color{MutedInk}A working document of Kilnware\par}
+\vspace{1.8cm}
+\clearpage
+\tableofcontents*
+\mainmatter
 
-\tableofcontents
+\input{sections/01-scope-and-references}
+\input{sections/02-terms-and-principles}
+\input{sections/03-basics}
+\input{sections/04-expressions}
+\input{sections/05-declarations-and-statements}
+\input{sections/06-informative}
 
 \end{document}
-

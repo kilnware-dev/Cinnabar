@@ -1,0 +1,125 @@
+\section{Unspecified}\label{sec:unspecified}
+
+\begin{informative}
+The examples in this clause illustrate rules and open questions recorded elsewhere in this draft. They are informative.
+\end{informative}
+
+\begin{example}
+\begin{cbcode}
+class A {
+    fn A(mut this) {
+        void* ptr = malloc(1024);
+        if (!ptr) {
+            raise alloc = err_alloc(1024);
+        }
+    }
+}
+
+fn make_a() -> A value | (err_alloc alloc) err {
+    A a = A() ?? {
+        case alloc: return .err.alloc(alloc);
+    };
+    return .value($a);
+}
+\end{cbcode}
+The constructor introduces the failure \code{alloc}. If construction succeeds, the result initializes \code{a}; no branch executes. If construction fails, cleanup precedes the branch. The branch explicitly selects the function outcome \code{err.alloc}.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+A a = A() ?? {
+    case alloc: yield make_fallback();
+};
+\end{cbcode}
+If \code{A()} fails, the branch yields a replacement result. The rules for its construction destination remain open.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+Foo source = Foo();
+Foo destination = Foo($source) ?? {
+    case rejected: return;
+};
+\end{cbcode}
+Assume the selected new move constructor raises \code{rejected}. The destination never enters its lifetime, its constructed subobjects are cleaned up, and the source’s remaining destruction responsibility is discharged exactly once before the handler continues. The identity \code{source} remains relocated.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+Foo source = Foo();
+Foo destination = Foo($source);
+\end{cbcode}
+If default move construction is selected, the source lifetime and occupancy end without invoking its destructor. The destination has its own destruction responsibility.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+foo(bar());
+\end{cbcode}
+A temporary object created by evaluating \code{bar()} as an argument remains available during \code{foo()} until the enclosing full expression completes, unless ended earlier by an explicit operation.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+fn identity(Foo& item) -> Foo& {
+    return item;
+}
+
+observe(identity(Foo()));
+\end{cbcode}
+Assuming the reference parameter binds to the caller-created temporary, the returned ordinary reference may be used by \code{observe} during the caller’s full expression. The return transfers no destruction responsibility and does not extend the temporary’s lifetime.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+// fn invalid(Foo$ item) -> Foo$ {
+//     return item;
+// }
+\end{cbcode}
+The declaration of the temporary-reference return type is ill-formed. A function returning \code{Foo} can instead initialize its returned object from a temporary reference.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+consume($x, inspect());
+\end{cbcode}
+The first argument transfers responsibility for \code{x} before \code{inspect()} is evaluated.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+consume($x, A() ?? {
+    case alloc: return;
+}, later());
+\end{cbcode}
+Assume the enclosing function returns \code{void}. If the second argument fails and its branch returns, \code{later()} is not evaluated and the first argument’s remaining responsibility is discharged during cleanup.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+new Foo() @ ptr;
+Foo& old = *ptr;
+discard $(*ptr);
+new Foo() @ ptr;
+// inspect(old); // Undefined behavior if evaluated.
+\end{cbcode}
+After the first object’s destruction, \code{old} does not designate the replacement. The pointer \code{ptr} is used here to designate available storage for the second construction.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+new Foo() @ storage;
+Foo* stale = storage;
+discard $(*storage);
+new Foo() @ storage;
+Foo* copied = stale;
+bool same = copied == stale;
+\end{cbcode}
+Copying and comparing the stale pointer do not access the former object. Neither operation grants access to the replacement.
+\end{example}
+
+\section{Proposed Additions}\label{sec:proposed-additions}
+
+This revision records no proposed additions.

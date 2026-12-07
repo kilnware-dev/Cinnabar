@@ -1,0 +1,226 @@
+\section{Expressions}\label{sec:expressions}
+
+\subsection{Expression Grammar}\label{sec:expression-grammar}
+\begin{grammarcode}
+expression = unary expression | binary arithmetic expression | other expression;
+binary arithmetic expression = unary expression, binary arithmetic operator, unary
+    expression, {binary arithmetic operator, unary expression};
+binary arithmetic operator = "+" | "-" | "*" | "/";
+unary expression = postfix expression | relocation expression | new expression | other unary
+    expression;
+postfix expression = postfix base | result dispatch expression;
+postfix base = parenthesized expression | ordinary postfix expression;
+parenthesized expression = "(", expression, ")";
+ordinary postfix expression = ? incomplete ? (* <???> *);
+other unary expression = ? incomplete ? (* <???> *);
+other expression = ? incomplete ? (* <???> *);
+\end{grammarcode}
+\Provision{Result dispatch binds more tightly than binary arithmetic operators and forms part of a unary operand for relocation or construction. Successive dispatch suffixes apply from left to right. Parentheses delimit the enclosed expression.}
+\begin{example}
+\begin{cbcode}
+a + b ?? result
+$x ?? result
+new Foo() @ ptr ?? result
+foo() ?? a ?? b
+\end{cbcode}
+The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \code{new Foo() @ (ptr ?? result)}, and \code{(foo() ?? a) ?? b}. Each dispatch remains subject to the requirement for an operand that produces a named outcome.
+\end{example}
+\begin{openitem}
+The rest of the expression grammar, including the relative precedence and associativity of the binary arithmetic operators, remains to be specified.
+\end{openitem}
+
+\subsection{Full Expressions and Temporaries}\label{sec:full-expressions}
+\Provision{A full expression is an expression that is not a subexpression of another expression, including a complete expression used as a statement, initializer, condition, return operand, raise payload, or yield operand. An expression evaluated as part of a function call, including an argument or the body of a called function, does not complete the caller’s enclosing full expression merely because that call completes. Full expressions in the called function are evaluated within that function’s execution.}
+\Provision{A temporary value is abstract. A temporary object is an object materialized to represent a temporary value. Unless an operation ends its lifetime earlier or another rule expressly establishes a different lifetime, a temporary object created during evaluation remains within its lifetime until completion of the full expression that contains its creation. An unnamed temporary reference created during evaluation expires at that same boundary unless its lifetime is explicitly ended earlier. A named temporary reference has the scope-based lifetime specified in \S\ref{sec:temporary-reference-lifetime}.}
+\Provision{At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references. Temporary objects whose destruction responsibility remains due at this boundary shall be destroyed in reverse order of successful construction. A reference expiration destroys its designated object only if the reference still bears responsibility. An object whose responsibility was transferred to a bearer with a later lifetime is not destroyed at this boundary solely because it was created during the expression. Such transfer does not extend storage duration.}
+\Provision{If evaluation ends by return, raise, yield, or another control transfer, each full expression whose evaluation is exited shall be cleaned up before control continues at the destination. A transfer within an enclosing expression does not complete that enclosing expression. The return value, failure payload, or yielded result shall be established before cleanup invalidates an operand needed to establish it (\S\ref{sec:scope-exit}).}
+\begin{example}
+\begin{cbcode}
+foo(bar());
+\end{cbcode}
+A temporary object materialized by \code{bar()} as part of evaluating the argument remains available during the call to \code{foo()}, until the enclosing full expression completes, unless an explicitly specified operation ends its lifetime earlier.
+\end{example}
+\begin{openitem}
+The contexts that materialize temporary objects, and expression-specific boundaries beyond those stated here, remain to be specified.
+\end{openitem}
+
+\subsection{Function Calls}\label{sec:function-calls}
+\Provision{The arguments of a function call shall be evaluated in their lexical order from left to right. Evaluation of each argument, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next argument begins. If evaluation terminates before the call can be performed, later arguments shall not be evaluated. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).}
+\Provision{An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).}
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+consume($x, inspect());
+\end{cbcode}
+Relocation of \code{x} and transfer of its destruction responsibility complete before \code{inspect()} is evaluated.
+\end{example}
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+consume($x, make_arg() ?? {
+    case unavailable: return;
+}, later());
+\end{cbcode}
+If construction of the second argument fails and its branch returns, \code{later()} is not evaluated. The responsibility transferred by the first argument is discharged during applicable cleanup.
+\end{example}
+\begin{openitem}
+Sequencing of expression forms other than function arguments and the already specified new-expression remains to be specified.
+\end{openitem}
+
+\subsection{Integer Arithmetic}
+\Provision{The requirements in this subclause apply to built-in integer operations after conversion of their operands to the operation’s result type. For integer division, the mathematical result is the quotient truncated toward zero. Division by zero has undefined behavior.}
+\Provision{For unsigned arithmetic of width \(N\), the result is the least nonnegative residue of the mathematical result modulo \(2^N\).}
+\Provision{For signed arithmetic, the result is the mathematical result if it is representable in the result type. If it is outside that type’s range, the behavior is undefined. This applies also to the truncated quotient of integer division.}
+\begin{quote}\small\textit{Note.} Two’s complement (\S\ref{sec:primitive-types}) specifies the representation of each representable integer. The arithmetic rules specify the effect of an out-of-range result.\end{quote}
+\begin{openitem}
+The integer conversions and rules for determining the result type of an arithmetic operator remain to be specified.
+\end{openitem}
+
+\subsection{Pointer Differences}\label{sec:pointer-differences}
+\Provision{Pointer subtraction shall have operands of the same pointer-to-object type. The result has type \code{ptrdiff}. Two null pointers yield zero.}
+\Provision{Otherwise the operands shall identify positions in the same array of the pointed-to type. The result is the first position’s index minus the second position’s index. For this purpose, a pointer one past the last element has index equal to the element count, and an object that is not an array element is treated as the sole element of an array.}
+\Provision{If the operands are neither both null nor positions in the same array of the required type, or if the index difference is not representable in \code{ptrdiff}, the behavior is undefined.}
+\begin{openitem}
+The remaining pointer conversion and arithmetic rules remain to be specified.
+\end{openitem}
+
+\subsection{Pointer Conversions}\label{sec:pointer-conversions}
+\Provision{A pointer to an object type may implicitly convert to \code{void*}, subject to the applicable qualification restrictions. The conversion preserves the pointer value. Conversion from \code{void*} to a pointer to an object type requires an explicit cast. Casting the converted value back to its original pointer type recovers the original pointer value.}
+\Provision{A null \code{void*} converts explicitly to a null pointer of the target object pointer type. A non-null \code{void*} cast to a pointer to an object type retains its storage address if that address satisfies the target type’s alignment requirement. Object access through the result is subject to \S\ref{sec:lifetime-and-access} and \S\ref{sec:object-alignment}.}
+\Provision{A conversion between a pointer type and an integer type shall be explicit. The mapping is implementation-defined. If a pointer value is converted to a sufficiently wide integer type and the resulting integer is converted back to the original pointer type, the original pointer value shall be recovered. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.}
+\Provision{Neither a pointer conversion nor an integer round trip creates an object, extends its lifetime or storage duration, or permits access contrary to the applicable alignment and object access requirements.}
+\begin{openitem}
+The explicit cast syntax, the detailed qualification rules, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be specified.
+\end{openitem}
+
+\subsection{Relocation Expressions}\label{sec:relocation-expressions}
+\begin{grammarcode}
+relocation expression = "$", unary expression;
+\end{grammarcode}
+\Provision{An operand of relocation is relocatable if its evaluation designates a complete object within its lifetime or produces a value represented by such an object for the relocation. The designation may be direct or indirect, including through a pointer or a reference. A value that requires materialization shall be represented by a complete object before the relocation can take effect.}
+\Provision{A relocation whose operand is statically known to designate a subobject is ill-formed. When the designated object is determined during execution, it shall be a complete object within its lifetime. This requirement excludes non-static data members, base class subobjects, array elements, and union member subobjects irrespective of how they are designated.}
+\Provision{A relocation expression evaluates its operand and yields a temporary reference to the complete object. If a bearer of destruction responsibility exists, the resulting reference shall assume that responsibility by transfer from that bearer. Otherwise it shall acquire previously unassigned responsibility. The same requirements apply to direct and indirect relocation (\S\ref{sec:destruction-responsibility}). The relocation expression designates the same object and changes its bearer. It neither constructs a destination nor physically relocates the object (\S\ref{sec:relocation-from-temporary-reference}).}
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+Foo* ptr = &x;
+discard $(*ptr);
+\end{cbcode}
+Relocation transfers destruction responsibility from the identity \code{x} to the resulting reference. Discarding the reference destroys the object. Scope exit does not destroy that object again on behalf of \code{x}.
+\end{example}
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+// discard $x.member; // Ill-formed: member is a subobject.
+\end{cbcode}
+An equivalent designation through a pointer or reference is also subject to the subobject restriction. The rules for explicitly constructing and destroying union members are independent of relocation (\S\ref{sec:untagged-unions}).
+\end{example}
+\begin{openitem}
+The materialization rules for value operands remain to be specified.
+\end{openitem}
+
+\subsubsection{Relocated Identities}\label{sec:relocated-identities}
+\Provision{A relocation designates its operand directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.}
+\Provision{At a control-flow join, for each identity binding in effect at the join, either every reachable incoming path shall have directly relocated that binding or none shall have done so. A program that violates this requirement is ill-formed. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.}
+\Provision{Indirect relocation does not change the static relocation status of identities. Subsequent accesses through any designation shall satisfy the execution requirements of \S\ref{sec:lifetime-and-access}. An implementation may use any mechanism that satisfies the transfer and destruction requirements.}
+\begin{example}
+\begin{cbcode}
+Foo x = Foo();
+
+if (condition) {
+    discard $x;
+}
+\end{cbcode}
+If both outcomes of the condition are reachable, the join has an incoming path on which \code{x} was relocated and one on which it was not. The program is ill-formed.
+\end{example}
+\begin{openitem}
+The static reachability rules for determining incoming paths, including the treatment of constant conditions, remain to be specified. Beyond the static rules for direct identities, how validity after indirect lifetime manipulation is tracked or enforced remains open.
+\end{openitem}
+
+\subsection{New-expressions}\label{sec:new-expressions}
+\begin{grammarcode}
+new expression = "new", unary expression, "@", unary expression;
+\end{grammarcode}
+\Provision{In a new-expression, the first operand shall denote construction of an object of type \(T\). The second operand shall have type \(T*\) and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}.}
+\Provision{The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating that storage. An operation in this sequence is performed only after the preceding operations have completed normally.}
+\Provision{If construction completes normally, the expression yields an ordinary reference of type \(T\code{&}\) to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).}
+\Provision{A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \(T\). It shall not schedule automatic destruction of the constructed object.}
+\begin{example}
+\begin{cbcode}
+new Foo(get_value()) @ get_storage();
+\end{cbcode}
+Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}.
+\end{example}
+\begin{example}
+\begin{cbcode}
+new Foo() @ ptr;
+discard $(*ptr);
+\end{cbcode}
+After construction, \code{$(*ptr)} acquires previously unassigned destruction responsibility. Discarding the temporary reference destroys the object.
+\end{example}
+
+\subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
+\begin{grammarcode}
+result dispatch expression = postfix base, result dispatch suffix, {result dispatch suffix};
+result dispatch suffix = "??", (outcome name | result dispatch body);
+result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
+result dispatch branch = result dispatch label, statement, {statement};
+result dispatch label = ("default" | ("case", outcome name)), ":";
+\end{grammarcode}
+\Provision{A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For ordinary function outcomes, evaluation shall first determine the operand’s active outcome. For construction, the compound form handles a selected constructor failure as specified in \S\ref{sec:constructor-failures}.}
+
+\subsubsection{Abbreviated Form}
+\Provision{The name in an abbreviated dispatch shall select an ordinary outcome of the operand. Each dot qualifier identifies the group containing the following name (\S\ref{sec:return-forms}). If the selected outcome is active, the expression yields its associated value. If that outcome has type \code{void}, evaluation completes without a value.}
+\Provision{Otherwise the active outcome and its associated value, if any, shall be propagated by returning from the enclosing function. A propagated outcome is compatible with a declared outcome of that function if their names, including any group qualification, and their declared types are the same. Propagation shall use a compatible declared outcome and shall establish its result before scope exit (\S\ref{sec:return-statements}).}
+\begin{example}
+\begin{cbcode}
+fn search() -> Foo found | usize index | void missing;
+
+Foo foo = search() ?? found;
+\end{cbcode}
+The associated \code{Foo} value is used if \code{found} is active. Otherwise the enclosing function propagates \code{index} or \code{missing} through a compatible outcome.
+\end{example}
+\begin{example}
+\begin{cbcode}
+allocate() ?? err.alloc
+\end{cbcode}
+The selected outcome is \code{alloc} in the group \code{err}. If a different outcome is active, the ordinary propagation rule applies.
+\end{example}
+\begin{openitem}
+Additional matching rules for a propagated outcome with a differently named or typed destination remain to be specified.
+\end{openitem}
+
+\subsubsection{Compound Form}
+\Provision{In compound dispatch on ordinary function outcomes, a case label identifies an outcome by its declared name, including any group qualification. A default label applies when the active outcome has no matching case label. When exactly one label applies, execution begins at the corresponding branch.}
+\Provision{In a case branch, an associated value, if present, is available in that branch under the name used in its label, including any group qualification. The binding is local to the branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch does not introduce a named binding.}
+\Provision{A \code{yield} statement completes evaluation of its target dispatch expression as specified in \S\ref{sec:yield-statements}. A \code{return} statement returns from the enclosing function as specified in \S\ref{sec:return-statements}.}
+\begin{example}
+\begin{cbcode}
+Foo result = operation() ?? {
+    case value:
+        Bar local = Bar();
+        yield Foo();
+};
+\end{cbcode}
+The yielded result is established before \code{local} is destroyed on exit from the branch.
+\end{example}
+\begin{openitem}
+Exhaustiveness, duplicate labels, the behavior of branches that reach their end without transferring control, and the determination of the expression’s result type and its conversions remain to be specified.
+\end{openitem}
+
+\subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
+\Provision{The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}.}
+\Provision{If construction fails, the applicable branch is selected after construction-failure cleanup. A case label identifies a failure inferred for the constructor used at that site (\S\ref{sec:raise-statements}). A default label applies if no case label matches the selected failure. The branch binding rule in the compound form above applies to a failure’s associated value.}
+\Provision{A branch may recover by executing a \code{yield} statement that establishes a result for the dispatch expression, or exit the enclosing function by executing a \code{return} statement. A named return selects an outcome of that function independently of the name of the constructor failure (\S\ref{sec:return-statements}).}
+\begin{example}
+\begin{cbcode}
+Foo value = Foo() ?? {
+    case unavailable: yield make_fallback();
+};
+\end{cbcode}
+The branch supplies a replacement result for the named failure. It is not executed when \code{Foo()} completes normally.
+\end{example}
+\Provision{Constructor failures do not implicitly propagate across function boundaries or become ordinary function outcomes. An enclosing function returns an outcome only through its applicable return rules. The payload remains available to the selected handler after failed-construction cleanup.}
+\begin{openitem}
+The treatment of a failure with no applicable handler, including one occurring in an operand of another operation, remains to be specified. The abbreviated form for constructor failures and the selection and initialization of destinations during recovery remain to be specified.
+\end{openitem}

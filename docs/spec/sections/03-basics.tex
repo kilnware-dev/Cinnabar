@@ -1,0 +1,291 @@
+\section{Lexical Conventions}\label{sec:lexical-conventions}
+
+\subsection{Identifiers}
+\begin{grammarcode}
+identifier = ? incomplete ? (* <???> *);
+\end{grammarcode}
+\begin{openitem}
+The formation of identifiers and the remaining lexical rules, including the complete classification of keywords, operators, and literals, remain to be specified.
+\end{openitem}
+
+\section{Basics}\label{sec:basics}
+
+\subsection{Declarations}
+\Provision{A declaration introduces or redeclares an entity. Declarations include the following forms (\S\ref{sec:declarations}):}
+\begin{speclist}
+  \item class declarations (\code{class});
+  \item untagged union declarations (\code{union});
+  \item tagged union declarations (\code{union class});
+  \item unscoped enumeration declarations (\code{enum});
+  \item scoped enumeration declarations (\code{enum class});
+  \item function declarations (\code{fn});
+  \item variable declarations; and
+  \item namespace declarations.
+\end{speclist}
+
+\subsection{Definitions}
+\Provision{A function declaration that supplies a body defines the function. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.}
+\Provision{A program shall contain at most one definition of each entity. This requirement applies to declarations in the program. Multiple executions of a variable definition do not constitute multiple definitions.}
+
+\subsection{Scopes}\label{sec:scopes}
+\Provision{A scope is a region of program text used to determine the visibility of declarations. The global scope is the outermost namespace scope. Name lookup determines which declaration a name denotes. A use designates an object only if the binding established by that declaration and the applicable designation rules permit it.}
+
+\subsubsection{Namespace Scope}
+\Provision{Names declared in a namespace scope may be used before their declarations.}
+\Provision{The scope resolution operator is \code{::}. A namespace declaration may use this operator between identifiers to introduce nested namespaces in a single declaration.}
+\begin{example}
+\begin{cbcode}
+// Global scope
+namespace A {
+    // ::A
+    namespace B::C {
+        // ::A::B::C
+    }
+}
+\end{cbcode}
+\end{example}
+
+\subsubsection{Class Scope}
+\Provision{A class definition introduces a class scope. Unless otherwise specified, the name visibility rules for namespace scope also apply to class scope.}
+
+\subsubsection{Block Scope}
+\Provision{A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. Names declared in a block scope shall not be used before their declarations.}
+
+\subsection{Memory}\label{sec:memory}
+\Provision{A bit has one of the values 0 and 1. A byte consists of eight bits and is the smallest addressable unit of storage.}
+
+\subsubsection{Storage}
+\Provision{Each byte in a region of storage has an address. The size of the region is the number of bytes in it. Two regions overlap if they contain at least one common byte. Availability of a region and occupancy of its bytes by an object are distinct properties (\S\ref{sec:object-phases}).}
+\begin{openitem}
+The categories of storage duration and the rules that determine the availability of storage in each category remain to be specified.
+\end{openitem}
+
+\subsubsection{Alignment}
+\Provision{An alignment is a positive integral power of two, expressed in bytes. An address satisfies an alignment of \(N\) bytes if it is an integer multiple of \(N\). A region of storage satisfies that alignment if its starting address satisfies it.}
+\Provision{Every alignment used for an object shall be supported by the implementation in the context in which it is used. The greatest alignment supported in all contexts is implementation-defined. A valid alignment no greater than that value is a fundamental alignment. An alignment greater than that value is an extended alignment. The set of supported extended alignments, which may be empty, and their supported contexts are implementation-defined.}
+
+\subsection{Objects}\label{sec:objects}
+\Provision{Every object has a type, a size, an alignment requirement, and an address. A function is not an object.}
+
+\subsubsection{Object Creation}\label{sec:object-creation}
+\Provision{Variable definitions and construction expressions can create objects. Constructing an object can also create its subobjects. Allocating a region of storage does not create an object in that region.}
+\Provision{The storage designated for construction shall be of sufficient size for the object and shall remain available until the object ceases to occupy it (\S\ref{sec:object-phases}). The storage shall satisfy the alignment, overlap, and reuse requirements in \S\ref{sec:object-alignment} and \S\ref{sec:storage-reuse}.}
+\Provision{Construction in storage of insufficient size violates an execution requirement and has undefined behavior (\S\ref{sec:behavior-classifications}).}
+
+\subsubsection{Subobjects and Nesting}
+\Provision{A subobject is an object contained in another object as a non-static data member, including a union member, a base class, or an array element. Each subobject has its own lifetime. A complete object is an object that is not a subobject.}
+\Provision{An object is nested within another object if it is a subobject of that object, if that object provides storage for it (\S\ref{sec:storage-provision}), or if it is nested within an object that is itself nested within that object. Storage provision alone does not make an object a subobject of the providing object.}
+
+\subsubsection{Object Phases and Occupancy}\label{sec:object-phases}
+\Provision{A designated storage position identifies the first byte of storage for an object. From the start of construction until the end of occupancy, the object occupies the bytes of its object representation. During that interval the object is in one of the following phases:}
+\begin{specenum}
+  \item under construction, from the start of construction until construction succeeds or the cleanup required on failure completes;
+  \item within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
+  \item under destruction, from invocation of its destructor until destruction completes as specified in \S\ref{sec:destruction}.
+\end{specenum}
+\Provision{Occupancy ends when destruction completes, when construction-failure cleanup completes, or when an operation ends the object’s lifetime and occupancy without destruction, as specified for abandonment (\S\ref{sec:abandon-statements}) and default physical relocation (\S\ref{sec:relocation-from-temporary-reference}).}
+\Provision{Phases apply to individual objects. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. The end of occupancy by one object does not itself release storage or end occupancy by another object.}
+
+\subsubsection{Construction}\label{sec:construction}
+\Provision{In construction of a class object, direct base class subobjects shall be constructed in their order of declaration. Non-static data members shall be constructed next, in their order of declaration. The constructor body shall execute only after these base class and member constructions complete successfully.}
+\Provision{Array elements shall be constructed in ascending order of index.}
+\Provision{A constructor has no return type. It may cancel construction with a \code{raise} statement introducing and selecting a named constructor failure (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.}
+\Provision{If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}.}
+\Provision{After required cleanup, the failed object’s occupancy ends and the selected failure and its associated payload become available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Handling at the construction site is specified in \S\ref{sec:constructor-failures}.}
+\begin{openitem}
+The general rules for selecting constructors and initializing subobjects remain to be specified. Inference of constructor failures and their handling are addressed in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
+\end{openitem}
+
+\subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
+\Provision{A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object is the source and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).}
+\Provision{When move construction of an object of type \(T\) from a temporary reference to \(T\) is selected, the source shall be within its lifetime. An applicable user-defined new move constructor shall be invoked in place of default move construction.}
+\Provision{Default move construction physically relocates the source as a whole into the destination. It establishes the destination with the value represented by the source and permits a bitwise transfer of the source’s object representation as an implementation of that operation. Upon completion, the source’s lifetime and occupancy end and its destruction responsibility is discharged. The source’s destructor is not invoked. Destruction responsibility for the destination is governed by the context in which it was initialized.}
+\Provision{If a user-defined move constructor fails, the destination does not enter its lifetime and its successfully constructed subobjects are cleaned up under the construction rules above. The source identity remains relocated. Any destruction responsibility for a source still within its lifetime shall be discharged exactly once by the applicable cleanup, including destruction by its bearer if responsibility has not otherwise been discharged. Source cleanup shall complete before the construction-site failure handler executes. After that cleanup neither complete object is within its lifetime. Failure does not restore the source identity or reconstruct the source.}
+\Provision{When default physical relocation or abandonment ends the lifetime and occupancy of an object as a whole, its live subobjects subject to the object’s ordinary subobject destruction rules also cease to occupy storage and end their lifetimes without destructor invocation. The rule applies recursively to those subobjects. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. The operation does not release the source storage.}
+\begin{openitem}
+The syntax and overload selection rules for new move, and the disposition of the source following successful user-defined move construction, remain to be specified. The treatment of explicitly managed live union members during physical relocation or abandonment depends on the rules in \S\ref{sec:untagged-unions}.
+\end{openitem}
+
+\subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
+\Provision{An object’s lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment or default physical relocation (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).}
+\Provision{An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A subobject that is within its lifetime may be accessed independently of the phase of its enclosing object, subject to the applicable access rules.}
+\Provision{A designation can continue to identify a storage position after an object’s lifetime ends. Forming or retaining a designation of the storage does not permit access to the former object as a live object or permit reuse before the object’s occupancy ends (\S\ref{sec:storage-reuse}).}
+\begin{openitem}
+The permitted accesses to an object during its own construction or destruction remain to be specified.
+\end{openitem}
+
+\subsubsection{Destruction}\label{sec:destruction}
+\Provision{Every object type has a destructor. Destruction begins when the destructor is invoked (\S\ref{sec:lifetime-and-access}). Any destructor body executes during destruction.}
+\Provision{After execution of the destructor body of a class object, if present, its remaining live non-static data members and direct base class subobjects shall be destroyed in reverse order of construction. Remaining live array elements shall be destroyed in descending order of index.}
+\Provision{Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).}
+\Provision{Destruction completes when the destructor has finished, including the destruction of the subobjects specified in this subclause. Destruction does not release storage.}
+\Provision{An invoked destructor shall complete normally. It shall not return a value or propagate a constructor failure or other failure to its caller. Destruction has no language-level failure outcome. These execution requirements apply to explicit and implicit destruction, including cleanup after failed construction.}
+\begin{openitem}
+The syntax for declaring and invoking destructors remains to be specified.
+\end{openitem}
+
+\subsubsection{Destruction Responsibility}\label{sec:destruction-responsibility}
+\Provision{Destruction responsibility is the obligation to destroy an object when the lifetime of the bearing reference or the corresponding execution of the bearing identity’s scope ends. An object shall have at most one bearer at any time.}
+\Provision{The identity of an object created by an ordinary block-scope variable definition initially bears destruction responsibility. Automatic destruction on scope exit is ordered as specified in \S\ref{sec:scope-exit}. A new-expression does not schedule destruction of the object it constructs (\S\ref{sec:new-expressions}).}
+\Provision{Relocation may acquire previously unassigned responsibility or transfer existing responsibility (\S\ref{sec:relocation-expressions}). A transfer removes responsibility from the former bearer when the new bearer assumes it. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object. Abandonment and default physical relocation discharge responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).}
+\Provision{A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged, whether the change was made through a direct or an indirect designation.}
+\begin{openitem}
+The remaining categories of variables that schedule automatic destruction remain to be specified.
+\end{openitem}
+
+\subsubsection{Temporary Reference Lifetime}\label{sec:temporary-reference-lifetime}
+\Provision{A temporary reference’s lifetime begins when it is created. A declaration of temporary reference type shall be initialized by a temporary reference. The declared reference designates the same object and assumes any destruction responsibility borne by the initializer. The declared reference’s lifetime ends when the corresponding execution of its scope ends, whether by normal completion or a transfer of control, unless the lifetime has already ended (\S\ref{sec:scope-exit}).}
+\Provision{A temporary reference may remain within its lifetime without bearing destruction responsibility. Binding or using a reference as a designation is non-consuming unless the applicable rule ends the reference’s lifetime. Transfer of responsibility alone does not consume a reference or end the designated object’s lifetime.}
+\Provision{A program shall use a temporary reference only within its lifetime. Discard and abandonment consume the operand temporary reference and end its lifetime (\S\ref{sec:discard-statements} and \S\ref{sec:abandon-statements}). When that lifetime ends, the designated object shall be destroyed if this reference still bears responsibility. Scope-exit destruction is ordered as specified in \S\ref{sec:scope-exit}.}
+\begin{example}
+\begin{cbcode}
+{
+    Foo x = Foo();
+    Foo y = Foo();
+    Foo$ ref = $x;
+    Foo$ next = ref;
+    discard ref;
+}
+\end{cbcode}
+Initializing \code{next} transfers responsibility from \code{ref}. Discarding \code{ref} then ends that reference’s lifetime without destroying the object. On scope exit, the object designated by \code{y} is destroyed before the object designated by \code{next}, in reverse order of the objects’ successful initialization.
+\end{example}
+\begin{openitem}
+An unnamed temporary reference expires at the full-expression boundary unless an operation ends its lifetime earlier (\S\ref{sec:full-expressions}).
+\end{openitem}
+
+\subsubsection{Size}
+\Provision{The size of an object is the number of bytes in its object representation, including any padding. Every object, including a subobject, shall have a size of at least one byte.}
+\Provision{An array type shall have a positive number of elements. Each element has the size of a complete object of the element type. Consecutive elements shall occupy consecutive storage, with padding included in the size of each element. The stride between consecutive elements shall be a multiple of the alignment required of the elements. The size of an array is its element count multiplied by the size of one element.}
+
+\subsubsection{Object Alignment}\label{sec:object-alignment}
+\Provision{Every object type imposes an alignment requirement. The address of each object shall satisfy the requirement applicable to that object. The size of a complete object of a type shall be a multiple of the alignment required by the type for a complete object.}
+\Provision{The alignment requirement of a class type shall be at least as strict as the requirement of each of its base class and non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.}
+\Provision{Attempting to construct an object at an address that fails to satisfy its alignment requirement has undefined behavior.}
+\begin{openitem}
+The syntax for requesting stricter alignment and the cases in which layout can impose different requirements on complete objects and subobjects of the same type remain to be specified.
+\end{openitem}
+
+\subsubsection{Object Representation}\label{sec:object-representation}
+\Provision{The object representation of an object is the sequence of bytes that it occupies. The value representation comprises the bits of that sequence that participate in encoding a value of the object’s type. The other bits of the object representation are padding bits.}
+
+\subsubsection{Address}
+\Provision{The address of an object is the address of the first byte of storage it occupies. Distinct objects that occupy storage at the same time may have the same address only under \S\ref{sec:storage-reuse}. An object constructed in storage formerly occupied by another object is distinct from that object, even if it has the same address.}
+
+\subsubsection{Overlapping Storage and Reuse}\label{sec:storage-reuse}
+\Provision{Two objects overlap in occupancy if they occupy at least one common byte at the same time. Overlap is permitted between an enclosing object and its subobjects and as specified by the storage provision rules (\S\ref{sec:storage-provision}). All other overlap in occupancy is prohibited unless explicitly permitted by a subobject layout rule. An overlap permitted in the layout of two union members does not permit simultaneous occupancy of common bytes by those members or their respective subobjects.}
+\Provision{A program shall ensure that an earlier object’s occupancy has ended before replacing that object or constructing another object in its storage, except where simultaneous occupancy is expressly permitted. Ending lifetime alone does not make storage reusable while destruction or construction-failure cleanup is in progress. After occupancy ends, the storage may be reused subject to the occupancy of any other object.}
+\Provision{Existing references and pointers to an earlier object do not acquire a designation of a replacement object solely because it occupies the same address, even when its type and representation are the same. Reuse does not rebind a reference or revive access through a stale pointer. Access to the replacement through such a reference or pointer violates an execution requirement and has undefined behavior. A pointer to available storage may designate that storage for construction under \S\ref{sec:new-expressions}. Pointer copying and comparison remain subject to the applicable pointer operation rules.}
+\Provision{Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes.}
+\begin{example}
+\begin{cbcode}
+new Foo() @ ptr;
+new Foo() @ ptr;
+\end{cbcode}
+If the first construction completes normally, the second is prohibited while the first object still occupies the designated storage.
+\end{example}
+\begin{openitem}
+The conditions under which a new object becomes a replacement subobject and the mechanisms for obtaining a new valid designation after reuse remain to be specified.
+\end{openitem}
+
+\subsubsection{Storage Provision}\label{sec:storage-provision}
+\Provision{An array of \code{u08} is eligible to provide storage for the construction of a complete object if the array is within its lifetime when construction begins and the designated storage is wholly within the storage occupied by the array. An eligible array provides storage only if no other eligible array is already nested within it. The comparison includes nesting through subobject containment or through earlier storage provision. The storage shall satisfy the other requirements of \S\ref{sec:object-creation}.}
+\Provision{An array of arrays is not an array of \code{u08} merely because its innermost elements have that type. An individual byte-array element of such an array can provide storage only for a region wholly within that element.}
+\Provision{The resulting complete object and its subobjects may overlap the providing array and the array elements occupying the bytes provided. This permission extends along the chain of nesting to enclosing objects and to elements of other providing arrays in that chain. Separate provisions by the same array do not by themselves permit occupancy of common bytes by two constructed objects.}
+\Provision{Storage provision establishes a nesting relationship for the constructed object. Ending the lifetime or occupancy of the providing array does not remove that relationship or destroy the constructed object. The constructed object may remain within its lifetime after the array’s lifetime ends, provided that the underlying storage remains available.}
+\Provision{Provision does not schedule destruction or transfer destruction responsibility to the array. Until the constructed object’s occupancy ends, the program remains responsible for cleanup and for ensuring that the underlying storage is available and is neither reused nor released in violation of \S\ref{sec:storage-reuse}.}
+\begin{openitem}
+Whether arrays of any other element types may provide storage remains to be specified.
+\end{openitem}
+
+\subsection{Types}\label{sec:types}
+\Provision{A type determines the set of values, if any, and the operations associated with entities of that type. An object type is a type of which an object can be constructed.}
+
+\subsubsection{Primitive Types}\label{sec:primitive-types}
+\Provision{The following primitive types are provided by the language. Of these types, only \code{void} is not an object type.}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.28\linewidth}X@{}}
+\toprule
+\textbf{Type} & \textbf{Semantics} \\
+\midrule
+\code{void} & Absence of a value. \\
+\code{bool} & Boolean type with the values \code{false} and \code{true}. \\
+\code{i08} through \code{i128} & Fixed-width signed integers in two’s complement representation. \\
+\code{u08} through \code{u128} & Fixed-width unsigned binary integers. \\
+\code{usize} & Implementation-defined unsigned integer type for object sizes. \\
+\code{ptrdiff} & Implementation-defined signed integer type for pointer differences. \\
+\code{f32}, \code{f64} & IEEE 754 binary32 and binary64, respectively. \\
+\code{char}, \code{wchar}, \code{wwchar} & Character code units of 8, 16, and 32 bits, respectively. \\
+\bottomrule
+\end{tabularx}
+
+\Provision{The types \code{i08}, \code{i16}, \code{i32}, \code{i64}, and \code{i128} and their respective unsigned counterparts have widths of 8, 16, 32, 64, and 128 bits, respectively. The width \(N\) of an integer type is the number of bits in its value representation, including any sign bit. The representable values \(x\) are the integers in the following inclusive ranges:}
+\[
+  \text{signed: } -2^{N-1} \le x \le 2^{N-1}-1, \qquad
+  \text{unsigned: } 0 \le x \le 2^N-1.
+\]
+\Provision{The unsigned value representation is binary positional notation. The signed value representation is the unsigned binary representation of the least nonnegative residue of \(x\) modulo \(2^N\). Each fixed-width integer type has an object representation of exactly its declared bit width, with no padding bits. In particular, \code{u08} occupies one byte. Byte order for multibyte integer representations is implementation-defined.}
+\Provision{The range of \code{usize} shall include the size in bytes of every object supported by the implementation. Pointer subtraction yields a result of type \code{ptrdiff} subject to \S\ref{sec:pointer-differences}.}
+\Provision{The value sets and encodings of \code{f32} and \code{f64} shall conform to the binary32 and binary64 interchange formats of IEEE Std 754-2019 (\S\ref{sec:normative-references}).}
+\Provision{The object representation of \code{bool} is implementation-defined and shall provide distinct representations for \code{false} and \code{true}.}
+\Provision{A character code unit of width \(N\) is a unit of encoded data with values from 0 through \(2^N-1\). Its width does not specify the character encoding. A single code unit need not represent an abstract character or a Unicode scalar value on its own.}
+\begin{openitem}
+Padding for implementation-defined integer types, treatment of invalid Boolean representations, floating-point operation and rounding rules, and character encodings for literals and text operations remain to be specified.
+\end{openitem}
+
+\subsubsection{Void}\label{sec:void-type}
+\Provision{The type \code{void} has no values. A program shall not declare or construct an object of type \code{void}, including an array element or another subobject. An array type shall not have element type \code{void}.}
+\Provision{A pointer to \code{void} is permitted. Conversion to and from that type is specified in \S\ref{sec:pointer-conversions}. An indirection expression whose pointer operand has type \code{void*} is ill-formed. A reference type shall not have \code{void} as its designated type. In particular, \code{void&} and \code{void$} are ill-formed.}
+\Provision{A function may declare \code{void} as its return type or as the type of a named outcome (\S\ref{sec:return-forms}).}
+
+\subsubsection{Untagged Unions}\label{sec:untagged-unions}
+\Provision{An untagged union type is declared with \code{union}. Its layout shall provide sufficient size and alignment for each member and may assign overlapping storage positions to distinct members.}
+\Provision{The program shall manage the lifetime of each member explicitly. Destruction of the union does not invoke its members’ destructors. Construction-failure cleanup of an untagged union also does not invoke its members’ destructors implicitly.}
+\Provision{Before constructing a member in bytes occupied by another member, the program shall explicitly destroy that member and complete its destruction. Layout overlap does not permit simultaneous occupancy by such members (\S\ref{sec:storage-reuse}).}
+\begin{openitem}
+The syntax for explicit destruction of a union member and whether a member may remain within its lifetime after the enclosing union’s lifetime ends remain to be specified.
+\end{openitem}
+
+\subsubsection{Tagged Unions}
+\Provision{A tagged union type is declared with \code{union class}. It distinguishes alternatives by a tag identifying the active alternative. An alternative may have associated data. Destruction of an active member is governed by \S\ref{sec:destruction}.}
+\begin{openitem}
+The representation of the tag, the form of associated data, and the operations that establish or change the active alternative remain to be specified.
+\end{openitem}
+
+\subsubsection{Enumerations}
+\Provision{An enumeration type has named values called enumerators. An unscoped enumeration is declared with \code{enum} and introduces its enumerator names in the enclosing scope. A scoped enumeration is declared with \code{enum class} and introduces its enumerator names in the enumeration’s scope.}
+\begin{openitem}
+The underlying representation, enumerator values and initialization rules, conversions, and detailed lookup rules for enumerations remain to be specified.
+\end{openitem}
+
+\subsubsection{Classes}
+\Provision{A class type is declared with \code{class}. Its definition introduces a class scope and can declare base classes and members. The construction and destruction of its subobjects are governed by \S\ref{sec:construction} and \S\ref{sec:destruction}.}
+
+\subsubsection{Type Specifiers}\label{sec:type-specifiers}
+\begin{grammarcode}
+type = established type form | additional type form;
+established type form = type atom, {pointer type suffix}, [reference type suffix];
+type atom = primitive type keyword | type name;
+primitive type keyword = "void" | "bool" | "i08" | "i16" | "i32" | "i64" | "i128" |
+    "ptrdiff" | "u08" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64" |
+    "char" | "wchar" | "wwchar";
+type name = ["::"], type name component, {"::", type name component};
+type name component = identifier, [generic type arguments];
+pointer type suffix = "*";
+reference type suffix = "&" | "$";
+\end{grammarcode}
+\Provision{A type name shall denote a declared type. If the type name begins with \code{::}, lookup of its first component shall be relative to the global scope (\S\ref{sec:scopes}). Each subsequent component is qualified by the scope denoted by the preceding components.}
+\begin{example}
+The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{::A::B} additionally specifies the global scope for lookup of \code{A}.
+\end{example}
+\Provision{For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes a reference type, and \code{T$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{T&} designates an object of type \(T\) and does not bear destruction responsibility. A temporary reference of type \code{T$} can bear that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).}
+\begin{grammarcode}
+additional type form = array type | function type | type with qualifiers | additional type composition;
+array type = ? incomplete ? (* <???> *);
+function type = ? incomplete ? (* <???> *);
+type with qualifiers = ? incomplete ? (* <???> *);
+additional type composition = ? incomplete ? (* <???> *);
+generic type arguments = ? incomplete ? (* <???> *);
+\end{grammarcode}
+\begin{openitem}
+Syntax and composition rules for arrays, function types, qualifiers, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+\end{openitem}

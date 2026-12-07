@@ -1,0 +1,123 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cinnabar-spec}[2026/12/07 Cinnabar specification typography]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{mathtools}
+\RequirePackage{tabularx}
+\RequirePackage{booktabs}
+\RequirePackage{enumitem}
+\RequirePackage{listings}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{hyperref}
+\RequirePackage{bookmark}
+
+\definecolor{Cinnabar}{HTML}{A63F32}
+\definecolor{CinnabarDark}{HTML}{702B26}
+\definecolor{Ink}{HTML}{22252A}
+\definecolor{MutedInk}{HTML}{626A70}
+\definecolor{Paper}{HTML}{F7F4EE}
+\definecolor{Rule}{HTML}{D9D3C9}
+\definecolor{CodeInk}{HTML}{263238}
+
+\setlrmarginsandblock{29mm}{29mm}{*}
+\setulmarginsandblock{25mm}{25mm}{*}
+\checkandfixthelayout
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em plus 0.1em minus 0.05em}
+\OnehalfSpacing
+\setsecnumdepth{subsubsection}
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\settocdepth{subsubsection}
+\setsecheadstyle{\Large\bfseries\color{CinnabarDark}}
+\setsubsecheadstyle{\large\bfseries\color{Ink}}
+\setsubsubsecheadstyle{\normalsize\bfseries\color{MutedInk}}
+\setbeforesecskip{2.1ex plus .6ex minus .2ex}
+\setaftersecskip{1.0ex plus .2ex}
+\setbeforesubsecskip{1.7ex plus .5ex minus .2ex}
+\setaftersubsecskip{.7ex plus .2ex}
+\setbeforesubsubsecskip{1.3ex plus .3ex minus .1ex}
+\setaftersubsubsecskip{.5ex plus .1ex}
+
+\makepagestyle{cinnabar}
+\makeevenhead{cinnabar}{\small\scshape\leftmark}{}{\small\thepage}
+\makeoddhead{cinnabar}{\small\scshape\rightmark}{}{\small\thepage}
+\makeheadrule{cinnabar}{\textwidth}{\normalrulethickness}
+\makeevenfoot{cinnabar}{}{}{}
+\makeoddfoot{cinnabar}{}{}{}
+\pagestyle{cinnabar}
+\aliaspagestyle{chapter}{empty}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=CinnabarDark,
+  urlcolor=Cinnabar,
+  citecolor=CinnabarDark,
+  pdftitle={Cinnabar Language Specification},
+  pdfauthor={Kilnware},
+  pdfsubject={Working draft of the Cinnabar language specification}
+}
+\bookmarksetup{open,numbered}
+
+\lstdefinestyle{cinnabarcode}{
+  basicstyle=\small\ttfamily\color{CodeInk},
+  backgroundcolor=\color{Paper},
+  frame=single,
+  rulecolor=\color{Rule},
+  framerule=.4pt,
+  framesep=8pt,
+  xleftmargin=1em,
+  xrightmargin=1em,
+  aboveskip=.7em,
+  belowskip=.7em,
+  keepspaces=true,
+  columns=fullflexible,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  upquote=true
+}
+\lstnewenvironment{cbcode}{\lstset{style=cinnabarcode}}{}
+\lstnewenvironment{grammarcode}{\lstset{style=cinnabarcode,basicstyle=\footnotesize\ttfamily\color{CodeInk}}}{}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\newcounter{provision}[subsection]
+\renewcommand{\theprovision}{\arabic{provision}}
+\newcommand{\Provision}[1]{%
+  \refstepcounter{provision}%
+  \par\noindent\hangindent=2.8em\hangafter=1%
+  \makebox[2.2em][r]{\color{Cinnabar}\bfseries\theprovision}\hspace{.6em}%
+  \ignorespaces#1\par
+}
+
+\newcounter{example}[subsection]
+\newenvironment{example}{%
+  \refstepcounter{example}%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
+    arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    title={\small\bfseries\color{CinnabarDark}Example \theexample},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{openitem}{%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Cinnabar!65!Rule,
+    boxrule=.55pt,arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    title={\small\bfseries\color{CinnabarDark}Open item},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{informative}{%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
+    arc=1.5mm,left=2mm,right=2mm,top=1mm,bottom=1mm,
+    title={\small\bfseries\color{MutedInk}Informative},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{specenum}{\begin{enumerate}[label=(\arabic*),leftmargin=3.5em,itemsep=.25em,topsep=.2em]}{\end{enumerate}}
+\newenvironment{speclist}{\begin{itemize}[label=\textcolor{Cinnabar}{\small\textbullet},leftmargin=2.5em,itemsep=.2em,topsep=.2em]}{\end{itemize}}
+
+\newcommand{\OpenRef}[1]{\textcolor{CinnabarDark}{\textbf{#1}}}
+\newcommand{\EBNF}{\textsc{ebnf}}
+\newcommand{\Cinnabar}{\textsc{Cinnabar}}
