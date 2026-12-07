@@ -89,8 +89,8 @@
 \renewcommand{\theprovision}{\arabic{provision}}
 \newcommand{\Provision}[1]{%
   \refstepcounter{provision}%
-  \par\noindent\hangindent=2.8em\hangafter=1%
-  \makebox[2.2em][l]{\color{MutedInk}\bfseries\theprovision}\hspace{.6em}%
+  \par\noindent\hangindent=0pt\hangafter=1%
+  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries\theprovision}\hspace{.6em}}%
   \ignorespaces#1\par
 }
 
