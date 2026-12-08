@@ -584,7 +584,7 @@ generic type arguments = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \begin{openitem}
-The representation and operations of slices, syntax and composition rules for arrays and function types, and syntax for generic type arguments remain to be specified. A slice type is written code{T[]} and is distinct from an array object declared with a bound after its name, such as code{T values[3]}. The slice’s extent, element access, conversions, lifetime, and ownership rules are open. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+The representation and operations of slices, additional compositions of arrays and function types, and syntax for generic type arguments remain to be specified. A slice type is written code{T[]} and is distinct from a fixed-size array object declared with its bounds between the type and the name, such as code{T[3] values}. The slice’s extent, element access, conversions, lifetime, and ownership rules are open. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision

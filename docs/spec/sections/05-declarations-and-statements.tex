@@ -10,7 +10,7 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
+parameter = ["mut"], type, {array parameter suffix}, identifier | explicit object parameter;
 array parameter suffix = "[", [constant expression], "]";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
@@ -27,10 +27,10 @@ operator declarator = ["implicit"], "op", operator spelling, "(", parameter list
 operator spelling = one operator token listed in the expression grammar;
 variable declaration = typed variable declaration | inferred variable declaration;
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
-init declarator = identifier, {array declarator suffix}, [initializer];
+init declarator = {array declarator suffix}, identifier, [initializer];
 array declarator suffix = "[", constant expression, "]";
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
-initializer = "=", assignment expression | "=", braced initializer | braced initializer |
+initializer = "=", assignment expression | "=", braced initializer |
     "(", [argument list], ")";
 braced initializer = "{", [initializer list], "}";
 initializer list = initializer clause, {",", initializer clause};
@@ -39,18 +39,20 @@ argument list = assignment expression, {",", assignment expression};
 \end{grammarcode}
 
 \begin{openitem}
-Pointer and reference declarators, array declarators, function declarators, namespace declarations, and qualified function names remain to be specified.
+Pointer and reference declarators, function declarators, namespace declarations, and qualified function names remain to be specified.
 \end{openitem}
 
 \provision
-An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, direct-list initialization with \code{\{ ... \}}, or direct initialization with a parenthesized argument list. A declarator with no initializer performs default initialization under \S\ref{sec:construction} and always establishes an initialized value.
+An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of zero or more array bounds, then an identifier, and an optional initializer. The bounds immediately follow the type and precede the identifier; for example, \code{i32[4] values}. Each bound gives the number of elements in that dimension.
+
+An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Braces introduce an initializer list; they do not invoke a constructor. A braced initializer without the preceding \code{=} is not permitted. A declarator with no initializer performs default initialization under \S\ref{sec:construction} and always establishes an initialized value.
 
 \begin{openitem}
 The element-selection and initialization rules for initializer lists, including nested braced initializers and their application to arrays and class types, remain to be specified.
 \end{openitem}
 
 \provision
-Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
+Each array bound gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type. Bounds precede the parameter name, as in \code{i32[][3] matrix}.
 
 \provision
 A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
