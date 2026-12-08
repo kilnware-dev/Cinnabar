@@ -53,7 +53,7 @@ The initialization categories and array-parameter adjustment in these production
 \end{openitem}
 
 \provision
-A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
+A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present, and its expression shall have a type independently of the declaration’s inferred type. A numeric literal by itself does not determine an inferred type; consequently, a declaration such as \code{var x = 32;} is ill-formed. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
 
 \begin{example}
 \begin{cbcode}
@@ -112,6 +112,9 @@ alternative return form = type, "|", type, {"|", type};
 A function’s return form specifies either one return type or a tagged union return type. In an alternative return form, each listed type is an alternative of the tagged union returned by the function. A function shall not declare a temporary reference as its return type or as an alternative type. The type \code{void} is permitted as an alternative type (\S\ref{sec:void-type}).
 
 \provision
+If a function declarator omits the return form, its return type is \code{void}. This applies to ordinary functions and operator overloads. Omitting the return form is equivalent to explicitly declaring \code{-> void}.
+
+\provision
 The types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
 
 \provision
@@ -132,7 +135,7 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 \end{example}
 
 \begin{openitem}
-The remaining return declaration forms and defaults, including the meaning of omitting the return form, remain to be specified.
+The remaining return declaration forms and defaults remain to be specified.
 \end{openitem}
 
 
