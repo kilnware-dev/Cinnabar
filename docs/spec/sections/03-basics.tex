@@ -350,7 +350,7 @@ A constructor has no return type. It may cancel construction with a \code{raise}
 An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
 
 \provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a base, member, or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a member or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
 
 \provision
 After required cleanup, the failed object’s occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Propagation continues through each enclosing construction until a construction-site dispatch handles the failure or it reaches a context whose behavior is not yet specified (\S\ref{sec:constructor-failures}). When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
@@ -479,7 +479,7 @@ An array type shall have a positive number of elements. Each element has the siz
 Every object type imposes an alignment requirement. The address of each object shall satisfy the requirement applicable to that object. The size of a complete object of a type shall be a multiple of the alignment required by the type for a complete object.
 
 \provision
-The alignment requirement of a class type shall be at least as strict as the requirement of each of its base class and non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
+The alignment requirement of a class type shall be at least as strict as the requirement of each of its non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
 
 \provision
 Attempting to construct an object at an address that fails to satisfy its alignment requirement has undefined behavior.
@@ -676,8 +676,9 @@ The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{
 For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes a reference type, and \code{T$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{T&} designates an object of type \(T\) and does not bear destruction responsibility. A temporary reference of type \code{T$} can bear that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).
 
 \begin{grammarcode}
-additional type form = array type | function type | type with qualifiers | additional type composition;
-array type = ? incomplete ? (* <???> *);
+additional type form = array type | slice type | function type | type with qualifiers | additional type composition;
+array type = type, "[", constant expression, "]";
+slice type = type, "[]";
 function type = ? incomplete ? (* <???> *);
 type with qualifiers = ("mut" | "const"), type;
 additional type composition = ? incomplete ? (* <???> *);
@@ -685,11 +686,23 @@ generic type arguments = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for arrays, function types, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+Syntax and composition rules for function types and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
+
+\provision
+An array type \code{T[N]} contains exactly \code{N} contiguous elements of type \code{T}. The bound \code{N} is a positive constant expression. In a multidimensional type such as \code{T[N][M]}, the leftmost bound is the outermost array dimension: the object contains \code{N} elements, each of which is a \code{T[M]} array. Array bounds are part of the type and precede the declared name, as in \code{i32[4] values}. An array type is an object type and may be used for variables, non-static data members, function parameters, and function return types. An array element type shall be an object type; it shall not be \code{void} or a function type.
+
+\provision
+A slice type \code{T[]} designates a contiguous sequence of elements of type \code{T} and carries the sequence’s element count. A slice value does not own its elements, extend their lifetimes, or transfer their destruction responsibility. Its representation is implementation-defined, but it shall preserve the designation of the first element and the element count. Indexing a slice designates the element at the given index; the index shall be less than the slice’s element count, otherwise behavior is undefined.
+
+\provision
+An array of type \code{T[N]} implicitly converts to a slice of its elements. The conversion produces a slice of type \code{T[]} with an element count of \code{N}; it does not copy or move the elements. For a multidimensional array \code{T[N][M]}, the conversion produces a slice of type \code{T[M][]}, whose elements are the \code{N} contiguous rows. The conversion may add const qualification to the designated element type, but shall not remove it. The type \code{T[]} designates const elements by default; \code{mut T[]} designates mutable elements when the source elements are mutable. In these slice type forms the qualifier applies to the element type, not to the slice descriptor. The descriptor value is mutable by default; \code{const var} makes the descriptor binding const. A slice remains valid only while its designated elements remain within their lifetimes and their storage remains available.
+
+\provision
+An array return type declares an array-valued function result directly. The result is an object of that array type and is not wrapped in a class or tagged union solely because it is an array. Returning an array identity by relocation initializes the result from that array as a whole. Without relocation, the source shall have the same array type and each result element is copy-initialized from the corresponding source element in ascending index order. An array-to-slice conversion may be used when the declared return type is a slice; the resulting slice does not extend the source array’s lifetime.
 
 \begin{openitem}
 In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. The role and binding level of \code{mut} in composed types, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified.

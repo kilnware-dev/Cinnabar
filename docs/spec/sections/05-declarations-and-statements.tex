@@ -10,9 +10,27 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
-constant expression = integer literal | character literal;
-array parameter suffix = "[", [constant expression], "]";
+parameter = ["mut"], type, identifier | explicit object parameter;
+constant expression = constant conditional expression;
+constant conditional expression = constant logical-or expression,
+    ["?", constant expression, ":", constant conditional expression];
+constant logical-or expression = constant logical-and expression, {"||", constant logical-and expression};
+constant logical-and expression = constant inclusive-or expression, {"&&", constant inclusive-or expression};
+constant inclusive-or expression = constant exclusive-or expression, {"|", constant exclusive-or expression};
+constant exclusive-or expression = constant and expression, {"^", constant and expression};
+constant and expression = constant equality expression, {"&", constant equality expression};
+constant equality expression = constant relational expression, {("==" | "!="), constant relational expression};
+constant relational expression = constant shift expression,
+    {("<" | "<=" | ">" | ">="), constant shift expression};
+constant shift expression = constant additive expression, {("<<" | ">>"), constant additive expression};
+constant additive expression = constant multiplicative expression,
+    {("+" | "-"), constant multiplicative expression};
+constant multiplicative expression = constant unary expression,
+    {("*" | "/" | "%"), constant unary expression};
+constant unary expression = constant primary expression |
+    ("+" | "-" | "~" | "!"), constant unary expression;
+constant primary expression = integer literal | boolean literal | "(", constant expression, ")";
+boolean literal = "true" | "false";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", return form];
@@ -28,8 +46,7 @@ operator declarator = ["implicit"], "op", operator spelling, "(", parameter list
 operator spelling = one operator token listed in the expression grammar;
 variable declaration = typed variable declaration | inferred variable declaration;
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
-init declarator = identifier, {array declarator suffix}, [initializer];
-array declarator suffix = "[", constant expression, "]";
+init declarator = identifier, [initializer];
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
 initializer = "=", assignment expression | "=", braced initializer |
     "(", [argument list], ")";
@@ -40,18 +57,27 @@ argument list = assignment expression, {",", assignment expression};
 \end{grammarcode}
 
 \begin{openitem}
-Pointer and reference declarators, array declarators, function type declarators, namespace declarations, and qualified function names remain to be specified.
+Pointer and reference declarators, function type declarators, namespace declarations, and qualified function names remain to be specified.
 \end{openitem}
 
 \provision
-An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Braces without \code{=} are not an initializer form. For a class object, list initialization may select a constructor taking an initializer-list parameter; any constructor selected by list initialization shall be declared \code{implicit}. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
+An explicitly typed variable declaration gives the complete type first, followed by one or more comma-separated names and optional initializers. Array bounds are part of the type and precede the name, as in \code{i32[4] values}. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Braces without \code{=} are not an initializer form. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
 
 \provision
-Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
+For an array initializer written \code{= \{ c1, ..., cN \}}, each clause initializes the corresponding array element in ascending index order. Nested arrays are initialized recursively by nested braced initializers. The number of clauses at each array dimension shall not exceed that dimension’s bound; omitted elements are default-initialized. Each initializer clause for a class element performs copy-list initialization of that element.
 
 \begin{openitem}
-The detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including initializer-list construction and element conversion.
+The detailed conversion rules for parenthesized and copy initialization remain to be specified, including element conversion for array initialization.
 \end{openitem}
+
+\provision
+For a scalar object initialized with \code{= \{ ... \}}, the list shall contain exactly one clause, which copy-initializes the scalar. An empty list initializes the scalar to its zero value. More than one clause is ill-formed.
+
+\provision
+For a class object initialized with \code{= \{ c1, ..., cN \}}, the clauses are constructor arguments in their written order. Constructor selection follows \S\ref{sec:conversions}, restricted to constructors declared with \code{implicit}. An explicit constructor is not a candidate for copy-list initialization. No constructor is selected by braces written without the preceding \code{=}.
+
+\provision
+Parenthesized direct initialization considers both implicit and unmarked constructors. Copy initialization with \code{= expression} considers only implicit conversions and therefore cannot select an unmarked constructor. A scalar copy initialization converts its expression to the declared scalar type under the conversion rules in \S\ref{sec:conversions}.
 
 \provision
 A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present, and its expression shall have a type independently of the declaration’s inferred type. A numeric literal by itself does not determine an inferred type; consequently, a declaration such as \code{var x = 32;} is ill-formed. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
@@ -67,6 +93,16 @@ const var fixed = inferred;
 \end{cbcode}
 \end{example}
 
+\begin{example}
+\begin{cbcode}
+fn make_values() -> i32[3] {
+    i32[3] values = { 1, 2, 3 };
+    return $values;
+}
+\end{cbcode}
+The function returns an array object of type \code{i32[3]} directly. The return value is not wrapped in a class. The array-to-slice conversion may be used where a value of type \code{i32[]} is required.
+\end{example}
+
 \provision
 Every non-static member function declares its object parameter explicitly as \code{this}. Omitting that parameter makes the function static; there is no \code{static} keyword for member functions. The object parameter is supplied implicitly by member-call syntax. An object parameter is const-designating by default; \code{mut this} declares that the function may modify its receiver.
 
@@ -74,7 +110,7 @@ Every non-static member function declares its object parameter explicitly as \co
 The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}.
 
 \provision
-A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. A constructor is unmarked by default and cannot participate in implicit conversion or copy initialization unless its declaration begins with \code{implicit}. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \begin{example}
 \begin{cbcode}
@@ -136,7 +172,7 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 \end{example}
 
 \begin{openitem}
-The remaining return declaration forms and defaults remain to be specified.
+Any additional return declaration forms remain to be specified.
 \end{openitem}
 
 
@@ -163,7 +199,7 @@ scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. In this language version, \code{protected} has the same access effect as \code{private}; inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. A public member is accessible from any scope. A private or protected member is accessible only within a member function of the class that declares it; in this language version, \code{protected} has the same access effect as \code{private}. Inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
 
 \begin{openitem}
 The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
@@ -175,10 +211,19 @@ The initialization and definition requirements for static data members, the synt
 A class forward declaration ends with a semicolon. A class definition ends with its closing brace and has no following semicolon, like a function definition.
 
 \provision
-Member name lookup, overload resolution, and redeclaration rules follow the corresponding C++ rules, applied to this language's declarations and types. Functions with the same name may overload when their parameter lists differ; a declaration that does not form a distinct overload shall be a valid redeclaration or be ill-formed under the corresponding C++ rule.
+Each class definition introduces a class scope containing its members. An unqualified name in a member function is looked up first in the innermost block scope, then in each enclosing block scope, then in the class scope, then in the enclosing namespace scopes. A declaration found in a nearer scope hides declarations of the same name in farther scopes. For a member access written with \code{.} or \code{->}, lookup is limited to the named member declarations in the receiver’s class. Since inheritance is not supported, no base-class scope participates in lookup.
 
 \provision
-For this language version, a constant expression is an integer literal or character literal. String literals and other expressions are not constant expressions. This initial set may be extended in a later revision.
+In one scope, a non-function declaration and any other declaration with the same name make the program ill-formed, except for valid type redeclarations. Function declarations with the same name form an overload set. Their signatures and redeclarations follow the rules in \S\ref{sec:conversions}. Data members, static data members, and functions cannot share a name in one class scope. An inaccessible member remains part of lookup and overload selection; access is checked on the selected member.
+
+\provision
+For this language version, a constant expression has the syntax above and is evaluated using signed 64-bit integer intermediates. Integer literals, \code{true}, and \code{false} are permitted. The unary operators \code{+}, \code{-}, \code{~}, and \code{!}; the binary arithmetic, shift, comparison, equality, bitwise, and logical operators in the grammar; parentheses; and the conditional operator \code{?:} are permitted. Identifiers, calls, casts, assignments, comma expressions, and overloaded operators are not permitted. Logical operators and \code{?:} evaluate only the operands required by their short-circuit rules.
+
+\provision
+Every intermediate integer result shall be representable as a signed 64-bit integer. Overflow, division or remainder by zero, division or remainder of the minimum signed 64-bit value by \code{-1}, a negative shift operand, or a shift count outside \code{0} through \code{63} makes the expression invalid as a constant expression. A left shift is valid only when its result is representable as a signed 64-bit integer. A negative signed value shall not be right-shifted in a constant expression. The magnitude \(2^{63}\) is permitted only as the immediate operand of unary \code{-}, producing the minimum signed 64-bit value. These failures make a declaration requiring the expression ill-formed.
+
+\provision
+An array bound constant expression shall evaluate to a positive value representable as \code{usize}. A switch case constant expression is converted to the switch condition’s integer type only if its value is representable in that type; otherwise the program is ill-formed. A Boolean switch condition accepts only the values \code{0} and \code{1}.
 
 \section{Statements}\label{sec:statements}
 
@@ -210,10 +255,10 @@ An \code{if} condition is evaluated once and shall be implicitly convertible to 
 A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition converts to true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
 
 \provision
-A \code{switch} condition is evaluated once and shall have an integer or enumeration type. Each \code{case} label shall contain an integer or enumeration constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
+A \code{switch} condition is evaluated once and shall have an integer or Boolean type. Each \code{case} label shall contain a constant expression convertible to the condition’s type under the representability rule stated above. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
 
 \begin{openitem}
-The condition types, case conversion and uniqueness rules, default-label limit, and fallthrough behavior are draft choices pending confirmation. In particular, the current rule permits fallthrough to later statements and labels.
+The current rule permits fallthrough to later statements and labels.
 \end{openitem}
 
 \provision

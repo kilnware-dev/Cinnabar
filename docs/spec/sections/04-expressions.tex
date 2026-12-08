@@ -103,7 +103,7 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 \end{example}
 
 \begin{openitem}
-The operator inventory in the grammar and table requires design confirmation. This includes member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment. Operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking also remain to be specified.
+The operator inventory in the grammar and table requires design confirmation. This includes member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment. Operand requirements, result types, and the set of operators that may be overloaded remain to be specified.
 \end{openitem}
 
 
@@ -145,14 +145,29 @@ The contexts that materialize temporary objects, and expression-specific boundar
 
 \subsection{Function Calls}\label{sec:function-calls}
 
+\begin{grammarcode}
+operator function name = "operator", operator spelling;
+explicit operator call = operator function name, "(", [argument list], ")" |
+    postfix base, ".", operator function name, "(", [argument list], ")";
+\end{grammarcode}
+
 \provision
-The operands of an expression shall be evaluated from left to right, except where this specification requires conditional or short-circuit evaluation. In a member call, the receiver is evaluated before the arguments, which are evaluated in their lexical order from left to right. Evaluation of each operand, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next operand begins. If evaluation terminates before an operation can be performed, later operands shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+The declaration introducer \code{op} is used only to declare an overloaded operator. To call a non-member operator overload explicitly, write \code{operator} followed by its operator spelling and an argument list, as in \code{operator++(@foo)}. To call a member operator overload explicitly, write the receiver, a dot, \code{operator} followed by the operator spelling, and an argument list, as in \code{@foo.operator++()}. These are ordinary function calls: arguments requiring mutable access shall be marked with \code{@}, and a member receiver requiring mutable access shall be preceded by \code{@}. The call uses the overload set for that operator and follows the overload-resolution rules in \S\ref{sec:conversions}.
+
+\provision
+The operands of every expression shall be evaluated from left to right in their order of appearance, subject to the conditional rules below. The evaluation of each operand, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next operand begins. If evaluation terminates before an operation can be performed, later operands shall not be evaluated. The left operand of an assignment is evaluated first to designate its target; the right operand is then evaluated and converted, and the assignment is performed only after both evaluations complete normally. A comma expression evaluates its left operand before its right operand and yields the right operand’s value.
+
+\provision
+For a function call, the function designator is evaluated first, followed by its arguments in lexical order from left to right. For a member call, the receiver is evaluated first, followed by its arguments from left to right. A member call written with \code{->} evaluates the pointer expression as the receiver. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+
+\provision
+For the built-in \code{&&} operator, the left operand is evaluated first; the right operand is evaluated only if the left operand converts to \code{true}. For the built-in \code{||} operator, the right operand is evaluated only if the left operand converts to \code{false}. An overloaded \code{&&} or \code{||} evaluates both operands from left to right before calling the selected function. For a conditional expression, the condition is evaluated first and exactly one of the second and third operands is evaluated: the second when the condition converts to \code{true}, otherwise the third. For result dispatch, the left operand is evaluated first; only the selected dispatch branch is evaluated. These rules also apply when an operand transfers control before the enclosing operation can be completed.
 
 \provision
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
 
 \provision
-In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present whenever the call requires mutable access and shall not be used for read-only or const access. It makes mutation through an explicitly called function visible at the call site. For a member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.op++()}, is an ordinary function call and requires \code{@} on each argument that needs mutable access.
+In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present whenever the corresponding parameter requires mutable access and shall not be used for read-only or const access. For a member call requiring mutable access to its receiver, \code{@} is written immediately before the receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} is written immediately before each argument requiring mutable access, as in \code{modify(@foo)}. Operator notation does not write the marker; its selected overload supplies the access required by the operator. Explicit operator calls follow the ordinary function-call rules above.
 
 \provision
 The receiver is supplied implicitly as the explicit object parameter. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
@@ -162,8 +177,10 @@ The receiver is supplied implicitly as the explicit object parameter. Constructi
 ++foo;
 @foo.bar();
 foo.observe();
+operator++(@foo);
+@foo.operator++();
 \end{cbcode}
-Operator notation may obtain mutable access required by the operator without spelling \code{@}. An explicitly named operator function is called using ordinary function-call rules and marks each argument requiring mutable access.
+Operator notation may obtain mutable access required by the operator without spelling \code{@}. An explicit non-member operator call marks its mutable argument. An explicit member operator call marks its mutable receiver.
 \end{example}
 
 \begin{example}
@@ -193,7 +210,7 @@ If \code{make_arg()} produces a \code{Foo}, its branch yields \code{foo} and the
 \end{example}
 
 \begin{openitem}
-Sequencing of expression forms other than function arguments and the already specified new-expression remains to be specified.
+The evaluation rules in this subclause specify operand order for this language version. They do not determine the operation-specific operand requirements or result types that remain open above.
 \end{openitem}
 
 
@@ -255,16 +272,28 @@ The detailed qualification rules, implicit and explicit pointer conversions, poi
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision
-The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor callable with one source argument provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}.
+An implicit conversion sequence in this language version is one of: an identity conversion; an integer promotion; a permitted qualification conversion; an array-to-slice conversion; a permitted object-pointer conversion; an integer-literal conversion to an integer type that represents the literal’s value; or one user-defined conversion surrounded by standard conversions. A standard conversion sequence contains no user-defined conversion. A sequence contains at most one user-defined conversion.
 
 \provision
-For an overloaded function call or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, and every argument can be converted to its corresponding parameter by an allowed implicit conversion sequence. A candidate requiring an explicit user-defined conversion is not viable. Among viable candidates, one candidate is better than another only if its conversion sequence is no worse for every argument and better for at least one argument. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate or no unique best candidate makes the call ill-formed.
+An integer literal has no fixed integer type for overload selection. It can initialize or be passed to any integer type that represents its value. Such conversions have equal rank; if that equality leaves more than one best overload, the call is ambiguous. A value of an integer type can be implicitly promoted to an integer type whose value range contains the source type’s entire value range. An integer conversion that can lose representable values requires an explicit cast. Boolean values can be promoted to integer types that represent both values. An array-to-slice conversion and a conversion that adds const qualification preserve the source value and have conversion rank.
 
 \provision
-Conversion sequences are ranked in this order: exact match, promotion, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
+For overload selection, the conversion ranks from best to worst are: exact match, promotion, standard conversion, and user-defined conversion. An identity conversion is an exact match. An integer promotion has promotion rank. Integer-literal conversion, array-to-slice conversion, qualification conversion, and permitted pointer conversion have standard-conversion rank. An implicit constructor or conversion function has user-defined-conversion rank. Sequences with the same rank are indistinguishable.
+
+\provision
+For an ordinary call, name lookup finds declarations of the called name in the innermost scope that contains such declarations; declarations in outer scopes do not join that candidate set. A member call forms its candidate set from the named members of the receiver’s class. An operator expression forms its candidate set from visible non-member declarations of that operator and, for a member operator, declarations of that operator in the left operand’s class (or the operand’s class for a unary operator). Inaccessible declarations remain candidates during selection; if the unique best candidate is inaccessible, the call is ill-formed and a less-preferred candidate is not selected in its place.
+
+\provision
+A candidate is viable only when the call supplies exactly the number of arguments declared by the candidate, including its explicit object parameter when present, and every argument has an allowed implicit conversion sequence to the corresponding parameter. A parameter prefixed by \code{mut} requires \code{@} on its argument and an expression designating a mutable object of the parameter’s type. It binds to that object; it does not make a copy. An unmarked parameter is initialized as a value from its argument and shall not receive an \code{@}-marked argument. For a member candidate, \code{mut this} requires \code{@} before the receiver and a mutable receiver; \code{this} accepts a const or mutable receiver and does not permit \code{@}.
+
+\provision
+Each argument’s conversion sequence, including the receiver conversion for a member call, is ranked separately. A candidate is better than another candidate when none of its conversion sequences is worse and at least one is better. A call is well-formed only if exactly one viable candidate is better than every other viable candidate. If no candidate is viable, or if no unique best candidate exists, the call is ill-formed. Operator notation fixes the operator token, operand count, precedence, and associativity; it uses the same candidate and ranking rules as an explicit call.
+
+\provision
+Two function declarations in the same scope with the same name and the same ordered parameter types and access requirements declare the same function. Parameter names, return type, and the \code{implicit} marker do not distinguish overloads. A member function’s explicit object parameter and whether it is \code{this} or \code{mut this} are included in its parameter signature. Declarations with different parameter signatures form overloads. Redeclarations shall agree in return form and access; no more than one declaration of an entity may provide a definition. A declaration differing from another only in return form, access, or \code{implicit} status is an ill-formed redeclaration, not an overload.
 
 \begin{openitem}
-The conversion-sequence limit, viability rules, candidate ranking, numeric promotion and conversion rules, declaration syntax for conversion functions, reference-binding rankings, and tie-breakers remain to be confirmed or specified. The draft ranking above is not evidence that the C++-style model is intended.
+The numeric promotion rules for floating-point types, conversion-function declaration syntax, reference and slice binding beyond the rules above, and conversions involving nested pointers remain to be specified.
 \end{openitem}
 
 
@@ -345,7 +374,7 @@ new expression = "new", unary expression, "@", unary expression;
 In a new-expression, the first operand shall denote construction of an object of type \(T\). The second operand shall have type \(T*\) and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. The grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
 
 \provision
-The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating that storage. An operation in this sequence is performed only after the preceding operations have completed normally.
+The construction operand is written first, so its constructor arguments shall be evaluated from left to right before the storage operand is evaluated. If the construction arguments complete normally, the storage operand is evaluated. The object is then constructed directly in the designated storage, with \code{this} designating that storage. An operation in this sequence is performed only after the preceding operations have completed normally.
 
 \provision
 If construction completes normally, the expression yields an ordinary reference of type \(T\code{&}\) to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).
@@ -358,7 +387,7 @@ A new-expression shall neither allocate storage nor create an intermediate objec
 \begin{cbcode}
 new Foo(get_value()) @ get_storage();
 \end{cbcode}
-Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}.
+Evaluation calls \code{get_value()} before \code{get_storage()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}.
 \end{example}
 
 \begin{example}
