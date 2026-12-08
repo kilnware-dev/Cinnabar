@@ -15,10 +15,10 @@ decimal digit = any character in "0" through "9";
 \end{grammarcode}
 
 \provision
-Identifiers are case-sensitive. A keyword is recognized as such only when the complete identifier matches a keyword. The language keywords are the keywords specified by this specification; an identifier that is not one of those keywords is not reserved merely because it is reserved in another language.
+Identifiers are case-sensitive. A keyword is recognized only when the entire identifier matches a keyword spelling defined by this specification. Any other spelling is an identifier. In particular, \code{virtual} is not a keyword.
 
 \provision
-The keyword \code{op} introduces an operator overload declaration. No additional C++ keyword is reserved solely because it is a C++ keyword.
+The keywords introduced by these clauses include \code{const}, \code{implicit}, \code{mut}, \code{op}, and \code{var}. A spelling not designated as a keyword in this specification remains available as an identifier.
 
 \provision
 The keyword \code{implicit} marks a declaration that permits implicit conversions, as specified in \S\ref{sec:conversions}. There is no \code{explicit} keyword; conversions are explicit by default.
@@ -26,16 +26,80 @@ The keyword \code{implicit} marks a declaration that permits implicit conversion
 \subsection{Comments and Literal Tokens}
 
 \provision
-The line and block comment forms are \code{//} through the end of the line and \code{/* ... */}, respectively. Block comments do not nest. Character and ordinary string literals use the corresponding C++ spellings and escape conventions.
+The line comment begins with \code{//} and ends immediately before the next line terminator or at the end of the source file. The block comment begins with \code{/*} and ends at the first subsequent \code{*/}; block comments do not nest. Comment delimiters inside a character or string literal are literal contents and do not begin a comment.
+
+\provision
+A character literal consists of one character or one escape sequence between single quotation marks. An ordinary string literal consists of zero or more characters or escape sequences between double quotation marks. An unescaped line terminator is not permitted inside either form. Ordinary literals may have one of the prefixes \code{u8}, \code{u}, \code{U}, or \code{L} immediately before the opening quotation mark.
+
+\begin{grammarcode}
+character literal = [literal prefix], "'", character, "'";
+ordinary string literal = [literal prefix], "\"", {string character}, "\"";
+literal prefix = "u8" | "u" | "U" | "L";
+\end{grammarcode}
+
+\provision
+A raw string literal begins with \code{R"}, optionally preceded by \code{u8}, \code{u}, \code{U}, or \code{L}, and then a delimiter followed by \code{(}. The delimiter contains at most sixteen characters and contains no whitespace, parentheses, backslash, or control character. The literal ends at the first \code{)} followed by the same delimiter and \code{"}. The characters between the opening parenthesis and this closing sequence are its contents without escape processing.
+
+\begin{grammarcode}
+raw string literal = [literal prefix], "R", "\"", raw delimiter, "(", raw string contents,
+    ")", raw delimiter, "\"";
+raw delimiter = {delimiter character};
+\end{grammarcode}
+
+\begin{grammarcode}
+escape sequence = simple escape | octal escape | hexadecimal escape | universal character escape;
+simple escape = "\\'" | "\\\"" | "\\?" | "\\\\" | "\\a" | "\\b" | "\\f" |
+    "\\n" | "\\r" | "\\t" | "\\v";
+octal escape = "\\", octal digit, [octal digit, [octal digit]];
+hexadecimal escape = "\\x", hexadecimal digit, {hexadecimal digit};
+universal character escape = "\\u", hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit |
+    "\\U", hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit,
+    hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit;
+\end{grammarcode}
+
+\provision
+An escape sequence contributes the character value it denotes. An octal escape consumes at most three octal digits. A hexadecimal escape consumes every immediately following hexadecimal digit. A universal character escape denotes the Unicode scalar value identified by its digits; values outside the Unicode scalar range are ill-formed.
 
 \provision
 A multiline string literal is delimited by three consecutive double-quote characters. Its contents may include line breaks. If a backslash immediately follows the opening delimiter and is itself immediately followed by a line break, both the backslash and that first line break are excluded from the string value. No implicit concatenation of adjacent string literals occurs.
 
 \provision
-Numeric literal spellings follow C++ for integer bases, decimal and hexadecimal floating forms, digit separators, and exponents. No built-in numeric literal suffixes are defined by this specification.
+When the next source characters are three consecutive double-quote characters, they begin a multiline string token rather than an ordinary string token. In a multiline string, the first subsequent occurrence of three consecutive double-quote characters ends the literal. Other characters, including line terminators, are included unchanged. The opening backslash rule removes only that backslash and the immediately following line terminator; no indentation is removed. Adjacent ordinary, raw, and multiline string literals are separate tokens and are not concatenated.
+
+\provision
+\begin{grammarcode}
+integer literal = decimal integer | octal integer | hexadecimal integer | binary integer;
+decimal integer = "0" | nonzero decimal digit, { [digit separator], decimal digit};
+octal integer = "0", octal digit sequence;
+hexadecimal integer = ("0x" | "0X"), hexadecimal digit sequence;
+binary integer = ("0b" | "0B"), binary digit sequence;
+decimal digit sequence = decimal digit, { [digit separator], decimal digit};
+octal digit sequence = [digit separator], octal digit, { [digit separator], octal digit};
+hexadecimal digit sequence = hexadecimal digit, { [digit separator], hexadecimal digit};
+binary digit sequence = binary digit, { [digit separator], binary digit};
+nonzero decimal digit = any character in "1" through "9";
+octal digit = any character in "0" through "7";
+binary digit = "0" | "1";
+hexadecimal digit = decimal digit | any character in "A" through "F" or "a" through "f";
+digit separator = "'";
+\end{grammarcode}
+An integer literal is decimal, octal, hexadecimal, or binary. A decimal integer starts with a nonzero decimal digit, except that \code{0} is also a decimal integer. An octal integer starts with \code{0} followed by at least one octal digit. A digit separator is an apostrophe and is permitted only between two digits in the same digit sequence. No built-in integer suffix is defined.
+
+\provision
+\begin{grammarcode}
+floating literal = decimal floating literal | hexadecimal floating literal;
+decimal floating literal = decimal digit sequence, ".", [decimal digit sequence], [decimal exponent] |
+    ".", decimal digit sequence, [decimal exponent] | decimal digit sequence, decimal exponent;
+decimal exponent = ("e" | "E"), ["+" | "-"], decimal digit sequence;
+hexadecimal floating literal = ("0x" | "0X"), hexadecimal significand, binary exponent;
+hexadecimal significand = hexadecimal digit sequence, [".", [hexadecimal digit sequence]] |
+    ".", hexadecimal digit sequence;
+binary exponent = ("p" | "P"), ["+" | "-"], decimal digit sequence;
+\end{grammarcode}
+A decimal floating literal has a decimal point or decimal exponent. A hexadecimal floating literal has a hexadecimal significand and a mandatory binary exponent. Exponent digits are decimal digits. Digit separators may occur only between digits in a digit sequence. No built-in floating suffix is defined.
 
 \begin{openitem}
-The precise character encoding, the complete escape sequence tables, multiline-string indentation processing beyond the opening-line rule, and the complete numeric literal grammar remain to be specified.
+The execution character encoding, the code-unit types selected by literal prefixes, and the type and value-selection rules for numeric literals remain to be specified.
 \end{openitem}
 
 
@@ -182,7 +246,7 @@ Array elements shall be constructed in ascending order of index.
 A constructor has no return type. It may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.
 
 \provision
-An object definition that omits an initializer performs default construction and shall establish an initialized value. An arithmetic scalar is initialized to zero, \code{bool} to false, a pointer to null, and a class object by its default constructor. Default initialization shall not leave an object indeterminate.
+An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
 
 \provision
 If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}.
@@ -513,14 +577,14 @@ For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes 
 additional type form = array type | function type | type with qualifiers | additional type composition;
 array type = ? incomplete ? (* <???> *);
 function type = ? incomplete ? (* <???> *);
-type with qualifiers = "mut", type;
+type with qualifiers = ("mut" | "const"), type;
 additional type composition = ? incomplete ? (* <???> *);
 generic type arguments = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for arrays, function types, qualifiers, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+Syntax and composition rules for arrays, function types, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision
-The qualifier \code{mut} applies to the type immediately following it. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is a value and may be mutable independently of whether its designated object is const. A value binding is mutable by default.
+The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.

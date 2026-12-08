@@ -10,7 +10,8 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = ["mut"], type, identifier | explicit object parameter;
+parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
+array parameter suffix = "[", [constant expression], "]";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", return form];
@@ -24,17 +25,48 @@ constructor failure declaration = "!", type;
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
 operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", return form];
 operator spelling = one operator token listed in the expression grammar;
+variable declaration = typed variable declaration | inferred variable declaration;
+typed variable declaration = type, init declarator, {",", init declarator}, ";";
+init declarator = identifier, {array declarator suffix}, [initializer];
+array declarator suffix = "[", constant expression, "]";
+inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
+initializer = "=", assignment expression | "=", braced initializer | braced initializer |
+    "(", [argument list], ")";
+braced initializer = "{", [initializer list], "}";
+initializer list = initializer clause, {",", initializer clause};
+initializer clause = assignment expression | braced initializer;
+argument list = assignment expression, {",", assignment expression};
 \end{grammarcode}
 
 \begin{openitem}
-The remaining declarator and declaration forms, including namespace declarations and qualified function names, remain to be specified.
+Pointer and reference declarators, array declarators, function declarators, namespace declarations, and qualified function names remain to be specified.
 \end{openitem}
 
 \provision
-Except where this specification states otherwise, variable declaration syntax, declarator binding, and initializer forms follow C++. An omitted initializer requests default initialization under Cinnabar’s rules: the object shall still receive an initialized value as specified in \S\ref{sec:construction}; C++ cases that leave an object indeterminate do not apply.
+An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, direct-list initialization with \code{\{ ... \}}, or direct initialization with a parenthesized argument list. A declarator with no initializer performs default initialization under \S\ref{sec:construction} and always establishes an initialized value.
+
+\provision
+Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
+
+\provision
+A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
+
+\begin{example}
+\begin{cbcode}
+i32 count;
+Foo value(3);
+i32 copy = 7;
+Foo list{3};
+var inferred = count;
+const var fixed = inferred;
+\end{cbcode}
+\end{example}
 
 \provision
 Every non-static member function declares its object parameter explicitly as \code{this}. Omitting that parameter makes the function static; there is no \code{static} keyword for member functions. The object parameter is supplied implicitly by member-call syntax. An object parameter is const-designating by default; \code{mut this} declares that the function may modify its receiver.
+
+\provision
+The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}.
 
 \provision
 A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the object being constructed. A constructor may declare a failure payload type with \code{!} followed by that type. This failure annotation is restricted to constructors; ordinary functions do not use it. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Constructing an object does not require \code{@}.
@@ -105,7 +137,7 @@ class body = {access section, {class member}};
 access section = ("public" | "private" | "protected"), ":", {class member};
 class member = data member declaration | function declaration | constructor declaration |
     destructor declarator, (";" | function body) | operator declarator, (";" | function body);
-data member declaration = ["static"], type, identifier, ["=", expression], ";";
+data member declaration = ["static"], type, init declarator, ";";
 untagged union body = ? incomplete ? (* <???> *);
 tagged union body = ? incomplete ? (* <???> *);
 unscoped enumeration body = ? incomplete ? (* <???> *);
@@ -113,10 +145,10 @@ scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. Static data members follow the corresponding C++ rules.
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
 
 \begin{openitem}
-The syntax of union and enumeration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
 \end{openitem}
 
 
@@ -129,12 +161,14 @@ The syntax of union and enumeration bodies, the rules governing redeclarations, 
 \begin{grammarcode}
 statement = compound statement | discard statement | abandon statement | return statement |
     raise statement | yield statement | conditional statement | iteration statement |
-    selection statement | jump statement | expression statement | declaration statement;
+    selection statement | jump statement | expression statement | declaration statement |
+    case label, statement;
 compound statement = "{", {statement}, "}";
 conditional statement = "if", "(", expression, ")", statement, ["else", statement];
 iteration statement = "while", "(", expression, ")", statement |
     "do", statement, "while", "(", expression, ")", ";" |
-    "for", "(", [expression], ";", [expression], ";", [expression], ")", statement;
+    "for", "(", [for initializer], ";", [expression], ";", [expression], ")", statement;
+for initializer = expression | type, init declarator, {",", init declarator};
 selection statement = "switch", "(", expression, ")", statement;
 case label = "case", constant expression, ":" | "default", ":";
 jump statement = "break", ";" | "continue", ";";
@@ -143,7 +177,19 @@ declaration statement = ? declaration ?;
 \end{grammarcode}
 
 \provision
-The syntax and control-flow behavior of \code{if}, \code{else}, \code{while}, \code{do}, \code{for}, \code{switch}, \code{case}, \code{default}, \code{break}, and \code{continue} follow the corresponding C++ forms. The for statement also permits a declaration in its initializer. The rules for constant expressions and switch-label constraints remain subject to the applicable Cinnabar type and expression rules.
+An \code{if} condition is evaluated once and shall be implicitly convertible to \code{bool}. The then-statement executes when the converted value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}.
+
+\provision
+A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition converts to true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
+
+\provision
+A \code{switch} condition is evaluated once and shall have an integer or enumeration type. Each \code{case} label shall contain an integer or enumeration constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
+
+\provision
+A \code{case} or \code{default} label shall appear within a switch body. A label belongs to the nearest enclosing switch, so labels inside a nested switch belong to that nested switch.
+
+\provision
+The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A condition used by \code{while}, \code{do}, or \code{for} shall be implicitly convertible to \code{bool}.
 
 
 \subsection{Scope Exit}\label{sec:scope-exit}

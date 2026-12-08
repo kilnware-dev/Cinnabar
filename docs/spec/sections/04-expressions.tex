@@ -89,7 +89,7 @@ Comma & \code{,} & Left to right. \\
 The token \code{@} is not a general expression operator and has no precedence level. In a new-expression it separates the construction operand from the storage operand. Its use to request mutable access in an explicit function call is specified in \S\ref{sec:function-calls}.
 
 \provision
-Cinnabar uses the C++ precedence and associativity for the corresponding operators. The table also assigns precedence to Cinnabar result dispatch, relocation, and construction forms as specified above.
+The table specifies the precedence and associativity of every listed operator. These levels do not change when an operator is overloaded. The table also assigns precedence to result dispatch, relocation, and construction forms as specified above.
 
 \begin{example}
 
@@ -247,10 +247,16 @@ The detailed qualification rules and the result of casting a non-null \code{void
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision
-Conversions and overload resolution follow the corresponding C++ rules except where this specification states otherwise. In particular, a user-defined conversion is explicit by default and is not considered in an implicit conversion context unless the declaration that provides it is marked \code{implicit}. The modifier precedes the declaration. There is no \code{explicit} modifier.
+An implicit conversion sequence consists of a standard conversion sequence or a standard conversion sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor callable with one source argument provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. Each user-defined conversion is explicit by default and is unavailable in an implicit conversion sequence unless its declaration begins with \code{implicit}. There is no \code{explicit} modifier. An explicit cast may request a user-defined conversion that is not marked \code{implicit}.
+
+\provision
+For an overloaded function call or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, and every argument can be converted to its corresponding parameter by an allowed implicit conversion sequence. A candidate requiring an explicit user-defined conversion is not viable. Among viable candidates, one candidate is better than another only if its conversion sequence is no worse for every argument and better for at least one argument. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate or no unique best candidate makes the call ill-formed.
+
+\provision
+Conversion sequences are ranked in this order: exact match, promotion, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
 
 \begin{openitem}
-The declaration forms that provide conversions, the syntax for conversion operators, and the precise set of contexts that perform implicit conversion remain to be specified.
+The numeric promotion and conversion rules, the declaration syntax for conversion functions, reference-binding rankings, and any tie-breakers beyond the rank rules above remain to be specified.
 \end{openitem}
 
 
