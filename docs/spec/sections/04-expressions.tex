@@ -146,16 +146,16 @@ The contexts that materialize temporary objects, and expression-specific boundar
 \subsection{Function Calls}\label{sec:function-calls}
 
 \provision
-The arguments of a function call shall be evaluated in their lexical order from left to right. Evaluation of each argument, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next argument begins. If evaluation terminates before the call can be performed, later arguments shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+The operands of an expression shall be evaluated from left to right, except where this specification requires conditional or short-circuit evaluation. In a member call, the receiver is evaluated before the arguments, which are evaluated in their lexical order from left to right. Evaluation of each operand, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next operand begins. If evaluation terminates before an operation can be performed, later operands shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
 
 \provision
-In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present when the call requires mutable access and shall not be used for read-only or const access. It makes mutation through an explicitly called function visible at the call site. Operator notation does not write the marker: the operator form expresses the required access. A direct call to a mutating overloaded operator is an explicit function call and marks each argument requiring mutable access.
+In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present whenever the call requires mutable access and shall not be used for read-only or const access. It makes mutation through an explicitly called function visible at the call site. For a member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.op++()}, is an ordinary function call and requires \code{@} on each argument that needs mutable access.
 
 \provision
-For a member call requiring mutable access to its receiver, \code{@} is written immediately before the receiver expression, as in \code{@foo.bar()}. A member call requiring only const access omits it. The receiver is otherwise supplied implicitly as the explicit object parameter. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+The receiver is supplied implicitly as the explicit object parameter. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \begin{example}
 \begin{cbcode}
@@ -163,7 +163,7 @@ For a member call requiring mutable access to its receiver, \code{@} is written 
 @foo.bar();
 foo.observe();
 \end{cbcode}
-Operator notation requests the access required to modify \code{foo} without spelling \code{@}. The syntax for directly naming an operator function is not specified here. An explicit call that requires mutable access marks the affected argument; a read-only call omits the marker.
+Operator notation may obtain mutable access required by the operator without spelling \code{@}. An explicitly named operator function is called using ordinary function-call rules and marks each argument requiring mutable access.
 \end{example}
 
 \begin{example}

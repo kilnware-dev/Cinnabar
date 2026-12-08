@@ -314,7 +314,7 @@ Construction in storage of insufficient size violates an execution requirement a
 \subsubsection{Subobjects and Nesting}
 
 \provision
-A subobject is an object contained in another object as a non-static data member, including a union member, a base class, or an array element. Each subobject has its own lifetime. A complete object is an object that is not a subobject.
+A subobject is an object contained in another object as a non-static data member, including a union member or an array element. Each subobject has its own lifetime. A complete object is an object that is not a subobject.
 
 \provision
 An object is nested within another object if it is a subobject of that object, if that object provides storage for it (\S\ref{sec:storage-provision}), or if it is nested within an object that is itself nested within that object. Storage provision alone does not make an object a subobject of the providing object.
@@ -338,7 +338,7 @@ Phases apply to individual objects. An enclosing object and its subobjects can b
 \subsubsection{Construction}\label{sec:construction}
 
 \provision
-In construction of a class object, direct base class subobjects shall be constructed in their order of declaration. Non-static data members shall be constructed next, in their order of declaration. The constructor body shall execute only after these base class and member constructions complete successfully.
+In construction of a class object, non-static data members shall be constructed in their order of declaration. The constructor body shall execute only after these member constructions complete successfully. Inheritance and base classes are not part of this language version.
 
 \provision
 Array elements shall be constructed in ascending order of index.
@@ -395,7 +395,7 @@ The permitted accesses to an object during its own construction or destruction r
 Every object type has a destructor. Destruction begins when the destructor is invoked (\S\ref{sec:lifetime-and-access}). Any destructor body executes during destruction.
 
 \provision
-After execution of the destructor body of a class object, if present, its remaining live non-static data members and direct base class subobjects shall be destroyed in reverse order of construction. Remaining live array elements shall be destroyed in descending order of index.
+After execution of the destructor body of a class object, if present, its remaining live non-static data members shall be destroyed in reverse order of construction. Remaining live array elements shall be destroyed in descending order of index.
 
 \provision
 Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).
@@ -648,7 +648,7 @@ The underlying representation, enumerator values and initialization rules, conve
 \subsubsection{Classes}
 
 \provision
-A class type is declared with \code{class}. Its definition introduces a class scope and can declare base classes and members. The construction and destruction of its subobjects are governed by \S\ref{sec:construction} and \S\ref{sec:destruction}.
+A class type is declared with \code{class}. Its definition introduces a class scope and can declare members. Inheritance is not part of this language version. The construction and destruction of its subobjects are governed by \S\ref{sec:construction} and \S\ref{sec:destruction}.
 
 \subsubsection{Type Specifiers}\label{sec:type-specifiers}
 
@@ -692,5 +692,5 @@ Syntax and composition rules for arrays, function types, and generic type argume
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
 
 \begin{openitem}
-The role and binding level of \code{mut} in composed types and parameters, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified. The current grammar and prose do not settle whether \code{mut} qualifies a binding, a type, or access through a designation.
+In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. The role and binding level of \code{mut} in composed types, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified.
 \end{openitem}

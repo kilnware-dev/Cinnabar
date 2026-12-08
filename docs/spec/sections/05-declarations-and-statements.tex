@@ -11,6 +11,7 @@ A declarator is the part of a declaration that specifies the declared name and i
 
 \begin{grammarcode}
 parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
+constant expression = integer literal | character literal;
 array parameter suffix = "[", [constant expression], "]";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
@@ -30,7 +31,7 @@ typed variable declaration = type, init declarator, {",", init declarator}, ";";
 init declarator = identifier, {array declarator suffix}, [initializer];
 array declarator suffix = "[", constant expression, "]";
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
-initializer = "=", assignment expression | "=", braced initializer | braced initializer |
+initializer = "=", assignment expression | "=", braced initializer |
     "(", [argument list], ")";
 braced initializer = "{", [initializer list], "}";
 initializer list = initializer clause, {",", initializer clause};
@@ -43,13 +44,13 @@ Pointer and reference declarators, array declarators, function type declarators,
 \end{openitem}
 
 \provision
-An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, direct-list initialization with \code{\{ ... \}}, or direct initialization with a parenthesized argument list. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
+An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Braces without \code{=} are not an initializer form. For a class object, list initialization may select a constructor taking an initializer-list parameter; any constructor selected by list initialization shall be declared \code{implicit}. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
 
 \provision
 Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
 
 \begin{openitem}
-The initialization categories and array-parameter adjustment in these productions are draft choices pending confirmation. In particular, whether array parameters decay to pointers and whether parenthesized, braced, and equals initialization have distinct conversion rules remain to be settled.
+The detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including initializer-list construction and element conversion.
 \end{openitem}
 
 \provision
@@ -60,7 +61,7 @@ A \code{var} declaration infers the declared type from its required initializer.
 i32 count;
 Foo value(3);
 i32 copy = 7;
-Foo list{3};
+Foo[3] foo = { 1, 2, 3 };
 var inferred = count;
 const var fixed = inferred;
 \end{cbcode}
@@ -162,13 +163,22 @@ scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. In this language version, \code{protected} has the same access effect as \code{private}; inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
 
 \begin{openitem}
-The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
 \end{openitem}
 
 
+
+\provision
+A class forward declaration ends with a semicolon. A class definition ends with its closing brace and has no following semicolon, like a function definition.
+
+\provision
+Member name lookup, overload resolution, and redeclaration rules follow the corresponding C++ rules, applied to this language's declarations and types. Functions with the same name may overload when their parameter lists differ; a declaration that does not form a distinct overload shall be a valid redeclaration or be ill-formed under the corresponding C++ rule.
+
+\provision
+For this language version, a constant expression is an integer literal or character literal. String literals and other expressions are not constant expressions. This initial set may be extended in a later revision.
 
 \section{Statements}\label{sec:statements}
 
