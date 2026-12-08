@@ -1,0 +1,18 @@
+
+
+
+\section{Design Notes and Proposals}\label{sec:design-notes}
+
+\begin{informative}
+This clause records proposals only. Proposals here are not part of the specified language; unresolved requirements are recorded in open items at the clauses where they apply.
+\end{informative}
+
+\section{Proposed Additions}\label{sec:proposed-additions}
+
+\subsection{Compile-Time Number Literals}
+
+Integer and floating-point literals may have a distinct compile-time type, tentatively named \code{number literal}. Values of this type may be passed to compile-time operations, including user-defined literal operators. The representation and arithmetic semantics of this type are not specified here. An exact symbolic or algebraic representation, informally called a \emph{big real}, is one possible direction for preserving mathematical operations without intermediate floating-point rounding; this remains an idea rather than a settled design.
+
+\subsection{User-Defined Numeric Literal Suffixes}
+
+An overloadable suffix for numeric literals is a possible addition. Its declaration spelling, suffix tokenization, interaction with built-in literal forms, overload selection, and interaction with the proposed \code{number literal} type remain undecided. No suffix syntax or underscore policy is specified by this proposal.

@@ -1,0 +1,117 @@
+
+
+
+\section{Terms and Definitions}\label{sec:terms}
+
+
+\subsection{Object}
+
+\provision
+An object is an entity of a particular type created by construction at a designated storage position. The object occupies storage as specified in \S\ref{sec:objects}.
+
+
+\subsection{Value}
+
+\provision
+A value is an abstract member of the set of values of a type. An object represents a value when the object’s value representation encodes that value (\S\ref{sec:object-representation}).
+
+
+\subsection{Temporary Value}
+
+\provision
+A temporary value is a value produced by evaluation without an identity designating an object that represents the result. If evaluation constructs an object to represent that value, the object has its own lifetime and storage duration.
+
+\begin{openitem}
+The contexts that materialize an object for a temporary value remain to be specified. The lifetime of an object materialized as a temporary is governed by \S\ref{sec:full-expressions}.
+\end{openitem}
+
+
+\subsection{Identity}
+
+\provision
+An identity is a variable name that directly designates an object through its current binding. A binding associates a name with an entity for an execution of its declaration; name lookup determines which declaration a name denotes. Designation is subject to \S\ref{sec:relocated-identities} and \S\ref{sec:relocation-expressions}. A name bound to a reference designates the referenced object indirectly and is not itself that object’s direct identity.
+
+\begin{example}
+
+\begin{cbcode}
+i32 x;
+\end{cbcode}
+Lookup of \code{x} identifies its declaration. The identity \code{x} designates the \code{i32} object through its storage position.
+\end{example}
+
+
+\subsection{Reference}
+
+\provision
+A reference is a designation produced or held by an entity of reference type (\S\ref{sec:type-specifiers}). It designates an object independently of the object’s identity, if any.
+
+
+\subsection{Temporary Reference}
+
+\provision
+A temporary reference is a reference of temporary reference type. It can bear destruction responsibility for its designated object. Its lifetime and the effect of ending that lifetime are specified in \S\ref{sec:temporary-reference-lifetime}.
+
+
+\subsection{Region of Storage}
+
+\provision
+A region of storage is a contiguous range of byte locations. It can be available independently of any object’s use of those locations.
+
+
+\subsection{Object Lifetime}
+
+\provision
+The lifetime of an object is the interval specified in \S\ref{sec:lifetime-and-access}.
+
+
+\subsection{Storage Duration}
+
+\provision
+Storage duration is the period for which a region of storage remains available. An object’s occupancy of that region is governed separately by \S\ref{sec:object-phases}; storage availability shall satisfy \S\ref{sec:object-creation}.
+
+
+\subsection{Constructor Failure}
+
+\provision
+A constructor failure is a typed outcome of a constructor, introduced by a \code{raise} statement. Its payload type is declared in the constructor’s failure interface, and it carries a value of that type. Selection and handling are specified in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
+
+
+
+\section{General Principles}\label{sec:general-principles}
+
+
+\subsection{Conformance}
+
+\provision
+A well-formed program satisfies the syntactic and static semantic requirements of this document. An ill-formed program violates at least one such requirement.
+
+\provision
+An execution requirement is a condition that shall hold when an operation is performed. A violation of an execution requirement has undefined behavior unless another consequence is expressly specified. A syntactic or static semantic violation makes the program ill-formed. An implementation may diagnose a detectable execution violation, but need not prove general lifetime validity statically. This language provides no general memory-safety guarantee; a program may perform operations whose validity depends on execution requirements, and an implementation is not generally required to detect their violation.
+
+\provision
+A diagnostic is a message issued by an implementation to identify a violation of a requirement.
+
+\provision
+A conforming implementation shall issue at least one diagnostic for an ill-formed program. For a well-formed program, the implementation shall provide the behavior specified for executions that satisfy their execution requirements.
+
+\begin{openitem}
+The diagnostic requirement’s application to violations that depend on multiple translation units remains to be specified.
+\end{openitem}
+
+
+\subsection{Behavior Classifications}\label{sec:behavior-classifications}
+
+\provision
+Undefined behavior is behavior for which this document imposes no requirements, arising from an execution requirement violation or from circumstances expressly designated as undefined.
+
+\provision
+Unspecified behavior is behavior for which this document permits two or more alternatives. An implementation may select any permitted alternative and need not document its selection.
+
+\provision
+Implementation-defined behavior is behavior that this document leaves to the implementation to determine and document. A conforming implementation shall also document any value, property, or supported context designated as implementation-defined.
+
+
+\subsection{Syntactic Notation}
+
+\provision
+Grammar productions use Extended BNF as specified in ISO/IEC 14977:1996 (\S\ref{sec:normative-references}). An \EBNF{} special sequence marked by \code{<???>} in its accompanying comment leaves the syntax at that position incomplete.

@@ -1,0 +1,134 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cinnabar-spec}[2026/12/07 Cinnabar specification typography]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{mathtools}
+\RequirePackage{tabularx}
+\RequirePackage{booktabs}
+\RequirePackage{enumitem}
+\RequirePackage{listings}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{hyperref}
+\RequirePackage{bookmark}
+
+\definecolor{Ink}{HTML}{22252A}
+\definecolor{MutedInk}{HTML}{626A70}
+\definecolor{Paper}{HTML}{F4F5F6}
+\definecolor{Rule}{HTML}{D6D9DD}
+\definecolor{CodeInk}{HTML}{263238}
+
+\setbinding{0mm}
+\setlrmarginsandblock{29mm}{29mm}{*}
+\setulmarginsandblock{25mm}{25mm}{*}
+\checkandfixthelayout
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8em plus 0.15em minus 0.05em}
+\OnehalfSpacing
+\setsecnumdepth{subsubsection}
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\settocdepth{subsection}
+\setsecheadstyle{\Large\bfseries\color{Ink}}
+\setsubsecheadstyle{\large\bfseries\color{Ink}}
+\setsubsubsecheadstyle{\normalsize\bfseries\color{MutedInk}}
+\setbeforesecskip{4ex plus 1ex minus .4ex}
+\setaftersecskip{2ex plus .4ex}
+\setbeforesubsecskip{3ex plus .8ex minus .3ex}
+\setaftersubsecskip{1.5ex plus .3ex}
+\setbeforesubsubsecskip{2.4ex plus .6ex minus .2ex}
+\setaftersubsubsecskip{1.2ex plus .2ex}
+
+\makepagestyle{cinnabar}
+\makeevenhead{cinnabar}{\small\scshape Cinnabar Specification}{}{\small\thepage}
+\makeoddhead{cinnabar}{\small\scshape Cinnabar Specification}{}{\small\thepage}
+\makeheadrule{cinnabar}{\textwidth}{\normalrulethickness}
+\makeevenfoot{cinnabar}{}{}{}
+\makeoddfoot{cinnabar}{}{}{}
+\pagestyle{cinnabar}
+\aliaspagestyle{chapter}{empty}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=MutedInk,
+  urlcolor=Ink,
+  citecolor=MutedInk,
+  pdftitle={Cinnabar Language Specification},
+  pdfauthor={Kilnware},
+  pdfsubject={Working draft of the Cinnabar language specification}
+}
+\bookmarksetup{open,numbered}
+
+\lstdefinestyle{cinnabarcode}{
+  basicstyle=\small\ttfamily\color{CodeInk},
+  backgroundcolor=\color{Paper},
+  frame=single,
+  rulecolor=\color{Rule},
+  framerule=.4pt,
+  framesep=8pt,
+  xleftmargin=1em,
+  xrightmargin=1em,
+  aboveskip=.7em,
+  belowskip=.7em,
+  keepspaces=true,
+  columns=fullflexible,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  upquote=true
+}
+\lstnewenvironment{cbcode}{\lstset{style=cinnabarcode}}{}
+\lstnewenvironment{grammarcode}{\lstset{style=cinnabarcode,basicstyle=\footnotesize\ttfamily\color{CodeInk}}}{}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\newcounter{provision}[subsubsection]
+\renewcommand{\theprovision}{\arabic{provision}}
+\newcounter{subprovision}[provision]
+\renewcommand{\thesubprovision}{\theprovision.\arabic{subprovision}}
+\newcommand{\provision}{%
+  \refstepcounter{provision}%
+  \par\noindent\hangindent=0pt\hangafter=1%
+  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries\theprovision}%
+    \hspace{.6em}}%
+  \ignorespaces
+}
+\newcommand{\subprov}{%
+  \refstepcounter{subprovision}%
+  \par\noindent\hangindent=1.5em\hangafter=1%
+  \llap{\makebox[2.2em][r]{\color{MutedInk}\bfseries(\thesubprovision)}%
+    \hspace{.6em}}%
+  \textemdash\enspace
+  \ignorespaces
+}
+
+\newcounter{example}[subsection]
+\newenvironment{example}{%
+  \refstepcounter{example}%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
+    arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
+    title={\small\bfseries\color{Ink}Example \theexample},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{openitem}{%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,
+    boxrule=.55pt,arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
+    title={\small\bfseries\color{Ink}Open item},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{informative}{%
+  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
+    arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
+    before skip=1.2\baselineskip,after skip=1.0\baselineskip,
+    title={\small\bfseries\color{MutedInk}Informative},fonttitle=\small]
+}{\end{tcolorbox}}
+
+\newenvironment{specenum}{\begin{enumerate}[label=(\arabic*),leftmargin=3.5em,itemsep=.5em,topsep=.6em]}{\end{enumerate}}
+\newenvironment{speclist}{\begin{itemize}[label=\textcolor{MutedInk}{\small\textbullet},leftmargin=2.5em,itemsep=.5em,topsep=.6em]}{\end{itemize}}
+
+\newcommand{\EBNF}{\textsc{ebnf}}

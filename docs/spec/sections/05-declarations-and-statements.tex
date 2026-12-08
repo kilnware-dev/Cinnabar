@@ -1,0 +1,374 @@
+
+
+
+\section{Declarations}\label{sec:declarations}
+
+
+\subsection{Declarators}
+
+\provision
+A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
+
+\begin{grammarcode}
+parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
+array parameter suffix = "[", [constant expression], "]";
+explicit object parameter = ["mut"], "this";
+parameter list = [parameter, {",", parameter}];
+function declarator = "fn", identifier, "(", parameter list, ")", ["->", return form];
+function declaration = function declarator, (";" | function body);
+function body = compound statement;
+constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration], [constructor initializer list];
+constructor declaration = constructor declarator, (";" | function body);
+constructor initializer list = ":", member initializer, {",", member initializer};
+member initializer = "this", ".", identifier, "=", expression;
+constructor failure declaration = "!", type, {"|", type};
+destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
+operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", return form];
+operator spelling = one operator token listed in the expression grammar;
+variable declaration = typed variable declaration | inferred variable declaration;
+typed variable declaration = type, init declarator, {",", init declarator}, ";";
+init declarator = identifier, {array declarator suffix}, [initializer];
+array declarator suffix = "[", constant expression, "]";
+inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
+initializer = "=", assignment expression | "=", braced initializer | braced initializer |
+    "(", [argument list], ")";
+braced initializer = "{", [initializer list], "}";
+initializer list = initializer clause, {",", initializer clause};
+initializer clause = assignment expression | braced initializer;
+argument list = assignment expression, {",", assignment expression};
+\end{grammarcode}
+
+\begin{openitem}
+Pointer and reference declarators, array declarators, function declarators, namespace declarations, and qualified function names remain to be specified.
+\end{openitem}
+
+\provision
+An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, direct-list initialization with \code{\{ ... \}}, or direct initialization with a parenthesized argument list. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
+
+\provision
+Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
+
+\begin{openitem}
+The initialization categories and array-parameter adjustment in these productions are draft choices pending confirmation. In particular, whether array parameters decay to pointers and whether parenthesized, braced, and equals initialization have distinct conversion rules remain to be settled.
+\end{openitem}
+
+\provision
+A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
+
+\begin{example}
+\begin{cbcode}
+i32 count;
+Foo value(3);
+i32 copy = 7;
+Foo list{3};
+var inferred = count;
+const var fixed = inferred;
+\end{cbcode}
+\end{example}
+
+\provision
+Every non-static member function declares its object parameter explicitly as \code{this}. Omitting that parameter makes the function static; there is no \code{static} keyword for member functions. The object parameter is supplied implicitly by member-call syntax. An object parameter is const-designating by default; \code{mut this} declares that the function may modify its receiver.
+
+\provision
+The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}.
+
+\provision
+A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+
+\begin{example}
+\begin{cbcode}
+class Pair {
+public:
+    i32 first;
+    i32 second;
+
+    fn Pair(mut this, i32 a, i32 b)
+        : this.first = a, this.second = b {
+    }
+}
+\end{cbcode}
+The initializer list initializes both members before the constructor body. The order is the order of member declaration, even if the initializer list spells them in a different order.
+\end{example}
+
+\provision
+An operator overload is declared with the keyword \code{op} followed by the operator spelling and an ordinary parameter list. Operator notation uses the overload according to the operator’s fixed precedence and associativity. At least one operand parameter shall have a non-primitive type; an overload shall not replace a built-in operation solely between primitive operands. The operator inventory and restrictions are subject to the open item in \S\ref{sec:expression-grammar}.
+
+\begin{example}
+\begin{cbcode}
+op +(Foo lhs, i32 rhs) -> Foo;
+\end{cbcode}
+The declaration overloads \code{+} for an expression with a \code{Foo} operand. A declaration with only primitive operand types is ill-formed.
+\end{example}
+
+
+\subsection{Function Return Forms}\label{sec:return-forms}
+
+\begin{grammarcode}
+return form = type | alternative return form;
+alternative return form = type, "|", type, {"|", type};
+\end{grammarcode}
+
+\provision
+A function’s return form specifies either one return type or a tagged union return type. In an alternative return form, each listed type is an alternative of the tagged union returned by the function. A function shall not declare a temporary reference as its return type or as an alternative type. The type \code{void} is permitted as an alternative type (\S\ref{sec:void-type}).
+
+\provision
+The types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
+
+\provision
+The type of a returned value selects the matching tagged-union alternative. When the operand is a temporary reference, its designated object type selects the object-valued alternative, and that alternative is initialized from the designated object under the ordinary move-construction rules. A constructor failure is specified separately (\S\ref{sec:raise-statements}).
+
+\begin{example}
+In \code{A | err_alloc}, the function may return a value of type \code{A} or \code{err_alloc}. The type of the returned value selects the alternative.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+fn make() -> Foo | Error {
+    Foo value = Foo();
+    return $value;
+}
+\end{cbcode}
+The operand has type \code{Foo$}. Its designated object type \code{Foo} selects the \code{Foo} alternative, which is initialized from that object. \code{Foo$} does not become an alternative type.
+\end{example}
+
+\begin{openitem}
+The remaining return declaration forms and defaults, including the meaning of omitting the return form, remain to be specified.
+\end{openitem}
+
+
+\subsection{Type Declarations}
+
+\provision
+The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
+
+\begin{grammarcode}
+class declaration = "class", identifier, (";" | "{", class body, "}");
+untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
+tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
+unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
+scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
+class body = {access section, {class member}};
+access section = ("public" | "private" | "protected"), ":", {class member};
+class member = data member declaration | function declaration | constructor declaration |
+    destructor declarator, (";" | function body) | operator declarator, (";" | function body);
+data member declaration = ["static"], type, init declarator, ";";
+untagged union body = ? incomplete ? (* <???> *);
+tagged union body = ? incomplete ? (* <???> *);
+unscoped enumeration body = ? incomplete ? (* <???> *);
+scoped enumeration body = ? incomplete ? (* <???> *);
+\end{grammarcode}
+
+\provision
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+
+\begin{openitem}
+The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+\end{openitem}
+
+
+
+\section{Statements}\label{sec:statements}
+
+
+\subsection{Statement Grammar}\label{sec:statement-grammar}
+
+\begin{grammarcode}
+statement = compound statement | discard statement | abandon statement | return statement |
+    raise statement | yield statement | conditional statement | iteration statement |
+    selection statement | jump statement | expression statement | declaration statement |
+    case label, statement;
+compound statement = "{", {statement}, "}";
+conditional statement = "if", "(", expression, ")", statement, ["else", statement];
+iteration statement = "while", "(", expression, ")", statement |
+    "do", statement, "while", "(", expression, ")", ";" |
+    "for", "(", [for initializer], ";", [expression], ";", [expression], ")", statement;
+for initializer = expression | type, init declarator, {",", init declarator};
+selection statement = "switch", "(", expression, ")", statement;
+case label = "case", constant expression, ":" | "default", ":";
+jump statement = "break", ";" | "continue", ";";
+expression statement = [expression], ";";
+declaration statement = ? declaration ?;
+\end{grammarcode}
+
+\provision
+An \code{if} condition is evaluated once and shall be implicitly convertible to \code{bool}. The then-statement executes when the converted value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}.
+
+\provision
+A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition converts to true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
+
+\provision
+A \code{switch} condition is evaluated once and shall have an integer or enumeration type. Each \code{case} label shall contain an integer or enumeration constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
+
+\begin{openitem}
+The condition types, case conversion and uniqueness rules, default-label limit, and fallthrough behavior are draft choices pending confirmation. In particular, the current rule permits fallthrough to later statements and labels.
+\end{openitem}
+
+\provision
+A \code{case} or \code{default} label shall appear within a switch body. A label belongs to the nearest enclosing switch, so labels inside a nested switch belong to that nested switch.
+
+\provision
+The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A condition used by \code{while}, \code{do}, or \code{for} shall be implicitly convertible to \code{bool}.
+
+
+\subsection{Scope Exit}\label{sec:scope-exit}
+
+\provision
+An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.
+
+\provision
+Within each scope being exited, objects subject to automatic destruction at that exit shall be destroyed in reverse order of their successful initialization. Only an identity or temporary reference that still bears destruction responsibility at the point of destruction may cause that destruction. Transfer of responsibility does not initialize the object anew. Required destruction shall complete before execution continues at the destination of the transfer.
+
+\provision
+A transfer that delivers a result, including return, raise, or yield, shall evaluate its operand and establish the result or failure value before the applicable scope-exit cleanup. This ordering also applies to temporaries whose scope ends with the transfer. Destruction and responsibility are governed by \S\ref{sec:destruction} and \S\ref{sec:destruction-responsibility}.
+
+
+\subsection{Discard Statements}\label{sec:discard-statements}
+
+\begin{grammarcode}
+discard statement = "discard", expression, ";";
+\end{grammarcode}
+
+\provision
+A discard statement evaluates its operand and explicitly marks its value as unused. It does not relocate a temporary reference, invoke a destructor, or itself end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
+
+\begin{openitem}
+The treatment of materialized objects representing discarded temporary values follows the remaining general expression lifetime rules.
+\end{openitem}
+
+
+\subsection{Abandon Statements}\label{sec:abandon-statements}
+
+\begin{grammarcode}
+abandon statement = "abandon", expression, ";";
+\end{grammarcode}
+
+\provision
+An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.
+
+\provision
+The statement consumes the reference, discharges its destruction responsibility for the designated object as a whole, and ends that object’s lifetime and occupancy without invoking its destructor. Abandonment does not end the lifetimes or occupancy of the object’s live subobjects and does not invoke their destructors. Such subobjects retain their subobject classification and any responsibility they already bear; abandonment does not assign them new responsibility. After every enclosing object has ended its lifetime, a surviving subobject may be designated and managed independently. It may be relocated as a complete object, acquiring responsibility if it has no bearer, or destroyed explicitly. A subobject of an object that remains within its lifetime is still subject to the ordinary relocation restriction. Any identity relocated during evaluation of the operand remains relocated.
+
+\provision
+Abandonment does not release storage or extend its duration. Storage occupied by surviving subobjects remains occupied and cannot be reused until those subobjects cease to occupy it. Construction and reuse remain subject to the storage-availability requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}. A designation of a surviving subobject obtained before abandonment remains a designation of that same subobject while it remains within its lifetime; obtaining designations after abandonment follows the pointer rules in \S\ref{sec:storage-reuse}.
+
+\begin{example}
+
+\begin{cbcode}
+Foo foo = Foo();
+abandon $foo;
+\end{cbcode}
+Evaluation of \code{$foo} transfers destruction responsibility and relocates \code{foo}. After \code{abandon}, the object is outside its lifetime and no longer occupies the storage. The destructor has not been invoked.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+Foo items[2];
+Foo* first = &items[0];
+Foo* second = &items[1];
+abandon $items;
+discard $*first;
+discard $*second;
+\end{cbcode}
+Abandonment ends the array object’s lifetime without destroying its live elements. The pointers are formed before abandonment and continue to designate those surviving elements. Each element can then acquire destruction responsibility through relocation and be destroyed independently.
+\end{example}
+
+
+\subsection{Return Statements}\label{sec:return-statements}
+
+\begin{grammarcode}
+return statement = "return", [expression], ";";
+\end{grammarcode}
+
+\provision
+A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).
+
+\provision
+A function that declares alternative return types shall return an expression whose type selects one of those alternatives. If the expression yields a temporary reference, the designated object type selects an object-valued alternative of that type; the temporary-reference type is not an alternative. The selected alternative is initialized according to the ordinary object initialization and move-construction rules. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.
+
+If a function declares \code{void} as an alternative type, a return statement without an operand selects that alternative. In a function with a single \code{void} return type, it completes the function without a value.
+
+\provision
+A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
+
+\provision
+For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
+
+\provision
+For an ordinary reference result, the return statement establishes the returned reference before scope exit. An ordinary reference may designate a temporary object, including one created by the caller. Returning it neither transfers destruction responsibility nor extends the object’s lifetime or storage duration. If the object’s lifetime ends before an access through the returned reference, that access violates an execution requirement (\S\ref{sec:lifetime-and-access}).
+
+\provision
+A function shall not return a temporary reference as a reference. A temporary reference used to initialize an object-valued result instead constructs the returned object as specified above.
+
+\begin{example}
+
+\begin{cbcode}
+return 42;
+return error;
+\end{cbcode}
+Each statement selects the alternative whose declared type matches the returned expression. No alternative name is written in the return statement.
+\end{example}
+
+\begin{example}
+
+\begin{cbcode}
+fn make() -> Foo {
+    Foo foo = Foo();
+    return $foo;
+}
+\end{cbcode}
+The returned \code{Foo} is constructed from the object designated by the temporary reference. If initialization selects default move construction, the source ceases to occupy its storage without invocation of its destructor.
+\end{example}
+
+\begin{openitem}
+The remaining initialization and conversion rules for object and ordinary reference returns remain to be specified.
+\end{openitem}
+
+
+\subsection{Raise Statements}\label{sec:raise-statements}
+
+\begin{grammarcode}
+raise statement = "raise", expression, ";";
+\end{grammarcode}
+
+\provision
+A raise statement shall occur in the body of a constructor. It introduces a constructor failure whose payload type is the type of the expression. That type shall occur in the constructor’s declared direct failure list. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
+
+\provision
+The expression is evaluated and its failure value is established before cleanup that would invalidate it. The payload remains available through the applicable construction-site handling branch. The precise storage and lifetime mechanism for payloads whose source is local to the constructor remains open; it shall not require an object registry or hidden ownership tracking.
+
+\begin{example}
+\begin{cbcode}
+fn Foo(mut this) ! Error {
+    if (condition1) {
+        raise Error();
+    }
+    if (condition2) {
+        raise Error();
+    }
+}
+\end{cbcode}
+Both raise sites may produce the same declared failure type. Repeating \code{Error} in the failure declaration itself is ill-formed.
+\end{example}
+
+\provision
+After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
+
+\begin{openitem}
+The representation of effective constructor failure sets across compilation units remains to be specified. A constructor’s effective failure set is the union of its declared direct payload types and the effective failure sets of constructors invoked to initialize its bases, members, and array elements. Failure composition for separate local constructions in a constructor body remains open. Repeated occurrences of the same type in this union identify one failure type. A failure propagates automatically through an enclosing constructor unless a construction-site dispatch handles it.
+\end{openitem}
+
+
+\subsection{Yield Statements}\label{sec:yield-statements}
+
+\begin{grammarcode}
+yield statement = "yield", [expression], ";";
+\end{grammarcode}
+
+\provision
+A yield statement shall occur within a branch of a compound result dispatch expression in the same function. Its target is the innermost such expression whose branch encloses the statement.
+
+\provision
+With an operand, the statement evaluates the operand and establishes the result of the target expression. Without an operand, the target expression shall have result type \code{void}; the statement establishes its valueless result. Any materialization required to establish a result shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). Ordinary result initialization rules apply, subject to the remaining rules for construction recovery (\S\ref{sec:constructor-failures}).
+
+\provision
+After establishing the result and completing exit processing, the statement completes evaluation of the target expression. Control shall not continue with a subsequent statement or branch of that expression.
