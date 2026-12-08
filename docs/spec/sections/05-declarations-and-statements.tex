@@ -45,6 +45,10 @@ Pointer and reference declarators, array declarators, function declarators, name
 \provision
 An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, copy-list initialization with \code{= \{ ... \}}, direct-list initialization with \code{\{ ... \}}, or direct initialization with a parenthesized argument list. A declarator with no initializer performs default initialization under \S\ref{sec:construction} and always establishes an initialized value.
 
+\begin{openitem}
+The element-selection and initialization rules for initializer lists, including nested braced initializers and their application to arrays and class types, remain to be specified.
+\end{openitem}
+
 \provision
 Each array declarator suffix gives a positive constant element count. A parameter may omit the first array bound; an array parameter is adjusted to a pointer to its first element, while any following array bounds remain part of the element type.
 
