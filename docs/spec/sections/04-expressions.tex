@@ -145,10 +145,15 @@ An implementation may reorder machine operations only if the observable behavior
 \provision
 In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present when the call requires mutable access and shall not be used for read-only or const access. It makes mutation through an explicitly called function visible at the call site. Operator notation does not write the marker: the operator form expresses the required access. A direct call to a mutating overloaded operator is an explicit function call and marks each argument requiring mutable access.
 
+\provision
+For a member call requiring mutable access to its receiver, \code{@} is written immediately before the receiver expression, as in \code{@foo.bar()}. A member call requiring only const access omits it. The receiver is otherwise supplied implicitly as the explicit object parameter. Object construction does not use \code{@}; constructing a new object grants the constructor access to that object.
+
 \begin{example}
 \begin{cbcode}
 ++foo;
 operator++(@foo);
+@foo.bar();
+foo.observe();
 \end{cbcode}
 Operator notation requests the access required to modify \code{foo} without spelling \code{@}. The direct call explicitly marks its argument for mutable access. A direct call that only reads an object does not use the marker.
 \end{example}
@@ -236,6 +241,16 @@ Neither a pointer conversion nor an integer round trip creates an object, extend
 
 \begin{openitem}
 The detailed qualification rules and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be specified.
+\end{openitem}
+
+
+\subsection{Conversions and Overload Resolution}\label{sec:conversions}
+
+\provision
+Conversions and overload resolution follow the corresponding C++ rules except where this specification states otherwise. In particular, a user-defined conversion is explicit by default and is not considered in an implicit conversion context unless the declaration that provides it is marked \code{implicit}. The modifier precedes the declaration. There is no \code{explicit} modifier.
+
+\begin{openitem}
+The declaration forms that provide conversions, the syntax for conversion operators, and the precise set of contexts that perform implicit conversion remain to be specified.
 \end{openitem}
 
 

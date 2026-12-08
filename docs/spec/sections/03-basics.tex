@@ -7,11 +7,35 @@
 \subsection{Identifiers}
 
 \begin{grammarcode}
-identifier = ? incomplete ? (* <???> *);
+identifier = identifier start character, {identifier continuation character};
+identifier start character = "_" | alphabetic character;
+identifier continuation character = identifier start character | decimal digit;
+alphabetic character = any character in "A" through "Z" or "a" through "z";
+decimal digit = any character in "0" through "9";
 \end{grammarcode}
 
+\provision
+Identifiers are case-sensitive. A keyword is recognized as such only when the complete identifier matches a keyword. The language keywords are the keywords specified by this specification; an identifier that is not one of those keywords is not reserved merely because it is reserved in another language.
+
+\provision
+The keyword \code{op} introduces an operator overload declaration. No additional C++ keyword is reserved solely because it is a C++ keyword.
+
+\provision
+The keyword \code{implicit} marks a declaration that permits implicit conversions, as specified in \S\ref{sec:conversions}. There is no \code{explicit} keyword; conversions are explicit by default.
+
+\subsection{Comments and Literal Tokens}
+
+\provision
+The line and block comment forms are \code{//} through the end of the line and \code{/* ... */}, respectively. Block comments do not nest. Character and ordinary string literals use the corresponding C++ spellings and escape conventions.
+
+\provision
+A multiline string literal is delimited by three consecutive double-quote characters. Its contents may include line breaks. If a backslash immediately follows the opening delimiter and is itself immediately followed by a line break, both the backslash and that first line break are excluded from the string value. No implicit concatenation of adjacent string literals occurs.
+
+\provision
+Numeric literal spellings follow C++ for integer bases, decimal and hexadecimal floating forms, digit separators, and exponents. No built-in numeric literal suffixes are defined by this specification.
+
 \begin{openitem}
-The formation of identifiers and the remaining lexical rules, including the complete classification of keywords, operators, and literals, remain to be specified.
+The precise character encoding, the complete escape sequence tables, multiline-string indentation processing beyond the opening-line rule, and the complete numeric literal grammar remain to be specified.
 \end{openitem}
 
 
@@ -158,6 +182,9 @@ Array elements shall be constructed in ascending order of index.
 A constructor has no return type. It may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.
 
 \provision
+An object definition that omits an initializer performs default construction and shall establish an initialized value. An arithmetic scalar is initialized to zero, \code{bool} to false, a pointer to null, and a class object by its default constructor. Default initialization shall not leave an object indeterminate.
+
+\provision
 If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}.
 
 \provision
@@ -215,12 +242,13 @@ Destruction completes when the destructor has finished, including the destructio
 An invoked destructor shall complete normally. It shall not return a value or propagate a constructor failure or other failure to its caller. Destruction does not report failure through language-level control flow. These execution requirements apply to explicit and implicit destruction, including cleanup after failed construction.
 
 \provision
-A destructor is declared with a destructor name following \code{fn} and an explicit object parameter. Its declaration and invocation otherwise follow the corresponding C++ destructor forms.
+A destructor is declared with a destructor name following \code{fn} and an explicit object parameter, for example \code{fn ~Foo(this)}. The object parameter is const-designating by default. During explicit or implicit destructor invocation, the destructor is permitted to modify the object even when the object was otherwise const; this is a destructor-specific exception to ordinary mutability rules. A destructor shall not be declared with \code{mut this}.
 
 \begin{example}
 \begin{cbcode}
 class Foo {
-    fn ~Foo(mut this) {
+public:
+    fn ~Foo(this) {
         // cleanup
     }
 }
@@ -485,7 +513,7 @@ For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes 
 additional type form = array type | function type | type with qualifiers | additional type composition;
 array type = ? incomplete ? (* <???> *);
 function type = ? incomplete ? (* <???> *);
-type with qualifiers = ? incomplete ? (* <???> *);
+type with qualifiers = "mut", type;
 additional type composition = ? incomplete ? (* <???> *);
 generic type arguments = ? incomplete ? (* <???> *);
 \end{grammarcode}
@@ -493,3 +521,6 @@ generic type arguments = ? incomplete ? (* <???> *);
 \begin{openitem}
 Syntax and composition rules for arrays, function types, qualifiers, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
+
+\provision
+The qualifier \code{mut} applies to the type immediately following it. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is a value and may be mutable independently of whether its designated object is const. A value binding is mutable by default.

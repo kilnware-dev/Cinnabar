@@ -10,16 +10,59 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = type, identifier;
+parameter = ["mut"], type, identifier | explicit object parameter;
+explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", return form];
 function declaration = function declarator, (";" | function body);
 function body = compound statement;
+constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration], [constructor initializer list];
+constructor declaration = constructor declarator, (";" | function body);
+constructor initializer list = ":", member initializer, {",", member initializer};
+member initializer = "this", ".", identifier, "=", expression;
+constructor failure declaration = "!", type;
+destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
+operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", return form];
+operator spelling = one operator token listed in the expression grammar;
 \end{grammarcode}
 
 \begin{openitem}
-The remaining declarator and declaration forms, including the declaration syntax for constructors, variable declarations, namespace declarations, and qualified function names, remain to be specified.
+The remaining declarator and declaration forms, including namespace declarations and qualified function names, remain to be specified.
 \end{openitem}
+
+\provision
+Except where this specification states otherwise, variable declaration syntax, declarator binding, and initializer forms follow C++. An omitted initializer requests default initialization under Cinnabar’s rules: the object shall still receive an initialized value as specified in \S\ref{sec:construction}; C++ cases that leave an object indeterminate do not apply.
+
+\provision
+Every non-static member function declares its object parameter explicitly as \code{this}. Omitting that parameter makes the function static; there is no \code{static} keyword for member functions. The object parameter is supplied implicitly by member-call syntax. An object parameter is const-designating by default; \code{mut this} declares that the function may modify its receiver.
+
+\provision
+A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the object being constructed. A constructor may declare a failure payload type with \code{!} followed by that type. This failure annotation is restricted to constructors; ordinary functions do not use it. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Constructing an object does not require \code{@}.
+
+\begin{example}
+\begin{cbcode}
+class Pair {
+public:
+    i32 first;
+    i32 second;
+
+    fn Pair(mut this, i32 a, i32 b)
+        : this.first = a, this.second = b {
+    }
+}
+\end{cbcode}
+The initializer list initializes both members before the constructor body. The order is the order of member declaration, even if the initializer list spells them in a different order.
+\end{example}
+
+\provision
+An operator overload is declared with the keyword \code{op} followed by the operator spelling and an ordinary parameter list. Operator notation uses the overload according to the operator’s fixed precedence and associativity. At least one operand parameter shall have a non-primitive type; an overload shall not replace a built-in operation solely between primitive operands.
+
+\begin{example}
+\begin{cbcode}
+op +(Foo lhs, i32 rhs) -> Foo;
+\end{cbcode}
+The declaration overloads \code{+} for an expression with a \code{Foo} operand. A declaration with only primitive operand types is ill-formed.
+\end{example}
 
 
 \subsection{Function Return Forms}\label{sec:return-forms}
@@ -58,15 +101,22 @@ untagged union declaration = "union", identifier, (";" | "{", untagged union bod
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
 unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
 scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
-class body = ? incomplete ? (* <???> *);
+class body = {access section, {class member}};
+access section = ("public" | "private" | "protected"), ":", {class member};
+class member = data member declaration | function declaration | constructor declaration |
+    destructor declarator, (";" | function body) | operator declarator, (";" | function body);
+data member declaration = ["static"], type, identifier, ["=", expression], ";";
 untagged union body = ? incomplete ? (* <???> *);
 tagged union body = ? incomplete ? (* <???> *);
 unscoped enumeration body = ? incomplete ? (* <???> *);
 scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
+\provision
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. Static data members follow the corresponding C++ rules.
+
 \begin{openitem}
-The syntax of type declaration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+The syntax of union and enumeration bodies, the rules governing redeclarations, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
 \end{openitem}
 
 
@@ -78,10 +128,22 @@ The syntax of type declaration bodies, the rules governing redeclarations, and a
 
 \begin{grammarcode}
 statement = compound statement | discard statement | abandon statement | return statement |
-    raise statement | yield statement | other statement;
+    raise statement | yield statement | conditional statement | iteration statement |
+    selection statement | jump statement | expression statement | declaration statement;
 compound statement = "{", {statement}, "}";
-other statement = ? incomplete ? (* <???> *);
+conditional statement = "if", "(", expression, ")", statement, ["else", statement];
+iteration statement = "while", "(", expression, ")", statement |
+    "do", statement, "while", "(", expression, ")", ";" |
+    "for", "(", [expression], ";", [expression], ";", [expression], ")", statement;
+selection statement = "switch", "(", expression, ")", statement;
+case label = "case", constant expression, ":" | "default", ":";
+jump statement = "break", ";" | "continue", ";";
+expression statement = [expression], ";";
+declaration statement = ? declaration ?;
 \end{grammarcode}
+
+\provision
+The syntax and control-flow behavior of \code{if}, \code{else}, \code{while}, \code{do}, \code{for}, \code{switch}, \code{case}, \code{default}, \code{break}, and \code{continue} follow the corresponding C++ forms. The for statement also permits a declaration in its initializer. The rules for constant expressions and switch-label constraints remain subject to the applicable Cinnabar type and expression rules.
 
 
 \subsection{Scope Exit}\label{sec:scope-exit}
@@ -193,7 +255,7 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in the body of a constructor. It introduces a constructor failure whose payload type is the type of the expression. A constructor shall not raise the same payload type more than once. Its possible failures are determined by the types raised in its body.
+A raise statement shall occur in the body of a constructor. It introduces a constructor failure whose payload type is the type of the expression. The payload type shall be declared by that constructor’s \code{!} failure annotation. A constructor shall not raise the same payload type more than once.
 
 \provision
 The expression is evaluated and its value is established as the failure payload before any cleanup that would invalidate the value. The payload remains available to the construction-site handler after required cleanup. If represented by a temporary object, its lifetime and storage remain available through the handling branch, unless an explicitly defined operation ends them earlier. Its remaining destruction responsibility is discharged when the applicable full expression completes.
@@ -202,7 +264,7 @@ The expression is evaluated and its value is established as the failure payload 
 After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
 
 \begin{openitem}
-The representation of constructor failure alternatives across compilation units remains to be specified.
+Whether a constructor may declare more than one failure payload type, and the representation of constructor failure alternatives across compilation units, remain to be specified.
 \end{openitem}
 
 

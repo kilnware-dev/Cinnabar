@@ -11,7 +11,8 @@ The examples in this clause illustrate rules and open questions recorded elsewhe
 
 \begin{cbcode}
 class A {
-    fn A(mut this) {
+public:
+    fn A(mut this) ! err_alloc {
         void* ptr = malloc(1024);
         if (!ptr) {
             raise err_alloc(1024);
@@ -127,4 +128,10 @@ Copying and comparing the stale pointer do not access the former object. Neither
 
 \section{Proposed Additions}\label{sec:proposed-additions}
 
-This revision records no proposed additions.
+\subsection{Compile-Time Number Literals}
+
+Integer and floating-point literals may have a distinct compile-time type, tentatively named \code{number literal}. Values of this type may be passed to compile-time operations, including user-defined literal operators. The representation and arithmetic semantics of this type are not specified here. An exact symbolic or algebraic representation, informally called a \emph{big real}, is one possible direction for preserving mathematical operations without intermediate floating-point rounding; this remains an idea rather than a settled design.
+
+\subsection{User-Defined Numeric Literal Suffixes}
+
+A numeric literal may be followed directly by an identifier suffix that selects an overloadable literal operator, written \code{operator"" name}. Unlike C++, the suffix identifier would not be required to begin with an underscore. No built-in numeric suffixes are proposed at this time. For example, \code{42km} could select \code{operator"" km}, with the literal value supplied at compile time. The suffix grammar, overload selection, and interaction with the \code{number literal} type remain to be designed.
