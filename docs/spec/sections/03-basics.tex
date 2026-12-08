@@ -574,8 +574,9 @@ The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{
 For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes a reference type, and \code{T$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{T&} designates an object of type \(T\) and does not bear destruction responsibility. A temporary reference of type \code{T$} can bear that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).
 
 \begin{grammarcode}
-additional type form = array type | function type | type with qualifiers | additional type composition;
+additional type form = array type | slice type | function type | type with qualifiers | additional type composition;
 array type = ? incomplete ? (* <???> *);
+slice type = type, "[]";
 function type = ? incomplete ? (* <???> *);
 type with qualifiers = ("mut" | "const"), type;
 additional type composition = ? incomplete ? (* <???> *);
@@ -583,7 +584,7 @@ generic type arguments = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for arrays, function types, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+The representation and operations of slices, syntax and composition rules for arrays and function types, and syntax for generic type arguments remain to be specified. A slice type is written code{T[]} and is distinct from an array object declared with a bound after its name, such as code{T values[3]}. The slice’s extent, element access, conversions, lifetime, and ownership rules are open. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision
