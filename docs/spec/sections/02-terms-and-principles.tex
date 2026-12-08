@@ -69,6 +69,11 @@ The lifetime of an object is the interval specified in \S\ref{sec:lifetime-and-a
 \provision
 Storage duration is the period for which a region of storage remains available. An object’s occupancy of that region is governed separately by \S\ref{sec:object-phases}; storage availability shall satisfy \S\ref{sec:object-creation}.
 
+\subsection{Target}
+
+\provision
+A target is a build output boundary, such as an executable or static library. A target comprises registered Cinnabar source files and other inputs used to produce that output. Compilation membership, name visibility, and binary linkage are distinct properties: registering a source file makes it part of the target’s compilation, while visibility and linkage are determined separately.
+
 
 \subsection{Constructor Failure}
 
@@ -93,11 +98,6 @@ A diagnostic is a message issued by an implementation to identify a violation of
 
 \provision
 A conforming implementation shall issue at least one diagnostic for an ill-formed program. For a well-formed program, the implementation shall provide the behavior specified for executions that satisfy their execution requirements.
-
-\begin{openitem}
-The diagnostic requirement’s application to violations that depend on multiple translation units remains to be specified.
-\end{openitem}
-
 
 \subsection{Behavior Classifications}\label{sec:behavior-classifications}
 

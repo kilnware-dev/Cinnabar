@@ -9,3 +9,5 @@ latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=.build main.tex
 ```
 
 The PDF and intermediate files are written to `.build/`.
+
+# Hello

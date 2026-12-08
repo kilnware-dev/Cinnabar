@@ -133,10 +133,99 @@ A declaration introduces or redeclares an entity. Declarations include the follo
 A function declaration that supplies a body defines the function. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
 
 \provision
+A declaration and its definition may appear in different registered source files. This permits separate interface and implementation files, including a C-style header/source organization. The declarations must be made visible where needed by the applicable import rules; declaration matching and cross-file definition constraints remain subject to the one-definition rules that are still to be specified.
+
+\provision
 Multiple executions of a variable definition do not constitute multiple definitions.
 
 \begin{openitem}
-The meaning of a program across translation units, the scope of the one-definition requirement, and the treatment of repeated declarations and generic definitions remain to be specified.
+The scope of the one-definition requirement and the treatment of repeated declarations and generic definitions across registered source files remain to be specified.
+\end{openitem}
+
+\subsection{Source Files, Modules, and Imports}\label{sec:source-files-and-modules}
+
+\provision
+The registered Cinnabar source files of a target form one program under a unified semantic compilation model. Individual files remain separate parsing units but are not independent Cinnabar translation units. An implementation may parse files concurrently; this scheduling choice does not affect program meaning.
+
+\provision
+The directive \code{include "file.cb";} registers the named source file with the current target. Inclusion registers a source file; it does not perform textual substitution or by itself make declarations visible in the including file. When used in a module declaration, it also establishes the included file’s membership in that module. A registered source file is compiled once per target, even if it is registered more than once or belongs to overlapping modules. Repeated registration shall not cause definitions to be compiled multiple times. An empty source file introduces no definitions and does not itself create a definition conflict.
+
+\provision
+The directive \code{import "file.cb";} makes the exported declarations of the named, already registered source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
+
+\provision
+Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target or membership in the same module does not, by itself, make another file’s declarations visible. The rules for declarations that are visible across files within the same module remain open.
+
+\provision
+The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting file’s interface. Imports are not transitive: importing a file does not make declarations imported by that file available to the importer unless they are explicitly re-exported.
+
+\provision
+A module declaration in a registered Cinnabar source file establishes a named, target-global module interface. The source file containing the declaration explicitly establishes module membership by including member source files in that declaration. The module interface comprises the declarations exported by its member source files. A source file does not join a module by repeating its declaration or by its directory location. Modules group importable interfaces; they do not introduce namespaces, and namespace declarations independently determine qualified names. The illustrative form \code{import <name>;} imports the module’s exported interface when the module is available in the target; its grammar remains open.
+
+\begin{example}
+The following illustrates the intended relationship between module membership, source registration, and imports. The spelling is illustrative and does not establish finalized grammar.
+\begin{cbcode}
+// Target source registration
+include "math/main.cb";
+include "application.cb";
+
+// math/main.cb
+module math {
+    include "arithmetic.cb";
+    include "geometry.cb";
+}
+
+// arithmetic.cb
+export fn add(i32 a, i32 b) -> i32 {
+    return a + b;
+}
+
+// application.cb
+import <math>;
+fn main() -> i32 {
+    return add(2, 3);
+}
+\end{cbcode}
+The target registers the module declaration’s source file and the application file. The module declaration registers its member files and establishes their membership. The application imports the module interface; registration and membership alone do not make declarations visible there. The example does not specify whether one member file can see declarations from another without an explicit import.
+\end{example}
+
+\begin{openitem}
+The grammar and path resolution rules for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. It remains to be determined whether and under what conditions declarations are visible between files in the same module. Re-export cycles, conflicts among imported declarations, and the interaction of internal linkage with export remain unspecified, including whether \code{static} denotes internal linkage in this context. It remains open whether an import is visible throughout its source file or only after its point of appearance. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
+\end{openitem}
+
+\provision
+A library shall be registered with a target before its interface can be imported.
+
+\provision
+The standard library is intended to offer an aggregate \code{std} module and individually importable modules.
+
+\begin{openitem}
+Library-registration syntax and interface rules remain to be specified. The standard library’s module set and any aggregate re-exports remain open.
+\end{openitem}
+
+\subsection{Build Projects and Foreign Frontends}\label{sec:build-and-frontends}
+
+\provision
+The portable project configuration format belongs to Cinnabar’s project specification, not its language grammar. It shall remain compact, use a calendar-based format revision, and not require project release metadata. It shall select the compiler driver explicitly, and frontend mappings shall apply across all targets in the project. Source membership and source-level dependencies are expressed by source directives rather than duplicated in project configuration.
+
+\begin{openitem}
+The exact project configuration schema, mapping identifiers, frontend registration mechanism, and relationship between project targets and source directives remain to be specified.
+\end{openitem}
+
+\provision
+The selected compiler driver owns build coordination and frontend dispatch. Foreign language frontends operate under that driver. A frontend determines how its files are interpreted, which declarations they expose, and how their definitions are lowered to linkable output. File extension mappings select the frontend and processing mode; importing a foreign language does not require a language-level import keyword.
+
+\provision
+Catalyst provides the native Cinnabar frontend. The \code{.cb} mapping may be implicit.
+
+\provision
+C++ source files retain C++ translation-unit semantics and may be compiled and linked into the target. C++ interoperability is intended to use Clang’s AST and semantic analysis rather than handwritten redeclarations. Full semantic interoperability is a goal; detailed cross-language type and lifetime rules remain to be specified. Compatible exception propagation is intended to follow the C++ exception model.
+
+\provision
+A shader frontend such as the proposed RTSL frontend may expose its compiled bytecode through one symbol, which can be linked into an executable or static library. The compiler driver need not interpret the shader format. Precompiled libraries may provide an interface artifact, and live project targets are intended to be consumable without manual intermediate builds. Manual C-style declarations and explicit static-library linkage remain supported.
+
+\begin{openitem}
+Frontend identifiers, including the RTSL identifier, and frontend registration details remain provisional. The \code{.cbi} interface representation, precompiled library and live-target resolution, and linkage rules remain to be specified. Detailed cross-language type, lifetime, and exception rules remain open.
 \end{openitem}
 
 
@@ -148,7 +237,7 @@ A scope is a region of program text used to determine the visibility of declarat
 \subsubsection{Namespace Scope}
 
 \provision
-Names declared in a namespace scope may be used before their declarations. The effects of declaration order on definitions, incomplete types, overload sets, and initialization remain subject to rules not yet specified.
+Within a source file’s applicable lookup environment, names declared in namespace scope may be used before their declarations. Declarations from another source file enter that environment only through the applicable import rules. The effects of declaration order on definitions, incomplete types, overload sets, and initialization remain subject to rules not yet specified.
 
 \provision
 The scope resolution operator is \code{::}. A namespace declaration may use this operator between identifiers to introduce nested namespaces in a single declaration.
