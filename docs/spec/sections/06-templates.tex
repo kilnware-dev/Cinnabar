@@ -1,0 +1,86 @@
+\section{Templates}\label{sec:templates}
+
+\provision
+A function declaration denotes one semantic category of function. A function without free template parameters has a fixed signature; it does not acquire template parameters through call conversions. A generic function has one or more free template parameters. Both forms use the same specified rules for candidate formation, argument matching, overload selection, and function-body validity. A fixed signature remains distinct from call compatibility: the existing implicit conversion rules determine whether an argument can match a fixed parameter type, and the rules for deducing free template parameters do not change those conversions.
+
+\begin{example}
+\begin{cbcode}
+fn add(i32 a, i32 b) -> i32 { return a + b; }
+fn add<T>(T a, T b) -> T { return a + b; }
+\end{cbcode}
+The first declaration has a fixed signature. The second has a free type parameter \code{T}.
+\end{example}
+
+\begin{openitem}
+The syntax and grammar for template parameters, concept declarations and operation requirements, and \code{requires} clauses; explicit type arguments; deduction rules; and the interaction between deduction and conversions remain to be specified. These examples are illustrative and do not settle grammar spelling.
+\end{openitem}
+
+\provision
+A concept declares operation requirements over one or more type parameters. A concept is not a class type, implementation block, or expression-testing block, and a type need not name a concept to satisfy it. Satisfaction is structural: eligible operations may satisfy a requirement without explicit opt-in. Requirements may describe functions, operators, and relationships among multiple types. Built-in operations may satisfy a requirement where consistent with the rules for that built-in operation. A constrained generic operation may satisfy a requirement when its own explicit constraints are satisfied.
+
+\begin{example}
+\begin{cbcode}
+concept Stringifiable<T> {
+    fn to_string(T value) -> String;
+}
+concept Addable<A, B, R> {
+    op +(A, B) -> R;
+}
+\end{cbcode}
+An already-declared \code{to_string} operation can satisfy the first requirement; its type need not declare that it implements \code{Stringifiable}.
+\end{example}
+
+\provision
+Concept satisfaction for a generic function shall use the declarations available to that function in its definition scope under the source-file, import, export, and namespace rules of this specification. It shall not use declarations that become visible only at a call site or declarations merely registered elsewhere in the program. Satisfaction checks shall use only candidates available in that definition scope and shall not introduce a name binding or make an otherwise invisible name available to an expression. Calls in a function body, including dependent calls, remain subject to ordinary lookup in the function's definition scope. The caller's lookup environment does not add candidates to that of the called function. Consequently, a free operation visible only at the call site cannot make a type satisfy a concept required by an imported generic function. Equally eligible distinct operations make satisfaction ambiguous; declaration order shall not resolve that ambiguity. Namespace qualification shall be respected.
+
+\begin{openitem}
+The rules for member requirements and for matching a requirement to an available operation, including whether permitted conversions count and how unqualified namespace search is performed, remain to be specified.
+\end{openitem}
+
+\provision
+An explicit constraint is a predicate declared on a generic function or declaration as a whole. It restricts applicability. After argument matching and deduction for a candidate, the compiler shall evaluate that candidate's explicit constraint. An unsatisfied constraint makes the candidate ineligible; another eligible candidate may be selected. Explicit constraints may distinguish otherwise comparable overloads. They are optional: generic code need not declare every obligation that its body may require.
+
+\begin{example}
+\begin{cbcode}
+fn stringify<T>(T value) -> String
+    requires Stringifiable<T> {
+    return to_string(value);
+}
+\end{cbcode}
+\end{example}
+
+\provision
+An implicit obligation is a dependent type or operation requirement discovered while validating the body of a selected function for a particular substitution. Such an obligation may arise from an operation used in the body or from an explicit constraint on a function called by that body. An implementation shall check an obligation when the relevant body is validated or instantiated. A non-dependent error may be diagnosed earlier under the ordinary semantic rules.
+
+\provision
+Implicit obligations do not participate in candidate eligibility or overload ordering for the enclosing function, including when a previous instantiation has revealed such an obligation. Once a function has been selected, failure to validate its body for that substitution is a hard error. Overload resolution shall not select another enclosing candidate because the selected function body failed. This rule applies to fixed-signature and generic functions.
+
+\provision
+If an inner call has no eligible candidate because explicit concept constraints are unsatisfied, the diagnostic shall report the relevant originating concept failures and their type substitutions rather than only a generic no-matching-overload error. If another candidate is eligible, the inner call shall be resolved normally and diagnostics for rejected candidates shall be suppressed. If several plausible candidates are rejected for different constraints, diagnostics shall report the relevant alternatives without arbitrarily selecting one cause. A failed inferred operation requirement shall likewise be identified. Diagnostics shall retain the originating failure and useful lower-level cause, preserve source aliases where provenance permits, avoid presenting every internal instantiation or canonical type expansion by default, and include call-chain context when a failure propagates through callers. An unrelated error in a selected implementation body shall be diagnosed as that error, not misreported as a concept failure.
+
+\begin{example}
+If \code{serialize<f64>} calls \code{stringify<f64>}, which calls a \code{to_string<T>} candidate constrained by \code{Integer<T>}, and no other eligible \code{to_string} candidate exists, report that \code{f64} does not satisfy \code{Integer}, with the failed requirement when useful and context through \code{stringify} to \code{serialize}. If an eligible alternative \code{to_string} exists, the inner call may select it. If \code{serialize} itself was selected and its body then fails, do not fall back to another \code{serialize} overload.
+\end{example}
+
+\provision
+Overload resolution first compares candidates using the argument and conversion ranking in \S\ref{sec:conversions}. Only when candidates are otherwise indistinguishable under those rules shall explicit constraints order them. A candidate is strictly more constrained than another when its constraint logically implies the other's, but the other's constraint does not imply its own. Implication is over named concept predicates and their arguments. The operations declared by different concepts do not, by themselves, imply one another's predicates. Equivalent or incomparable constraints do not establish a preference; incomparable candidates may therefore be ambiguous. Constraints shall not be ranked by predicate count, required-operation count, or which predicates happen to hold for the current substituted types.
+
+\begin{example}
+For independent predicates \code{A<T>} and \code{B<T>}, neither is more constrained than the other merely because their concepts have overlapping requirements or both happen to hold for one type. \code{A<T> && B<T>} is more constrained than \code{A<T>}. \code{A<T>} is more constrained than \code{A<T> || B<T>}. Reordered equivalent conjunctions, such as \code{A<T> && B<T>} and \code{B<T> && A<T>}, establish no preference over one another. Otherwise-comparable candidates constrained by \code{A<T>} and \code{B<T>} are ambiguous when neither constraint implies the other.
+\end{example}
+
+\begin{openitem}
+The grammar and normalization rules for constraint composition and any compile-time predicates remain to be specified. If arbitrary compile-time predicates are supported, the language shall specify a decidable policy for comparing them. The interaction of constraint ordering with the complete deduction and conversion rules, and its interaction with redeclaration identity, remain to be specified while preserving established redeclaration rules.
+\end{openitem}
+
+\provision
+Concept evaluation is coinductive. An active concept evaluation is identified by the concept declaration, its fully substituted semantic type arguments, and the lookup environment of the constrained function being checked. Type arguments that denote the same semantic types identify the same substitution, regardless of alias spelling. If evaluation recursively reaches the same active evaluation, that recursive occurrence shall be considered satisfied without further evaluation, even if the cycle has no independent evidence of satisfaction. The remaining requirements outside that recursive occurrence shall still be evaluated and may cause the concept to be unsatisfied. Thus a concept whose only requirement is itself is satisfied. An implementation may reuse completed concept and instantiation results when doing so preserves the specified behavior.
+
+\begin{openitem}
+The treatment of recursive concept evaluations that change their type substitutions, including evaluations that do not revisit the same active concept and substitution, remains to be specified. A program whose template instantiation does not terminate is ill-formed; ordinary legal function recursion alone is not non-terminating template instantiation.
+\end{openitem}
+
+\subsection{Conformance Requirements for Templates and Concepts}
+
+\provision
+The preceding rules require the following observable outcomes: fixed and generic functions use the unified semantic rules without changing ordinary conversions; a pre-existing operation may satisfy a concept without opt-in; an explicitly constrained candidate may be rejected in favor of another eligible candidate; a selected body failure does not trigger enclosing-overload fallback; concept failures propagate through unconstrained callers with their origin retained; an inner call can select another eligible overload; conjunction and disjunction order constraints by implication of predicates rather than operation overlap; incomparable candidates are ambiguous; a recursive occurrence of the same concept declaration, semantic type arguments, and lookup environment is satisfied without further evaluation; and diagnostics preserve aliases where possible and distinguish an unsatisfied concept from an unrelated implementation-body error.
