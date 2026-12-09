@@ -332,6 +332,13 @@ A function that declares alternative return types shall return an expression who
 If a function declares \code{void} as an alternative type, a return statement without an operand selects that alternative. In a function with a single \code{void} return type, it completes the function without a value.
 
 \provision
+If a return operand consists of an integer literal, optionally enclosed in any number of parentheses, and its mathematical value is representable by more than one integer alternative in the enclosing function’s return form, the return statement is ambiguous and ill-formed. An explicit conversion can give the operand the type of the intended alternative.
+
+\begin{example}
+In a function returning \code{i16 | i32}, \code{return 1;} is ambiguous. The form \code{return (i16) 1;} selects \code{i16}.
+\end{example}
+
+\provision
 A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
 
 \provision
