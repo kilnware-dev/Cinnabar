@@ -206,7 +206,11 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
-A statement that completes normally produces no value. The expression of an expression statement, if present, shall have type \code{void}. A \code{for} initializer written as an expression and a \code{for} iteration expression shall also have type \code{void}.
+A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that a prefix increment expression, optionally enclosed in any number of parentheses, may have a non-\code{void} type. In these contexts, any result of that prefix increment expression is discarded.
+
+\begin{example}
+Given an operand \code{i} for which prefix increment is well-formed, \code{++i;} is permitted even if \code{++i} produces a value.
+\end{example}
 
 \provision
 In this language version, a declaration statement within block scope shall be a variable declaration. A type declaration is not permitted as a block-scope statement.
