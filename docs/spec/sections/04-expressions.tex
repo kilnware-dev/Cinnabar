@@ -300,10 +300,19 @@ relocation expression = "$", unary expression;
 An operand of relocation shall designate an object within its lifetime or produce a value that is materialized as a complete object within its lifetime. An operand that designates a subobject is subject to the following rules.
 
 \provision
-A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility.
+A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Member relocation is subject to ordinary accessibility and mutability requirements for the root identity and every member access along the path. The selected member shall permit default initialization and both physical-relocation operations specified below; otherwise the member relocation is ill-formed.
 
 \provision
-A member relocation marks the root identity as relocated and discharges its destruction responsibility, if any. It ends the lifetimes of the class objects on the path that enclose the selected member. The selected member remains within its lifetime, and the relocation establishes a temporary reference designating it and bearing its destruction responsibility before cleanup begins. Cleanup visits the members of each enclosing class object in reverse construction order. It recurses into a member on the path that encloses the selected member, skips the selected member, and invokes the destructor of each still-live member outside the path. Each enclosing class object remains in occupancy until its cleanup completes. The relocation yields the established temporary reference after cleanup.
+Evaluation first default-initializes an object of the selected member's type in replacement storage. Replacement storage and independent result storage shall be distinct from each other and shall not overlap storage occupied by the selected member or any enclosing object. This default initialization is subject to the ordinary construction rules. A failure from it is a failure of the member-relocation expression, which is its construction site. Failure handling, cleanup, and propagation follow \S\ref{sec:construction} and \S\ref{sec:constructor-failures}. If default initialization fails, no physical relocation occurs, and the selected member remains within its lifetime and occupancy and is otherwise unaffected by member relocation. Successful default initialization establishes the replacement object with an internal temporary reference that bears its destruction responsibility until the second physical relocation.
+
+\provision
+The member-relocation evaluation holds an internal responsibility-bearing temporary reference to the source of each physical relocation. It supplies the source to the move-construction mechanism through a separate internal temporary-reference argument that designates the source but bears no destruction responsibility. Ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. A user-defined move constructor's temporary-reference source parameter binds to the nonbearing argument under the ordinary binding rule, assumes no responsibility, and cannot destroy the source on parameter expiration. The selected move operation for either relocation shall complete normally, shall have an empty effective failure set, and shall not invoke the source destructor. A type whose selected move operation cannot meet these requirements does not support the required physical relocations, and member relocation of its member is ill-formed.
+
+\provision
+After successful default initialization, the selected member is physically relocated into independent result storage, ending its lifetime and occupancy at the original member storage. The replacement object is then physically relocated into the vacated member storage, establishing a new subobject at the original member position. On successful completion of each physical relocation, its internal responsibility-bearing source reference is consumed, the source lifetime and occupancy end, and destination responsibility is established by the initialization context. The first relocation establishes a complete object in independent result storage, whose destruction responsibility is borne by the temporary reference yielded by the member-relocation expression. The second relocation establishes the replacement as a subobject whose destruction is governed by the enclosing object's ordinary responsibility. Neither physical relocation invokes its source destructor. The two relocations form one member-relocation evaluation and expose no partial-object state.
+
+\provision
+The relocation expression yields a temporary reference designating the extracted object in independent result storage and bearing its destruction responsibility. Throughout the operation, every enclosing object retains its lifetime, occupancy, and destruction responsibility for the complete enclosing object. No enclosing object or sibling member is implicitly destroyed, and the root identity is not marked as relocated. The replacement member is subject to ordinary automatic destruction in the same position as the original member. Member relocation performs physical relocation and reconstruction; it is not assignment or byte exchange. It adds no relocation-operator overload and has no fallback that relocates an enclosing object.
 
 \provision
 A relocation may also designate the active object-valued member of a temporary tagged union through a payload binding established by compound result dispatch (\S\ref{sec:result-dispatch}). The union and its active member shall be within their lifetimes, and the active member shall have no independent bearer of destruction responsibility. It marks that payload binding as relocated, ends the union’s lifetime and occupancy without invoking its destructor, and discharges the union’s destruction responsibility. The resulting temporary reference designates the member and acquires destruction responsibility for it. A payload binding is subject to the use and control-flow join rules for a relocated identity in \S\ref{sec:relocated-identities}.
@@ -312,7 +321,7 @@ A relocation may also designate the active object-valued member of a temporary t
 In other cases, a subobject may be relocated only after every enclosing object has ended its lifetime and the subobject is no longer subject to automatic destruction by an enclosing object. A program that directly designates a subobject of a statically known live enclosing object in those cases is ill-formed. Apart from that static rule, the lifetime and automatic-destruction conditions are execution requirements.
 
 \provision
-A direct relocation of an identity yields a temporary reference and transfers that identity’s destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. A relocation expression yields a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}).
+A direct relocation of an identity yields a temporary reference and transfers that identity's destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. Direct identity relocation, relocation through a reference or pointer, and tagged-union payload relocation yield a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}). A member relocation instead yields the extracted object in the independent result storage specified above.
 
 \begin{example}
 
@@ -325,13 +334,14 @@ At evaluation of \code{$*ptr}, destruction responsibility for the designated obj
 \end{example}
 
 \begin{example}
+Assume \code{Foo::member} has type \code{Bar}, \code{Bar} is default-initializable without failure and supports the required physical relocations, and \code{Foo::inspect} returns \code{void}.
 
 \begin{cbcode}
 Foo x = Foo();
 Bar member = $x.member;
-// x.inspect(); // Ill-formed after the member relocation.
+x.inspect();
 \end{cbcode}
-Relocation produces a temporary reference to \code{x.member} for initialization of \code{member}. The binding of \code{x} is relocated.
+The member relocation initializes a replacement subobject in \code{x}. The extracted object initializes \code{member}, and the binding of \code{x} remains valid.
 \end{example}
 
 \begin{openitem}
@@ -473,6 +483,9 @@ Branches that reach their end without transferring control and result conversion
 
 \provision
 A construction whose effective failure set is nonempty shall be covered by an exhaustive compound dispatch at the construction site. A construction that initializes a member or array element may instead propagate its failures to the enclosing construction under \S\ref{sec:construction}. That enclosing construction is subject to the same handling requirement.
+
+\provision
+Fallible default initialization required by member relocation is permitted and is handled at the member-relocation expression as its construction site. The same exhaustive dispatch and propagation rules apply. When compound dispatch handles such a failure, the member-relocation expression shall be parenthesized, as in \code{($object.member) ?? \{ ... \}}.
 
 \provision
 The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ?? \{ ... \}}; dispatch handles that construction’s failure after cleanup.

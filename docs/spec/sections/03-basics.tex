@@ -364,10 +364,10 @@ A designated storage position identifies the first byte of storage for an object
 
 \subprov within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
 
-\subprov under destruction, from invocation of its destructor or the end of its lifetime in a member relocation until its cleanup completes.
+\subprov under destruction, from invocation of its destructor until its cleanup completes.
 
 \provision
-Occupancy ends when destruction, construction-failure cleanup, or cleanup for member relocation completes. Abandonment, default physical relocation, and relocation of a tagged-union payload can end occupancy without invoking the object’s destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
+Occupancy ends when destruction or construction-failure cleanup completes. Abandonment, default physical relocation, and relocation of a tagged-union payload can end occupancy without invoking the object's destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
 \provision
 Phases apply to individual objects. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. The end of occupancy by one object does not itself release storage or end occupancy by another object.
@@ -405,19 +405,22 @@ A reference binding establishes a designation of an existing object. A transfer 
 A class may override default move construction with a user-defined move constructor.
 
 \provision
+For each physical relocation performed by member relocation (\S\ref{sec:relocation-expressions}), ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. The member-relocation-specific requirements for normal completion, source lifetime and occupancy, source destruction, source-reference responsibility, and destination responsibility are specified in \S\ref{sec:relocation-expressions}.
+
+\provision
 Default move construction is the destructive physical-relocation mechanism. It establishes the destination with the value represented by the source and may transfer the source object representation as its implementation. Upon completion, the source lifetime and occupancy end, its destruction responsibility is discharged, and its destructor is not invoked. Destination responsibility is governed by the initialization context.
 
 \provision
 Default physical relocation of an object as a whole ends the lifetimes and occupancy of its live subobjects that are governed by its ordinary subobject destruction rules, without invoking their destructors. This applies recursively. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. Default physical relocation does not release source storage. Abandonment has the distinct subobject effect specified in \S\ref{sec:abandon-statements}.
 
 \begin{openitem}
-The rules for declaring and selecting a user-defined move constructor and the effects of invoking it remain to be specified. This includes the source parameter and its temporary-reference semantics, the source and destination lifetimes, whether and when the source destructor runs, responsibility transfer, and failure effects. The language has no settled mechanism for making move construction unavailable. A comprehensive relocatability classification is not required. Explicitly managed live union members during default physical relocation remain governed by \S\ref{sec:untagged-unions}.
+The rules for declaring and selecting a user-defined move constructor and the effects of invoking it outside member relocation remain to be specified. This includes the source parameter and its temporary-reference semantics, the source and destination lifetimes, whether and when the source destructor runs, responsibility transfer, and failure effects. The language has no settled mechanism for making move construction unavailable. The requirements for a type to support member relocation are specified in \S\ref{sec:relocation-expressions}; no general relocatability classification for other move-construction contexts is established here. Explicitly managed live union members during default physical relocation remain governed by \S\ref{sec:untagged-unions}.
 \end{openitem}
 
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
 
 \provision
-An object’s lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, default physical relocation, member relocation, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
+An object's lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, default physical relocation, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}). Member relocation ends the selected member's lifetime by physical relocation and does not end the lifetimes of its enclosing objects (\S\ref{sec:relocation-expressions}).
 
 \provision
 An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. After abandonment ends an enclosing object’s lifetime, a surviving subobject may be managed independently under \S\ref{sec:abandon-statements}.
@@ -436,6 +439,9 @@ Every object type has a destructor. Destruction begins when the destructor is in
 
 \provision
 After execution of the destructor body of a class object, if present, its remaining live non-static data members shall be destroyed in reverse order of construction. Remaining live array elements shall be destroyed in descending order of index.
+
+\provision
+A member reestablished by member relocation retains the original member's position in the enclosing object's destruction order. Its later reestablishment does not change that position.
 
 \provision
 Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).
