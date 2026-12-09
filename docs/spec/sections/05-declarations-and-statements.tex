@@ -206,11 +206,10 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
-An \code{if} condition is evaluated once and shall be implicitly convertible to \code{bool}. The then-statement executes when the converted value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}.
+In this language version, a declaration statement within block scope shall be a variable declaration. A type declaration is not permitted as a block-scope statement.
 
-\begin{openitem}
-Whether type declarations are permitted as declaration statements within block scope remains to be specified.
-\end{openitem}
+\provision
+An \code{if} condition is evaluated once and shall be implicitly convertible to \code{bool}. The then-statement executes when the converted value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}.
 
 \provision
 A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition converts to true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
