@@ -66,6 +66,13 @@ A multiline string literal is delimited by three consecutive double-quote charac
 \provision
 When the next source characters are three consecutive double-quote characters, they begin a multiline string token rather than an ordinary string token. In a multiline string, the first subsequent occurrence of three consecutive double-quote characters ends the literal. Other characters, including line terminators, are included unchanged. The opening backslash rule removes only that backslash and the immediately following line terminator; no indentation is removed. Adjacent ordinary, raw, and multiline string literals are separate tokens and are not concatenated.
 
+\begin{grammarcode}
+string literal = ordinary string literal | raw string literal | multiline string literal;
+multiline string literal = ? three consecutive double-quote characters ?,
+    ? contents ending immediately before the first subsequent three consecutive double-quote characters ?,
+    ? three consecutive double-quote characters ?;
+\end{grammarcode}
+
 \provision
 \begin{grammarcode}
 integer literal = decimal integer | octal integer | hexadecimal integer | binary integer;

@@ -7,7 +7,7 @@
 \subsection{Expression Grammar}\label{sec:expression-grammar}
 
 \begin{grammarcode}
-expression = comma expression | other expression;
+expression = comma expression;
 comma expression = assignment expression, {",", assignment expression};
 assignment expression = conditional expression |
     logical-or expression, assignment operator, assignment expression;
@@ -32,22 +32,32 @@ pointer-to-member expression = unary expression, {(".*" | "->*"), unary expressi
 unary expression = postfix expression | relocation expression | new expression | cast expression |
     prefix expression | "sizeof", unary expression | "sizeof", "(", type, ")" |
     "alignof", "(", type, ")" | "typeid", "(", expression, ")" |
-    "noexcept", "(", expression, ")" | delete expression |
-    "co_await", unary expression | other unary expression;
+    "noexcept", "(", expression, ")" | delete expression | "co_await", unary expression;
 delete expression = "delete", ["[", "]"], cast expression;
 prefix expression = prefix operator, unary expression;
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
 cast expression = "(", type, ")", unary expression;
-postfix expression = postfix base | result dispatch expression;
-postfix base = parenthesized expression | ordinary postfix expression;
+postfix expression = ordinary postfix expression | result dispatch expression;
+ordinary postfix expression = primary expression, {postfix suffix};
+primary expression = name | literal | parenthesized expression;
+name = ["::"], identifier, {"::", identifier};
 parenthesized expression = "(", expression, ")";
-ordinary postfix expression = ? incomplete ? (* <???> *);
-other unary expression = ? incomplete ? (* <???> *);
-other expression = ? incomplete ? (* <???> *);
+postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+call suffix = "(", [argument list], ")";
+subscript suffix = "[", expression, "]";
+member access suffix = ("." | "->"), member name;
+member name = identifier | operator function name;
+operator function name = "op", operator spelling;
+postfix increment or decrement = "++" | "--";
+literal = integer literal | floating literal | character literal | string literal | boolean literal;
+boolean literal = "true" | "false";
 \end{grammarcode}
 
 \provision
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
+
+\provision
+The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Generic expression arguments and explicit template arguments are not included in this grammar; their syntax remains open under \S\ref{sec:templates}.
 
 \provision
 The ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
@@ -103,7 +113,7 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 \end{example}
 
 \begin{openitem}
-The operator inventory in the grammar and table requires design confirmation. This includes member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment. Operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking also remain to be specified.
+The operators listed in the grammar and precedence table are syntactically recognized. Their operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking remain to be specified, including for member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment.
 \end{openitem}
 
 
@@ -376,7 +386,7 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 \subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
 
 \begin{grammarcode}
-result dispatch expression = postfix base, result dispatch suffix, {result dispatch suffix};
+result dispatch expression = ordinary postfix expression, result dispatch suffix, {result dispatch suffix};
 result dispatch suffix = "??", (type | result dispatch body);
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
 result dispatch branch = result dispatch label, statement, {statement};
