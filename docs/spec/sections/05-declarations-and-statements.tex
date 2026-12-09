@@ -206,10 +206,10 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
-A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that a prefix increment expression, optionally enclosed in any number of parentheses, may have a non-\code{void} type. In these contexts, any result of that prefix increment expression is discarded.
+A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, after removing any enclosing parentheses, may have a non-\code{void} type. In these contexts, any result of that increment or decrement expression is discarded.
 
 \begin{example}
-Given an operand \code{i} for which prefix increment is well-formed, \code{++i;} is permitted even if \code{++i} produces a value.
+If the corresponding operation is well-formed for \code{i}, each of \code{++i;}, \code{i++;}, \texttt{-\kern0pt-i;}, and \texttt{i-\kern0pt-;} is permitted even if the operation produces a value.
 \end{example}
 
 \provision
