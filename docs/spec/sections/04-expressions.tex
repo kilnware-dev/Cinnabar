@@ -482,13 +482,13 @@ Branches that reach their end without transferring control and result conversion
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
 
 \provision
-A construction whose effective failure set is nonempty shall be covered by an exhaustive compound dispatch at the construction site. A construction that initializes a member or array element may instead propagate its failures to the enclosing construction under \S\ref{sec:construction}. That enclosing construction is subject to the same handling requirement.
+A constructor failure propagates automatically when the next enclosing construction or function result can carry its payload and no compound dispatch handles it at the construction site. A failure raised while evaluating a member or array-element initializer propagates through the enclosing constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A failure from another construction in a constructor body propagates when its payload type is in that constructor's effective failure set; the constructor is canceled and required cleanup follows \S\ref{sec:construction}. In an ordinary function, a failure propagates as the function result when its payload type exactly matches the function's ordinary return type or one of its alternative return types. The payload establishes that result before ordinary scope-exit cleanup. No conversion is performed to choose a propagation destination. If any payload type in a construction's effective failure set cannot propagate to the next enclosing context, an exhaustive compound dispatch over the full effective failure set at the construction site is required. A compound dispatch at the construction site handles the failure there instead of propagating it.
 
 \provision
-Fallible default initialization required by member relocation is permitted and is handled at the member-relocation expression as its construction site. The same exhaustive dispatch and propagation rules apply. When compound dispatch handles such a failure, the member-relocation expression shall be parenthesized, as in \code{($object.member) ?? \{ ... \}}.
+Fallible default initialization required by member relocation is permitted. A failure from this initialization is a failure of the member-relocation expression and propagates or is handled under the rules above. If compound dispatch handles it at that expression, the member-relocation expression shall be parenthesized, as in \code{($object.member) ??} \texttt{\{ ... \}}.
 
 \provision
-The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ?? \{ ... \}}; dispatch handles that construction’s failure after cleanup.
+The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.
 
 \provision
 If construction fails, the applicable branch is selected after construction-failure cleanup. A case label identifies a failure by a payload type in the selected constructor’s effective failure set (\S\ref{sec:raise-statements}). A default label applies if no case label matches the selected failure. The branch binding rule in the compound form above applies to a failure’s associated value.
@@ -507,8 +507,8 @@ The branch supplies a replacement result for a failure with payload type \code{u
 \end{example}
 
 \provision
-Constructor failures do not implicitly propagate across function boundaries or become ordinary function alternatives. An enclosing function returns a value only through its applicable return rules. The payload remains available to the selected handler after failed-construction cleanup.
+An unhandled constructor failure may propagate as a function result only under the exact-type rule above. A function result that normally selects an alternative of a tagged union is not a constructor failure and remains governed by \S\ref{sec:result-dispatch}.
 
 \begin{openitem}
-On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
+On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules. The abbreviated form for constructor failures also remains to be specified.
 \end{openitem}

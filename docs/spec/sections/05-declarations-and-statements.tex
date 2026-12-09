@@ -343,7 +343,7 @@ return statement = "return", [expression], ";";
 A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).
 
 \provision
-A function that declares alternative return types shall return an expression whose type selects one of those alternatives. If the expression yields a temporary reference, the designated object type selects an object-valued alternative of that type; the temporary-reference type is not an alternative. The selected alternative is initialized according to the ordinary object initialization and move-construction rules. Propagation that returns from a function without executing a return statement is specified in \S\ref{sec:result-dispatch}.
+A function that declares alternative return types shall return an expression whose type selects one of those alternatives. If the expression yields a temporary reference, the designated object type selects an object-valued alternative of that type; the temporary-reference type is not an alternative. The selected alternative is initialized according to the ordinary object initialization and move-construction rules. Constructor-failure propagation to a matching function return type or alternative without an explicit return statement is specified in \S\ref{sec:constructor-failures}. Function-result dispatch remains specified in \S\ref{sec:result-dispatch}.
 
 If a function declares \code{void} as an alternative type, a return statement without an operand selects that alternative. In a function with a single \code{void} return type, it completes the function without a value.
 
@@ -421,10 +421,10 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 \end{example}
 
 \provision
-After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
+After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation to a matching function result follows \S\ref{sec:constructor-failures}.
 
 \provision
-A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate from constructions initializing its members and array elements. A type handled by compound dispatch at its construction site does not propagate from that site. Repeated occurrences of the same type in the set identify one failure type.
+A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate while evaluating initializers of its members and array elements. A type handled by compound dispatch at its construction site does not propagate from that site. Repeated occurrences of the same type in the set identify one failure type.
 
 \begin{openitem}
 The representation of effective constructor failure sets in interfaces imported from other targets remains to be specified.
