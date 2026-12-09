@@ -269,6 +269,9 @@ namespace A {
 \end{cbcode}
 \end{example}
 
+\provision
+Candidate formation for a function call or overloaded operator expression shall use only declarations found in the applicable lexical, class, and namespace scopes, together with declarations made available to that lookup environment by the applicable import rules. It shall not add candidates by searching namespaces associated with argument types (argument-dependent lookup). A declaration in another source file shall not be a candidate solely because that file belongs to the same module or target; it is a candidate only if the applicable import rules make it visible.
+
 \subsubsection{Class Scope}
 
 \provision

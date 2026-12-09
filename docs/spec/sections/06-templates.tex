@@ -33,8 +33,11 @@ An already-declared \code{to_string} operation can satisfy the first requirement
 \provision
 Concept satisfaction for a generic function shall use the declarations available to that function in its definition scope under the source-file, import, export, and namespace rules of this specification. It shall not use declarations that become visible only at a call site or declarations merely registered elsewhere in the program. Satisfaction checks shall use only candidates available in that definition scope and shall not introduce a name binding or make an otherwise invisible name available to an expression. Calls in a function body, including dependent calls, remain subject to ordinary lookup in the function's definition scope. The caller's lookup environment does not add candidates to that of the called function. Consequently, a free operation visible only at the call site cannot make a type satisfy a concept required by an imported generic function. Equally eligible distinct operations make satisfaction ambiguous; declaration order shall not resolve that ambiguity. Namespace qualification shall be respected.
 
+\provision
+When concept requirement matching considers declared operations, it shall use only declarations available in the constrained function's definition-scope lookup environment under \S\ref{sec:scopes} and shall not add declarations from argument-associated namespaces or the call site. This restriction does not exclude built-in operations that may satisfy a requirement under this clause.
+
 \begin{openitem}
-The rules for member requirements and for matching a requirement to an available operation, including whether permitted conversions count and how unqualified namespace search is performed, remain to be specified.
+The rules for member requirements and for matching a requirement to an available operation within the permitted candidate set, including whether permitted conversions count and the order in which visible unqualified scopes are searched, remain to be specified.
 \end{openitem}
 
 \provision
