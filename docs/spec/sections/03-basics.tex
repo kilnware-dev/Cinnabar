@@ -168,6 +168,9 @@ The directive \code{include "file.cb";} registers the named source file with the
 The directive \code{import "file.cb";} makes the exported declarations of the named, already registered source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
 
 \provision
+An import affects lookup for source-file declarations at or after the import’s point of appearance. It does not change the lookup environment of a declaration that precedes it.
+
+\provision
 Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target or membership in the same module does not, by itself, make another file’s declarations visible. The rules for declarations that are visible across files within the same module remain open.
 
 \provision
@@ -204,7 +207,7 @@ The target registers the module declaration’s source file and the application 
 \end{example}
 
 \begin{openitem}
-The grammar and path resolution rules for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. It remains to be determined whether and under what conditions declarations are visible between files in the same module. Re-export cycles, conflicts among imported declarations, and the interaction of internal linkage with export remain unspecified, including whether \code{static} denotes internal linkage in this context. It remains open whether an import is visible throughout its source file or only after its point of appearance. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
+The grammar and path resolution rules for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. Re-export cycles, conflicts among imported declarations, and the interaction of internal linkage with export remain unspecified, including whether \code{static} denotes internal linkage in this context. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
 \end{openitem}
 
 \provision
