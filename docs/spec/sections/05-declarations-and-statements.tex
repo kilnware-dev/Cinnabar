@@ -40,7 +40,7 @@ argument list = assignment expression, {",", assignment expression};
 \end{grammarcode}
 
 \begin{openitem}
-Pointer and reference declarators, array declarators, function type declarators, namespace declarations, and qualified function names remain to be specified.
+Function-type declarators, namespace declaration grammar, and qualified function names remain to be specified.
 \end{openitem}
 
 \provision
@@ -367,7 +367,7 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
 
 \begin{openitem}
-The representation of effective constructor failure sets across compilation units remains to be specified. A constructor’s effective failure set is the union of its declared direct payload types and the effective failure sets of constructors invoked to initialize its members and array elements. Failure composition for separate local constructions in a constructor body remains open. Repeated occurrences of the same type in this union identify one failure type. A failure propagates automatically through an enclosing constructor unless a construction-site dispatch handles it.
+The representation of effective constructor failure sets across compilation units remains to be specified. A constructor’s effective failure set comprises its declared direct payload types and failures propagated by constructors invoked to initialize its members and array elements after construction-site dispatch in those initializers has handled matching failures. A failure propagates through the enclosing constructor only if it remains unhandled at its construction site. Failure composition for separate local constructions in a constructor body remains open. Repeated occurrences of the same type in this set identify one failure type.
 \end{openitem}
 
 

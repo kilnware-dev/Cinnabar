@@ -267,7 +267,7 @@ A class definition introduces a class scope. Unless otherwise specified, the nam
 A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. Names declared in a block scope shall not be used before their declarations.
 
 \begin{openitem}
-The scopes of unbraced control-statement bodies, loop initializers, and parameters remain to be specified.
+The scopes of unbraced control-statement bodies and parameters remain to be specified.
 \end{openitem}
 
 
@@ -351,7 +351,7 @@ A constructor has no return type. It may cancel construction with a \code{raise}
 An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
 
 \provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a member or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. An unhandled failure while constructing a member or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
 
 \provision
 After required cleanup, the failed object’s occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Propagation continues through each enclosing construction until a construction-site dispatch handles the failure or it reaches a context whose behavior is not yet specified (\S\ref{sec:constructor-failures}). When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
@@ -623,7 +623,7 @@ The program shall manage the lifetime of each member explicitly. Destruction of 
 Before constructing a member in bytes occupied by another member, the program shall explicitly destroy that member and complete its destruction. Layout overlap does not permit simultaneous occupancy by such members (\S\ref{sec:storage-reuse}).
 
 \begin{openitem}
-The syntax for explicit destruction of a union member and whether a member may remain within its lifetime after the enclosing union’s lifetime ends remain to be specified.
+The syntax for explicit destruction of a union member, whether a member may remain within its lifetime after the enclosing union’s lifetime ends, and the lifetime and occupancy state of a union member whose construction completes before the enclosing union’s construction fails remain to be specified. Any required explicit cleanup and storage-reuse conditions for such a member also remain to be specified.
 \end{openitem}
 
 \subsubsection{Tagged Unions}
