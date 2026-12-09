@@ -434,6 +434,8 @@ Only an alternative of the same type is propagated by the rule stated here. Conv
 \provision
 In compound dispatch on a function result represented by a tagged union, a case label identifies an alternative by its type. A default label applies when the active alternative has no matching case label. When exactly one label applies, execution begins at the corresponding branch.
 
+Each case label in a function-result dispatch shall name an alternative of the function’s declared result type. Each case label in a constructor-failure dispatch shall name a payload type in the selected constructor’s effective failure set. Every such alternative or payload type shall match exactly one case label or, when no case label names it, the default label. Thus compound dispatch shall be exhaustive. Two case labels shall not name the same semantic type, and at most one default label may occur.
+
 \provision
 In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch does not introduce a payload binding.
 
@@ -453,7 +455,7 @@ The yielded result is established before \code{local} is destroyed on exit from 
 \end{example}
 
 \begin{openitem}
-Exhaustiveness, duplicate labels, branches that reach their end without transferring control, and result conversions remain to be specified. Move-only payloads also remain unresolved: the current rules prohibit relocating a payload while its tagged union is within its lifetime, yet dispatch must initialize a destination without copying the payload. Determine whether ending the temporary union’s lifetime by abandonment makes the existing relocation rules sufficient, including for \code{yield $value}, or whether a distinct destination-initialization rule is required. Do not introduce named alternatives or a separate extraction operation without a design decision.
+Branches that reach their end without transferring control and result conversions remain to be specified. Move-only payloads also remain unresolved: the current rules prohibit relocating a payload while its tagged union is within its lifetime, yet dispatch must initialize a destination without copying the payload. Determine whether ending the temporary union’s lifetime by abandonment makes the existing relocation rules sufficient, including for \code{yield $value}, or whether a distinct destination-initialization rule is required. Do not introduce named alternatives or a separate extraction operation without a design decision.
 \end{openitem}
 
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
@@ -481,5 +483,5 @@ The branch supplies a replacement result for a failure with payload type \code{u
 Constructor failures do not implicitly propagate across function boundaries or become ordinary function alternatives. An enclosing function returns a value only through its applicable return rules. The payload remains available to the selected handler after failed-construction cleanup.
 
 \begin{openitem}
-The treatment of a failure with no applicable handler, including one occurring in an operand of another operation, remains to be specified. On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
+The treatment of a constructor failure not handled by an applicable exhaustive compound dispatch, including one occurring in an operand of another operation, remains to be specified. On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
 \end{openitem}
