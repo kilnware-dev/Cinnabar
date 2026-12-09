@@ -10,7 +10,7 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = ["mut"], type, identifier, {array parameter suffix} | explicit object parameter;
+parameter = ["mut"], type, identifier, [array parameter suffix], {array declarator suffix} | explicit object parameter;
 constant expression = integer literal | character literal;
 array parameter suffix = "[", [constant expression], "]";
 explicit object parameter = ["mut"], "this";
