@@ -121,7 +121,8 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item tagged union declarations (\code{union class});
   \item unscoped enumeration declarations (\code{enum});
   \item scoped enumeration declarations (\code{enum class});
-  \item function declarations (\code{fn});
+  \item function declarations (\code{fn}), including function templates;
+  \item concept declarations (\code{concept});
   \item variable declarations; and
   \item namespace declarations.
 \end{speclist}
@@ -350,13 +351,13 @@ A constructor has no return type. It may cancel construction with a \code{raise}
 An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
 
 \provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a base, member, or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a member or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
 
 \provision
 After required cleanup, the failed object’s occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Propagation continues through each enclosing construction until a construction-site dispatch handles the failure or it reaches a context whose behavior is not yet specified (\S\ref{sec:constructor-failures}). When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
 
 \begin{openitem}
-Constructor selection and general initialization rules remain to be specified. Constructor failure propagation through base, member, and array-element construction is specified here and in \S\ref{sec:raise-statements}.
+Constructor selection and general initialization rules remain to be specified. Constructor failure propagation through member and array-element construction is specified here and in \S\ref{sec:raise-statements}.
 \end{openitem}
 
 \subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
@@ -479,7 +480,7 @@ An array type shall have a positive number of elements. Each element has the siz
 Every object type imposes an alignment requirement. The address of each object shall satisfy the requirement applicable to that object. The size of a complete object of a type shall be a multiple of the alignment required by the type for a complete object.
 
 \provision
-The alignment requirement of a class type shall be at least as strict as the requirement of each of its base class and non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
+The alignment requirement of a class type shall be at least as strict as the requirement of each of its non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
 
 \provision
 Attempting to construct an object at an address that fails to satisfy its alignment requirement has undefined behavior.

@@ -146,7 +146,7 @@ The contexts that materialize temporary objects, and expression-specific boundar
 \subsection{Function Calls}\label{sec:function-calls}
 
 \provision
-The operands of an expression shall be evaluated from left to right, except where this specification requires conditional or short-circuit evaluation. In a member call, the receiver is evaluated before the arguments, which are evaluated in their lexical order from left to right. Evaluation of each operand, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next operand begins. If evaluation terminates before an operation can be performed, later operands shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
@@ -193,7 +193,7 @@ If \code{make_arg()} produces a \code{Foo}, its branch yields \code{foo} and the
 \end{example}
 
 \begin{openitem}
-Sequencing of expression forms other than function arguments and the already specified new-expression remains to be specified.
+Sequencing of expression forms other than function-call receivers and arguments, and the already specified new-expression, remains to be specified.
 \end{openitem}
 
 

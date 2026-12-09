@@ -8,6 +8,4 @@ To build the PDF from this directory, install a TeX Live distribution with `late
 latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=.build main.tex
 ```
 
-The PDF and intermediate files are written to `.build/`.
-
-# Hello
+The command writes the rendered PDF and intermediate files to `.build/`. `main.pdf` is the checked-in rendered copy; after changing the specification, update it from `.build/main.pdf`.

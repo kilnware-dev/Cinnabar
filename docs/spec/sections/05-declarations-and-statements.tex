@@ -210,10 +210,10 @@ An \code{if} condition is evaluated once and shall be implicitly convertible to 
 A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition converts to true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
 
 \provision
-A \code{switch} condition is evaluated once and shall have an integer or enumeration type. Each \code{case} label shall contain an integer or enumeration constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
+A \code{switch} condition is evaluated once and shall have an integer type. Each \code{case} label shall contain an integer or character constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
 
 \begin{openitem}
-The condition types, case conversion and uniqueness rules, default-label limit, and fallthrough behavior are draft choices pending confirmation. In particular, the current rule permits fallthrough to later statements and labels.
+The conversion from a case constant to the condition type remains to be specified. Switch conditions of enumeration type and case labels naming enumerators are not specified until enumerator values and conversions are specified.
 \end{openitem}
 
 \provision
@@ -367,7 +367,7 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure and does not perform exception handling or return a function result.
 
 \begin{openitem}
-The representation of effective constructor failure sets across compilation units remains to be specified. A constructor’s effective failure set is the union of its declared direct payload types and the effective failure sets of constructors invoked to initialize its bases, members, and array elements. Failure composition for separate local constructions in a constructor body remains open. Repeated occurrences of the same type in this union identify one failure type. A failure propagates automatically through an enclosing constructor unless a construction-site dispatch handles it.
+The representation of effective constructor failure sets across compilation units remains to be specified. A constructor’s effective failure set is the union of its declared direct payload types and the effective failure sets of constructors invoked to initialize its members and array elements. Failure composition for separate local constructions in a constructor body remains open. Repeated occurrences of the same type in this union identify one failure type. A failure propagates automatically through an enclosing constructor unless a construction-site dispatch handles it.
 \end{openitem}
 
 
