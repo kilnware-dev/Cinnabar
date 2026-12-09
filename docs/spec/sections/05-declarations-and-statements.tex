@@ -304,6 +304,13 @@ If a function declares \code{void} as an alternative type, a return statement wi
 A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
 
 \provision
+A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A function whose return form contains no \code{void} result is ill-formed if any control-flow path can reach the end of its body without a return statement or result-dispatch propagation. A switch-case path that falls through is followed through subsequent statements and cases when determining whether the function can reach its end. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
+
+\begin{openitem}
+For conditions not known at compile time, both outcomes are considered, and switch case fallthrough is followed as stated above. Whether conditions known at compile time or loops that cannot terminate normally affect reachability remains to be specified.
+\end{openitem}
+
+\provision
 For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
 
 \provision
