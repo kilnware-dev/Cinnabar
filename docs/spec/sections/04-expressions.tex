@@ -467,6 +467,9 @@ Branches that reach their end without transferring control and result conversion
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
 
 \provision
+A construction whose effective failure set is nonempty shall be covered by an exhaustive compound dispatch at the construction site. A construction that initializes a member or array element may instead propagate its failures to the enclosing construction under \S\ref{sec:construction}. That enclosing construction is subject to the same handling requirement.
+
+\provision
 The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ?? \{ ... \}}; dispatch handles that construction’s failure after cleanup.
 
 \provision
@@ -489,5 +492,5 @@ The branch supplies a replacement result for a failure with payload type \code{u
 Constructor failures do not implicitly propagate across function boundaries or become ordinary function alternatives. An enclosing function returns a value only through its applicable return rules. The payload remains available to the selected handler after failed-construction cleanup.
 
 \begin{openitem}
-The treatment of a constructor failure not handled by an applicable exhaustive compound dispatch, including one occurring in an operand of another operation, remains to be specified. On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
+On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
 \end{openitem}
