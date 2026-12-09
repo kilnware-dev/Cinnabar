@@ -228,6 +228,18 @@ A \code{case} or \code{default} label shall appear within a switch body. A label
 The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A condition used by \code{while}, \code{do}, or \code{for} shall be implicitly convertible to \code{bool}.
 
 
+\subsection{Static Reachability}\label{sec:static-reachability}
+
+\provision
+A point is statically reachable if a control-flow path reaches it from the entry of the enclosing function or, for an initializer outside a function definition, from the start of evaluation of that initializer. These paths follow the evaluation order, sequencing, and transfers of control specified for each construct, using the possible outcomes of condition and selector tests specified in this clause.
+
+\provision
+An \code{if} or loop condition is known if it consists of \code{true} or \code{false}, optionally enclosed in any number of parentheses. An omitted \code{for} condition is known and true. When a known condition is tested, only the outcome corresponding to its value is possible. When any other \code{if} or loop condition is tested, both outcomes are possible. A path from within a loop whose condition is known and true can continue immediately after that loop only through a reachable \code{break} that exits that loop.
+
+\provision
+A switch selector is known if it consists of an integer or character literal, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by fallthrough or other control flow within the switch body.
+
+
 \subsection{Scope Exit}\label{sec:scope-exit}
 
 \provision
@@ -309,11 +321,7 @@ If a function declares \code{void} as an alternative type, a return statement wi
 A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
 
 \provision
-A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A function whose return form contains no \code{void} result is ill-formed if any control-flow path can reach the end of its body without a return statement or result-dispatch propagation. A switch-case path that falls through is followed through subsequent statements and cases when determining whether the function can reach its end. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
-
-\begin{openitem}
-For conditions not known at compile time, both outcomes are considered, and switch case fallthrough is followed as stated above. Whether conditions known at compile time or loops that cannot terminate normally affect reachability remains to be specified.
-\end{openitem}
+A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A function whose return form contains no \code{void} result is ill-formed if the end of its body is reachable under \S\ref{sec:static-reachability}. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
 
 \provision
 For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.

@@ -331,7 +331,7 @@ The materialization rules for value operands remain to be specified.
 A relocation designates its operand directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.
 
 \provision
-At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every reachable incoming path. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
+At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every incoming path reachable under \S\ref{sec:static-reachability}. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
 
 \provision
 Indirect relocation does not change the statically tracked direct-relocation state of an identity. A join shall not be accepted or rejected based on an implementation’s alias analysis. The effect of an indirect operation on destruction responsibility at later scope exit remains open as stated in \S\ref{sec:relocation-expressions}.
@@ -350,7 +350,7 @@ If both outcomes are reachable, the join has an incoming path on which \code{x} 
 \end{example}
 
 \begin{openitem}
-The static reachability rules for determining incoming paths, including the treatment of constant conditions, remain to be specified. The relationship between an indirect designation and an existing responsibility bearer remains open, including whether the acquisition-only proposal makes such an execution undefined.
+The relationship between an indirect designation and an existing responsibility bearer remains open, including whether the acquisition-only proposal makes such an execution undefined.
 \end{openitem}
 
 
