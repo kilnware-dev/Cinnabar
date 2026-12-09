@@ -57,6 +57,9 @@ boolean literal = "true" | "false";
 \end{grammarcode}
 
 \provision
+In the unparenthesized mutable member-call form, the receiver shall be a primary expression. Any receiver expression that is not a primary expression shall be parenthesized; this includes receivers formed by member access, calls, or subscripting. For example, \code{@(items[index]).update()} and \code{@(make_foo()).modify()} are well-formed forms. The unparenthesized form \code{@items[index].update()} is not a mutable member call in this language version.
+
+\provision
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
