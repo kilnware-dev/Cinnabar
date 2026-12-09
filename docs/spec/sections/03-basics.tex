@@ -147,31 +147,37 @@ A declaration introduces or redeclares an entity. Declarations include the follo
 A function declaration that supplies a body defines the function. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
 
 \provision
-A declaration and its definition may appear in different registered source files. This permits separate interface and implementation files, including a C-style header/source organization. The declarations must be made visible where needed by the applicable import rules; declaration matching and cross-file definition constraints remain subject to the one-definition rules that are still to be specified.
+A declaration and its definition may appear in different registered source files of a target. Namespace and class scopes are shared across the target for determining entity identity. Declarations in the same scope that match under the applicable redeclaration rules denote the same entity across source files. Visibility of the declarations at a use is governed by \S\ref{sec:source-files-and-modules}. Each entity shall have at most one definition in the target.
 
 \provision
 Multiple executions of a variable definition do not constitute multiple definitions.
 
 \begin{openitem}
-The scope of the one-definition requirement and the treatment of repeated declarations and generic definitions across registered source files remain to be specified.
+The remaining rules for matching declarations, including generic declarations, remain to be specified.
 \end{openitem}
 
 \subsection{Source Files, Modules, and Imports}\label{sec:source-files-and-modules}
 
 \provision
-The registered Cinnabar source files of a target form one program under a unified semantic compilation model. Individual files remain separate parsing units but are not independent Cinnabar translation units. An implementation may parse files concurrently; this scheduling choice does not affect program meaning.
+The registered Cinnabar source files of a target form a single translation unit. Each source file is a separate parsing unit with its own import environment. The compiler resolves Cinnabar declarations and definitions across registered source files within that translation unit. An implementation may parse files concurrently. Program meaning is independent of parsing order.
 
 \provision
 The directive \code{include "file.cb";} registers the named source file with the current target. Inclusion registers a source file; it does not perform textual substitution or by itself make declarations visible in the including file. When used in a module declaration, it also establishes the included file’s membership in that module. A registered source file is compiled once per target, even if it is registered more than once or belongs to overlapping modules. Repeated registration shall not cause definitions to be compiled multiple times. An empty source file introduces no definitions and does not itself create a definition conflict.
 
 \provision
-The directive \code{import "file.cb";} makes the exported declarations of the named, already registered source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
+The directive \code{import "file.cb";} makes the exported declarations of the named source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
+
+\provision
+A relative path in a source-file registration directive or file import is resolved from the directory of the containing source file’s canonical path. An absolute path is resolved from its root. Paths that resolve to the same canonical path on the build host identify the same registered source file. Each file import shall identify a file registered with the target.
 
 \provision
 An import affects lookup for source-file declarations at or after the import’s point of appearance. It does not change the lookup environment of a declaration that precedes it.
 
 \provision
 Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target or membership in the same module does not, by itself, make another file’s declarations visible.
+
+\provision
+Making the same declaration visible through more than one import introduces it into lookup only once.
 
 \provision
 The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting file’s interface. Imports are not transitive: importing a file does not make declarations imported by that file available to the importer unless they are explicitly re-exported.
@@ -188,10 +194,10 @@ module name = identifier;
 \end{grammarcode}
 
 \provision
-These productions specify the spelling and structure of the shown source directives only. Their path resolution and the availability of named modules remain subject to the open items below.
+These productions specify the spelling and structure of the shown source directives only. The availability of named modules remains subject to the open items below.
 
 \begin{example}
-The following example illustrates the relationship between module membership, source registration, and imports using the source-directive spellings specified above. Path resolution, export declaration grammar, and which imports member files use remain unspecified.
+The following example illustrates the relationship between module membership, source registration, and imports using the source-directive spellings specified above. Export declaration grammar and which imports member files use remain unspecified.
 \begin{cbcode}
 // Target source registration
 include "math/main.cb";
@@ -218,7 +224,7 @@ The target registers the module declaration’s source file and the application 
 \end{example}
 
 \begin{openitem}
-Remaining grammar details and path resolution rules for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. Re-export cycles, conflicts among imported declarations, and the interaction of internal linkage with export remain unspecified, including whether \code{static} denotes internal linkage in this context. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
+Remaining grammar details for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. Re-export cycles, conflicts among imported declarations, and any file-private declaration specifier remain to be specified. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
 \end{openitem}
 
 \provision
