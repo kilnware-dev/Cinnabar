@@ -34,6 +34,10 @@ A character literal consists of one character or one escape sequence between sin
 \begin{grammarcode}
 character literal = [literal prefix], ? single quotation mark ?, character, ? single quotation mark ?;
 ordinary string literal = [literal prefix], ? double quotation mark ?, {string character}, ? double quotation mark ?;
+character = unescaped character | escape sequence;
+unescaped character = ? source character other than single quotation mark, reverse solidus, or line terminator ?;
+string character = unescaped string character | escape sequence;
+unescaped string character = ? source character other than double quotation mark, reverse solidus, or line terminator ?;
 literal prefix = "u8" | "u" | "U" | "L";
 \end{grammarcode}
 
@@ -43,7 +47,9 @@ A raw string literal begins with \code{R"}, optionally preceded by \code{u8}, \c
 \begin{grammarcode}
 raw string literal = [literal prefix], "R", ? double quotation mark ?, raw delimiter, "(", raw string contents,
     ")", raw delimiter, ? double quotation mark ?;
-raw delimiter = {delimiter character};
+raw delimiter = {raw delimiter character};
+raw delimiter character = ? non-whitespace source character other than parentheses, reverse solidus, or control character ?;
+raw string contents = ? source characters ending immediately before the first closing sequence consisting of ) followed by the same raw delimiter and a double quotation mark ?;
 \end{grammarcode}
 
 \begin{grammarcode}
@@ -110,7 +116,7 @@ The execution character encoding, the code-unit types selected by literal prefix
 \end{openitem}
 
 \begin{openitem}
-The identifier character set, comment nesting and line-terminator policy, literal prefix set, raw-string delimiter restrictions, escape repertoire, multiline-string behavior, numeric radix forms, separators, suffix policy, and token-boundary rules are draft lexical choices pending confirmation. The grammar also leaves several literal-content nonterminals and delimiter-equality constraints incomplete.
+The identifier character set, comment nesting and line-terminator policy, literal prefix set, raw-string delimiter restrictions, escape repertoire, multiline-string behavior, numeric radix forms, separators, suffix policy, and token-boundary rules are draft lexical choices pending confirmation.
 \end{openitem}
 
 
