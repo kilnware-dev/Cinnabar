@@ -12,24 +12,27 @@ A declarator is the part of a declaration that specifies the declared name and i
 \begin{grammarcode}
 parameter = ["mut"], type, identifier, [array parameter suffix], {array declarator suffix} | explicit object parameter;
 constant expression = integer literal | character literal;
-array parameter suffix = "[", [constant expression], "]";
+array bound = constant expression | identifier;
+array parameter suffix = "[", [array bound], "]";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form];
-function declaration = function declarator, (";" | function body);
+function declaration = [template head], [requires clause], function declarator, (";" | function body);
 function body = compound statement;
 constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration], [constructor initializer list];
-constructor declaration = constructor declarator, (";" | function body);
+constructor declaration = [requires clause], constructor declarator, (";" | function body);
 constructor initializer list = ":", member initializer, {",", member initializer};
 member initializer = "this", ".", identifier, "=", expression;
 constructor failure declaration = "!", type, {"|", type};
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
 operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", ["discard"], return form];
 operator spelling = one operator token listed in the expression grammar;
+operator declaration = [requires clause], operator declarator, (";" | function body);
+destructor declaration = destructor declarator, (";" | function body);
 variable declaration = typed variable declaration | inferred variable declaration;
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
 init declarator = identifier, {array declarator suffix}, [initializer];
-array declarator suffix = "[", constant expression, "]";
+array declarator suffix = "[", array bound, "]";
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
 initializer = "=", assignment expression | "=", braced initializer |
     "(", [call argument list], ")";
@@ -39,6 +42,9 @@ initializer clause = assignment expression | braced initializer;
 call argument list = call argument, {",", call argument};
 call argument = ["@"], assignment expression;
 \end{grammarcode}
+
+\provision
+An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. After substitution, the value shall be a positive integer. This rule permits dependent array bounds such as \code{T data[N]} in a class template. It does not extend the \code{constant expression} grammar in other contexts.
 
 \begin{openitem}
 Function-type declarators, namespace declaration grammar, and qualified function names remain to be specified.
@@ -164,15 +170,16 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
 
 \begin{grammarcode}
-class declaration = "class", identifier, (";" | "{", class body, "}");
+class declaration = [template head], [requires clause], "class", identifier, (";" | "{", class body, "}");
+type alias declaration = [template head], [requires clause], "using", identifier, "=", type, ";";
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
 unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
 scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
 class body = {access section, {class member}};
 access section = ("public" | "private" | "protected"), ":", {class member};
-class member = data member declaration | function declaration | constructor declaration |
-    destructor declarator, (";" | function body) | operator declarator, (";" | function body);
+class member = [requires clause], data member declaration |
+    function declaration | constructor declaration | destructor declaration | operator declaration;
 data member declaration = ["static"], type, init declarator, ";";
 untagged union body = ? incomplete ? (* <???> *);
 tagged union body = ? incomplete ? (* <???> *);

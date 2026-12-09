@@ -106,12 +106,12 @@
 }
 
 \newcounter{example}[subsection]
-\newenvironment{example}{%
+\newenvironment{example}[1][]{%
   \refstepcounter{example}%
   \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
     arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
     before skip=1.2\baselineskip,after skip=1.0\baselineskip,
-    title={\small\bfseries\color{Ink}Example \theexample},fonttitle=\small]
+    title={\small\bfseries\color{Ink}Example \theexample},fonttitle=\small,#1]
 }{\end{tcolorbox}}
 
 \newenvironment{openitem}{%

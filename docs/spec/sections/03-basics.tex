@@ -136,6 +136,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item scoped enumeration declarations (\code{enum class});
   \item function declarations (\code{fn}), including function templates;
   \item concept declarations (\code{concept});
+  \item type alias declarations (\code{using}), including template aliases;
   \item variable declarations; and
   \item namespace declarations.
 \end{speclist}
@@ -703,12 +704,13 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 \begin{grammarcode}
 type = established type form | additional type form;
 established type form = type atom, {pointer type suffix}, [reference type suffix];
-type atom = primitive type keyword | type name;
+type atom = primitive type keyword | type name | pack index;
 primitive type keyword = "void" | "bool" | "i08" | "i16" | "i32" | "i64" | "i128" |
     "ptrdiff" | "u08" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64" |
     "char" | "wchar" | "wwchar";
 type name = ["::"], type name component, {"::", type name component};
 type name component = identifier, [generic type arguments];
+pack index = identifier, "[", expression, "]";
 pointer type suffix = "*";
 reference type suffix = "&" | "$";
 \end{grammarcode}
@@ -728,11 +730,11 @@ additional type form = function type | type with qualifiers | additional type co
 function type = ? incomplete ? (* <???> *);
 type with qualifiers = ("mut" | "const"), type;
 additional type composition = ? incomplete ? (* <???> *);
-generic type arguments = ? incomplete ? (* <???> *);
+generic type arguments = template argument list;
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for function types and generic type arguments remain to be specified. Explicit pointer or reference type compositions that designate an array type remain to be specified; the only array-derived type composition defined here is the pointer to the remaining element type produced by array-parameter adjustment. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+Syntax and composition rules for function types remain to be specified. Generic type arguments are specified in \S\ref{sec:templates}. Explicit pointer or reference type compositions that designate an array type remain to be specified; the only array-derived type composition defined here is the pointer to the remaining element type produced by array-parameter adjustment. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision

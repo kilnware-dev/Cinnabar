@@ -32,7 +32,8 @@ pointer-to-member expression = unary expression, {(".*" | "->*"), unary expressi
 unary expression = postfix expression | relocation expression | new expression | cast expression |
     prefix expression | "sizeof", unary expression | "sizeof", "(", type, ")" |
     "alignof", "(", type, ")" | "typeid", "(", expression, ")" |
-    "noexcept", "(", expression, ")" | delete expression | "co_await", unary expression;
+    "noexcept", "(", expression, ")" | delete expression | "co_await", unary expression |
+    "countof", "(", template parameter pack name, ")";
 delete expression = "delete", ["[", "]"], cast expression;
 prefix expression = prefix operator, unary expression;
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
@@ -41,14 +42,15 @@ postfix expression = postfix operand | result dispatch expression;
 postfix operand = ordinary postfix expression | mutable member call;
 ordinary postfix expression = primary expression, {postfix suffix};
 mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
-primary expression = name | literal | parenthesized expression;
+primary expression = template-id | name | literal | parenthesized expression;
+template-id = name, template argument list;
 name = ["::"], identifier, {"::", identifier};
 parenthesized expression = "(", expression, ")";
 postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
 call suffix = "(", [call argument list], ")";
 subscript suffix = "[", expression, "]";
 member access suffix = ("." | "->"), member name;
-member name = identifier | operator function name | destructor member name;
+member name = identifier, [template argument list] | operator function name | destructor member name;
 operator function name = "op", operator spelling;
 destructor member name = "~", type name;
 postfix increment or decrement = "++" | "--";
@@ -63,7 +65,10 @@ In the unparenthesized mutable member-call form, the receiver shall be a primary
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
-The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Generic expression arguments and explicit template arguments are not included in this grammar; their syntax remains open under \S\ref{sec:templates}.
+An assignment expression, including a compound-assignment expression, has type \code{void} and yields no value. Assignment expression statements such as \code{i = 4;} and \code{i += 1;} therefore require no explicit \code{discard}.
+
+\provision
+The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions and the tokenization of nested closing angle brackets remain open there.
 
 \provision
 The ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
@@ -81,7 +86,7 @@ The precedence and associativity of expression forms and operators are as follow
 Scope resolution & \code{::} & Left to right. \\
 Postfix & \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
 Result dispatch & \code{??} & Left to right. \\
-Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \code{sizeof}; \code{alignof}; \code{typeid}; \code{noexcept}; \code{delete}; \code{co_await} & Right to left. \\
+Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \code{sizeof}; \code{alignof}; \code{typeid}; \code{noexcept}; \code{delete}; \code{co_await}; \code{countof} & Right to left. \\
 Relocation and construction & \code{$}; \code{new} construction form & Unary forms; operands are grouped by their productions. \\
 Pointer-to-member & \code{.*}, \code{->*} & Left to right. \\
 Multiplicative & \code{*}, \code{/}, \texttt{\%} & Left to right. \\
@@ -119,7 +124,7 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 \end{example}
 
 \begin{openitem}
-The operators listed in the grammar and precedence table are syntactically recognized. Their operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking remain to be specified, including for member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment.
+The operators listed in the grammar and precedence table are syntactically recognized. Their operand requirements, result types (except for assignment expressions as specified above), evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking remain to be specified, including for member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment.
 \end{openitem}
 
 
