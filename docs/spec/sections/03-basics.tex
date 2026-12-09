@@ -496,7 +496,7 @@ A program shall use a temporary reference only within its lifetime. A relocation
 Foo x = Foo();
 discard $($x);
 \end{cbcode}
-The inner relocation creates a temporary reference that bears destruction responsibility for \code{x}. The outer relocation transfers that responsibility to a new temporary reference and ends the inner reference’s lifetime. The \code{discard} statement marks the resulting reference as unused. At the end of the full expression, that reference expires; since it bears destruction responsibility, cleanup invokes the destructor and ends the object’s lifetime.
+The inner relocation creates a temporary reference that bears destruction responsibility for \code{x}. The outer relocation transfers that responsibility to a new temporary reference and ends the inner reference’s lifetime. The \code{discard} statement discards the resulting reference value. At the end of the full expression, that reference expires; since it bears destruction responsibility, cleanup invokes the destructor and ends the object’s lifetime.
 \end{example}
 
 \subsubsection{Size}
@@ -552,9 +552,9 @@ Reuse and release of storage do not implicitly destroy any object. A program sha
 \begin{example}
 
 \begin{cbcode}
-new Foo() @ ptr;
+discard new Foo() @ ptr;
 discard $*ptr;
-new Foo() @ ptr;
+discard new Foo() @ ptr;
 \end{cbcode}
 This sequence depends on whether a pointer used to designate storage subsequently designates the object constructed there. If \code{$*ptr} designates the constructed object, its destruction ends occupancy before the second construction. The pointer value itself is unchanged by construction. The designation rule remains open; this example is not a conformance requirement.
 \end{example}

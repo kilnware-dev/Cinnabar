@@ -206,6 +206,9 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
+A statement that completes normally produces no value. The expression of an expression statement, if present, shall have type \code{void}. A \code{for} initializer written as an expression and a \code{for} iteration expression shall also have type \code{void}.
+
+\provision
 In this language version, a declaration statement within block scope shall be a variable declaration. A type declaration is not permitted as a block-scope statement.
 
 \provision
@@ -259,7 +262,14 @@ discard statement = "discard", expression, ";";
 \end{grammarcode}
 
 \provision
-A discard statement evaluates its operand and explicitly marks its value as unused. It does not relocate a temporary reference, invoke a destructor, or itself end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
+A discard statement evaluates its operand, explicitly discards any result value, and completes without a value. It does not relocate a temporary reference, invoke a destructor, or itself end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
+
+\begin{example}
+\begin{cbcode}
+5 + 3;          // Ill-formed: discards the result implicitly.
+discard 5 + 3;  // Explicitly discards the result.
+\end{cbcode}
+\end{example}
 
 \begin{openitem}
 The treatment of materialized objects representing discarded temporary values follows the remaining general expression lifetime rules.
