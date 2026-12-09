@@ -396,13 +396,16 @@ Constructor selection and general initialization rules remain to be specified. C
 A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime, is the source, and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
 \provision
+A class may override default move construction with a user-defined move constructor.
+
+\provision
 Default move construction is the destructive physical-relocation mechanism. It establishes the destination with the value represented by the source and may transfer the source object representation as its implementation. Upon completion, the source lifetime and occupancy end, its destruction responsibility is discharged, and its destructor is not invoked. Destination responsibility is governed by the initialization context.
 
 \provision
 Default physical relocation of an object as a whole ends the lifetimes and occupancy of its live subobjects that are governed by its ordinary subobject destruction rules, without invoking their destructors. This applies recursively. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. Default physical relocation does not release source storage. Abandonment has the distinct subobject effect specified in \S\ref{sec:abandon-statements}.
 
 \begin{openitem}
-The selection and effects of user-defined move construction remain to be specified. This includes the source parameter and its temporary-reference semantics; source and destination lifetimes; whether and when the source destructor runs; responsibility transfer; failure effects; and selection among default, user-defined, or unavailable move construction. The language has no settled mechanism for making move construction unavailable. A comprehensive relocatability classification is not required. Explicitly managed live union members during default physical relocation remain governed by \S\ref{sec:untagged-unions}.
+The rules for declaring and selecting a user-defined move constructor and the effects of invoking it remain to be specified. This includes the source parameter and its temporary-reference semantics, the source and destination lifetimes, whether and when the source destructor runs, responsibility transfer, and failure effects. The language has no settled mechanism for making move construction unavailable. A comprehensive relocatability classification is not required. Explicitly managed live union members during default physical relocation remain governed by \S\ref{sec:untagged-unions}.
 \end{openitem}
 
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
