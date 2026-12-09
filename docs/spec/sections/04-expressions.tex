@@ -37,13 +37,15 @@ delete expression = "delete", ["[", "]"], cast expression;
 prefix expression = prefix operator, unary expression;
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
 cast expression = "(", type, ")", unary expression;
-postfix expression = ordinary postfix expression | result dispatch expression;
+postfix expression = postfix operand | result dispatch expression;
+postfix operand = ordinary postfix expression | mutable member call;
 ordinary postfix expression = primary expression, {postfix suffix};
+mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
 primary expression = name | literal | parenthesized expression;
 name = ["::"], identifier, {"::", identifier};
 parenthesized expression = "(", expression, ")";
 postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
-call suffix = "(", [argument list], ")";
+call suffix = "(", [call argument list], ")";
 subscript suffix = "[", expression, "]";
 member access suffix = ("." | "->"), member name;
 member name = identifier | operator function name | destructor member name;
@@ -387,7 +389,7 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 \subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
 
 \begin{grammarcode}
-result dispatch expression = ordinary postfix expression, result dispatch suffix, {result dispatch suffix};
+result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
 result dispatch suffix = "??", (type | result dispatch body);
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
 result dispatch branch = result dispatch label, statement, {statement};

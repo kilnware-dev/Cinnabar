@@ -37,6 +37,8 @@ braced initializer = "{", [initializer list], "}";
 initializer list = initializer clause, {",", initializer clause};
 initializer clause = assignment expression | braced initializer;
 argument list = assignment expression, {",", assignment expression};
+call argument list = call argument, {",", call argument};
+call argument = ["@"], assignment expression;
 \end{grammarcode}
 
 \begin{openitem}
@@ -74,7 +76,11 @@ Every non-static member function declares its object parameter explicitly as \co
 The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}.
 
 \provision
-A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}). A nested explicit function call within a constructor argument continues to use the ordinary function-call rules.
+
+\begin{openitem}
+Whether \code{@} may mark a mutable argument passed to a constructor, and how such a marker is written for parenthesized direct initialization, remain to be specified. This includes the interaction with \code{mut} constructor parameters and their call-site access requirements.
+\end{openitem}
 
 \begin{example}
 \begin{cbcode}
