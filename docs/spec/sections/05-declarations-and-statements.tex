@@ -15,7 +15,7 @@ constant expression = integer literal | character literal;
 array parameter suffix = "[", [constant expression], "]";
 explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
-function declarator = "fn", identifier, "(", parameter list, ")", ["->", return form];
+function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form];
 function declaration = function declarator, (";" | function body);
 function body = compound statement;
 constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration], [constructor initializer list];
@@ -24,7 +24,7 @@ constructor initializer list = ":", member initializer, {",", member initializer
 member initializer = "this", ".", identifier, "=", expression;
 constructor failure declaration = "!", type, {"|", type};
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
-operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", return form];
+operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", ["discard"], return form];
 operator spelling = one operator token listed in the expression grammar;
 variable declaration = typed variable declaration | inferred variable declaration;
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
@@ -120,6 +120,22 @@ alternative return form = type, "|", type, {"|", type};
 A function’s return form specifies either one return type or a tagged union return type. In an alternative return form, each listed type is an alternative of the tagged union returned by the function. A function shall not declare a temporary reference as its return type or as an alternative type. The type \code{void} is permitted as an alternative type (\S\ref{sec:void-type}).
 
 \provision
+The optional \code{discard} marker in a function or operator declarator states that calls selecting that function may have their result discarded implicitly in the statement contexts specified in \S\ref{sec:statements}. The marker is a property of the declared function, not part of its return type or function type. It does not change the type of a call expression or the value returned, and it does not distinguish overloads. Declarations that redeclare the same function shall agree on whether the marker is present. The marker has no effect on a call whose result type is \code{void}.
+
+\begin{example}
+Assume a definition of \code{puts} is visible in this translation unit and a string literal may be passed to a \code{const char*} parameter.
+\begin{cbcode}
+fn puts(const char* str) -> discard i32;
+
+fn main() -> i32 {
+    puts("Hello from Cinnabar!");
+    return 0;
+}
+\end{cbcode}
+The declaration permits the call to \code{puts} as an expression statement without an explicit \code{discard}. The call still has result type \code{i32}; the marker does not change the function's return type.
+\end{example}
+
+\provision
 If a function declarator omits the return form, its return type is \code{void}. This applies to ordinary functions and operator overloads. Omitting the return form is equivalent to explicitly declaring \code{-> void}.
 
 \provision
@@ -206,7 +222,7 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
-A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, after removing any enclosing parentheses, may have a non-\code{void} type. In these contexts, any result of that increment or decrement expression is discarded.
+A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, after removing any enclosing parentheses, may have a non-\code{void} type, or (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}. In either exception, the expression result is discarded as if by an explicit \code{discard} statement. This permission does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. A marked call nested inside a larger expression does not grant permission to discard that larger expression.
 
 \begin{example}
 If the corresponding operation is well-formed for \code{i}, each of \code{++i;}, \code{i++;}, \texttt{-\kern0pt-i;}, and \texttt{i-\kern0pt-;} is permitted even if the operation produces a value.
