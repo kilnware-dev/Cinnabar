@@ -364,10 +364,10 @@ A designated storage position identifies the first byte of storage for an object
 
 \subprov within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
 
-\subprov under destruction, from invocation of its destructor until destruction completes as specified in \S\ref{sec:destruction}.
+\subprov under destruction, from invocation of its destructor or the end of its lifetime in a member relocation until its cleanup completes.
 
 \provision
-Occupancy ends when destruction completes, when construction-failure cleanup completes, or when an operation ends the object’s lifetime and occupancy without destruction, as specified for abandonment (\S\ref{sec:abandon-statements}) and default physical relocation (\S\ref{sec:relocation-from-temporary-reference}).
+Occupancy ends when destruction, construction-failure cleanup, or cleanup for member relocation completes. Abandonment, default physical relocation, and relocation of a tagged-union payload can end occupancy without invoking the object’s destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
 \provision
 Phases apply to individual objects. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. The end of occupancy by one object does not itself release storage or end occupancy by another object.
@@ -417,7 +417,7 @@ The rules for declaring and selecting a user-defined move constructor and the ef
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
 
 \provision
-An object’s lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment or default physical relocation (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
+An object’s lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, default physical relocation, member relocation, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
 \provision
 An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. After abandonment ends an enclosing object’s lifetime, a surviving subobject may be managed independently under \S\ref{sec:abandon-statements}.
@@ -477,9 +477,8 @@ Relocation may acquire previously unassigned responsibility or transfer existing
 \provision
 A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically.
 
-\begin{openitem}
-Explicit destruction and indirect abandonment or relocation shall not require runtime ownership tracking. The rules for changing a responsibility state through an indirect designation when an existing bearer is not statically identifiable remain open. Definedness shall not depend on an implementation’s alias-analysis or optimization capabilities.
-\end{openitem}
+\provision
+An explicit destructor call shall designate an object within its lifetime. When an object has a bearer of destruction responsibility, an explicit destructor call shall designate it through that bearer. A named identity designates through the bearer when the receiver is the identity’s name, optionally enclosed in parentheses. A temporary reference designates through the bearer when it currently bears the object’s destruction responsibility. These are execution requirements. An explicit destructor call through an ordinary reference or pointer shall also satisfy the execution requirement that the designated object is not a subobject still subject to automatic destruction by an enclosing object.
 
 \begin{openitem}
 The remaining categories of variables that schedule automatic destruction remain to be specified.

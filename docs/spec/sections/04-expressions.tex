@@ -297,13 +297,22 @@ relocation expression = "$", unary expression;
 \end{grammarcode}
 
 \provision
-An operand of relocation is relocatable if its evaluation designates a complete object within its lifetime or produces a value represented by such an object for the relocation. The designation may be direct or indirect, including through a pointer or a reference. A value that requires materialization shall be represented by a complete object before the relocation can take effect.
+An operand of relocation shall designate an object within its lifetime or produce a value that is materialized as a complete object within its lifetime. An operand that designates a subobject is subject to the following rules.
 
 \provision
-A relocation of a subobject is ill-formed when the statically known enclosing object is within its lifetime. If execution determines that a designated object is a subobject of an enclosing object still within its lifetime, the execution requirement is violated and behavior is undefined. After abandonment has ended the lifetime of every enclosing object, a surviving subobject may be relocated as an independent object under \S\ref{sec:abandon-statements}. A live member of that surviving subobject remains a subobject of an object within its lifetime and is not thereby eligible for relocation.
+A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility.
 
 \provision
-A direct relocation of an identity yields a temporary reference and transfers that identity’s destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. Indirect relocation through an ordinary reference or pointer is supported. When the designated object has no bearer, the resulting temporary reference acquires destruction responsibility. The result when an indirect designation designates an object whose responsibility is held by another bearer remains open; the semantics shall not require an implementation to discover or update an arbitrary bearer at run time, and program definedness shall not depend on implementation alias-analysis capabilities. One proposal makes absence of an existing bearer an execution requirement and classifies its violation as undefined behavior; that proposal is not settled. The relocation expression designates the same object and changes its bearer; it neither constructs a destination nor physically relocates the object (\S\ref{sec:relocation-from-temporary-reference}).
+A member relocation marks the root identity as relocated and discharges its destruction responsibility, if any. It ends the lifetimes of the class objects on the path that enclose the selected member. The selected member remains within its lifetime, and the relocation establishes a temporary reference designating it and bearing its destruction responsibility before cleanup begins. Cleanup visits the members of each enclosing class object in reverse construction order. It recurses into a member on the path that encloses the selected member, skips the selected member, and invokes the destructor of each still-live member outside the path. Each enclosing class object remains in occupancy until its cleanup completes. The relocation yields the established temporary reference after cleanup.
+
+\provision
+A relocation may also designate the active object-valued member of a temporary tagged union through a payload binding established by compound result dispatch (\S\ref{sec:result-dispatch}). The union and its active member shall be within their lifetimes, and the active member shall have no independent bearer of destruction responsibility. It marks that payload binding as relocated, ends the union’s lifetime and occupancy without invoking its destructor, and discharges the union’s destruction responsibility. The resulting temporary reference designates the member and acquires destruction responsibility for it. A payload binding is subject to the use and control-flow join rules for a relocated identity in \S\ref{sec:relocated-identities}.
+
+\provision
+In other cases, a subobject may be relocated only after every enclosing object has ended its lifetime and the subobject is no longer subject to automatic destruction by an enclosing object. A program that directly designates a subobject of a statically known live enclosing object in those cases is ill-formed. Apart from that static rule, the lifetime and automatic-destruction conditions are execution requirements.
+
+\provision
+A direct relocation of an identity yields a temporary reference and transfers that identity’s destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. A relocation expression yields a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}).
 
 \begin{example}
 
@@ -312,16 +321,17 @@ Foo x = Foo();
 Foo* ptr = &x;
 discard $*ptr;
 \end{cbcode}
-This example attempts indirect relocation of an object whose responsibility is borne by \code{x}. The language does not require the implementation to find and update that bearer through \code{ptr}. Whether this execution is undefined under an acquisition-only rule, or whether another statically expressible transfer rule applies, remains an open design question.
+At evaluation of \code{$*ptr}, destruction responsibility for the designated object is borne by \code{x}. The operation violates the execution requirement for relocation through a pointer and has undefined behavior.
 \end{example}
 
 \begin{example}
 
 \begin{cbcode}
 Foo x = Foo();
-// discard $x.member; // Ill-formed: member is a subobject.
+Bar member = $x.member;
+// x.inspect(); // Ill-formed after the member relocation.
 \end{cbcode}
-An equivalent designation through a pointer or reference is also subject to the subobject restriction. The rules for explicitly constructing and destroying union members are independent of relocation (\S\ref{sec:untagged-unions}).
+Relocation produces a temporary reference to \code{x.member} for initialization of \code{member}. The binding of \code{x} is relocated.
 \end{example}
 
 \begin{openitem}
@@ -337,7 +347,7 @@ A relocation designates its operand directly when the operand consists of the na
 At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every incoming path reachable under \S\ref{sec:static-reachability}. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
 
 \provision
-Indirect relocation does not change the statically tracked direct-relocation state of an identity. A join shall not be accepted or rejected based on an implementation’s alias analysis. The effect of an indirect operation on destruction responsibility at later scope exit remains open as stated in \S\ref{sec:relocation-expressions}.
+Indirect relocation does not change the statically tracked direct-relocation state of an identity. A join shall not be accepted or rejected based on an implementation’s alias analysis.
 
 \begin{example}
 
@@ -351,11 +361,6 @@ foo();
 \end{cbcode}
 If both outcomes are reachable, the join has an incoming path on which \code{x} was relocated and one on which it was not. The program is ill-formed. The later call illustrates why the distinction is observable: the object’s destruction obligation differs on the incoming paths, and its destructor may affect \code{foo()}.
 \end{example}
-
-\begin{openitem}
-The relationship between an indirect designation and an existing responsibility bearer remains open, including whether the acquisition-only proposal makes such an execution undefined.
-\end{openitem}
-
 
 \subsection{New-expressions}\label{sec:new-expressions}
 
@@ -461,7 +466,7 @@ The yielded result is established before \code{local} is destroyed on exit from 
 \end{example}
 
 \begin{openitem}
-Branches that reach their end without transferring control and result conversions remain to be specified. Move-only payloads also remain unresolved: the current rules prohibit relocating a payload while its tagged union is within its lifetime, yet dispatch must initialize a destination without copying the payload. Determine whether ending the temporary union’s lifetime by abandonment makes the existing relocation rules sufficient, including for \code{yield $value}, or whether a distinct destination-initialization rule is required. Do not introduce named alternatives or a separate extraction operation without a design decision.
+Branches that reach their end without transferring control and result conversions remain to be specified. Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
 \end{openitem}
 
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
