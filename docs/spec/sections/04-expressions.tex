@@ -231,8 +231,8 @@ fn make_arg() -> Foo | unavailable_error;
 fn use_args() -> void | unavailable_error {
     Foo x = Foo();
     consume($x, make_arg() ?? {
-        case Foo foo: yield foo;
-        case unavailable_error error: return error;
+        case Foo foo: { yield foo; }
+        case unavailable_error error: { return error; }
     }, later());
     return;
 }
@@ -248,7 +248,19 @@ Sequencing of expression forms other than function-call receivers and arguments,
 \subsection{Integer Arithmetic}
 
 \provision
-The requirements in this subclause apply to built-in integer operations after conversion of their operands to the operation’s result type. For integer division, the mathematical result is the quotient truncated toward zero. For integer remainder, the result is (a-qb), where (q) is the quotient of (a) divided by (b), truncated toward zero. Division or remainder by zero has undefined behavior. If the quotient is not representable in the result type, both division and remainder have undefined behavior.
+For the built-in binary operators \code{+}, \code{-}, \code{*}, \code{/}, and \texttt{\%}, an operand of fixed-width type \code{i08}, \code{u08}, \code{i16}, or \code{u16} is promoted to \code{i32}. Each other fixed-width integer operand retains its type. After these promotions, two operands of the same semantic integer type have that type as their common type. For two different fixed-width integer types of the same signedness, the type of greater width is the common type. For operands of different signedness, the signed type is the common type when its width is greater than the unsigned type's width; otherwise the unsigned type is the common type. If either operand is \code{usize} or \code{ptrdiff} and the operands do not have the same semantic type after promotion, their common type remains to be specified in this language version.
+
+\provision
+Each operand is converted to the common type before the operation, preserving its value when representable. Conversion to an unsigned type of width \(N\) yields the least nonnegative residue modulo \(2^N\). For these operators, the result type is the common type. Integer division yields the quotient truncated toward zero. Integer remainder is \(a-qb\), where \(q\) is the quotient truncated toward zero. Division or remainder by zero has undefined behavior. If the quotient is not representable in the result type, both division and remainder have undefined behavior.
+
+\begin{example}
+\begin{cbcode}
+u08 left = u08::max;
+u08 right = u08::max;
+i32 sum = left + right;
+\end{cbcode}
+Both operands promote to \code{i32}; the result is \code{510}.
+\end{example}
 
 \provision
 For unsigned arithmetic of width \(N\), the result is the least nonnegative residue of the mathematical result modulo \(2^N\).
@@ -258,7 +270,7 @@ For signed arithmetic, the result is the mathematical result if it is representa
 \begin{quote}\small\textit{Note.} Two’s complement (\S\ref{sec:primitive-types}) specifies the representation of each representable integer. The arithmetic rules specify the effect of an out-of-range result.\end{quote}
 
 \begin{openitem}
-The integer arithmetic rules above are draft policy pending confirmation, including signed overflow, unsigned wrapping, division and remainder edge cases, and the set of operations covered. Integer conversions and rules for determining an operator’s result type remain to be specified.
+The integer arithmetic rules above are draft policy pending confirmation, including signed overflow, unsigned wrapping, division and remainder edge cases, and the set of operations covered. Rules for mixed operations involving \code{usize} or \code{ptrdiff}, context-dependent numeric literals, comparisons, bitwise operations, and shifts remain to be specified.
 \end{openitem}
 
 
@@ -346,6 +358,9 @@ The member-relocation evaluation supplies its responsibility-bearing source refe
 After successful default initialization, the selected member is physically relocated into independent result storage, ending its lifetime and occupancy at the original member storage. The replacement object is then physically relocated into the vacated member storage, establishing a new subobject at the original member position. On successful completion of each physical relocation, its internal responsibility-bearing source reference is consumed, the source lifetime and occupancy end, and destination responsibility is established by the initialization context. The first relocation establishes a complete object in independent result storage, whose destruction responsibility is borne by the temporary reference yielded by the member-relocation expression. The second relocation establishes the replacement as a subobject whose destruction is governed by the enclosing object's ordinary responsibility. Neither physical relocation invokes its source destructor. The two relocations form one member-relocation evaluation and expose no partial-object state.
 
 \provision
+From the beginning of the first physical relocation until the replacement member's construction completes, an execution shall not use an independent designation to read or modify the selected member or one of its subobjects, or to change the lifetime or occupancy of the selected member or any enclosing object on its access path. This requirement applies to reentrant code called by either selected move operation, including code using an alias to an enclosing object. It does not prohibit the selected move operations from accessing their own source and destination as required for construction, or code from accessing unrelated live sibling members. A violation is an execution-requirement violation.
+
+\provision
 The relocation expression yields a temporary reference designating the extracted object in independent result storage and bearing its destruction responsibility. Throughout the operation, every enclosing object retains its lifetime, occupancy, and destruction responsibility for the complete enclosing object. No enclosing object or sibling member is implicitly destroyed, and the root identity is not marked as relocated. The replacement member is subject to ordinary automatic destruction in the same position as the original member. Member relocation performs physical relocation and reconstruction; it is not assignment or byte exchange. It adds no relocation-operator overload and has no fallback that relocates an enclosing object.
 
 \provision
@@ -356,6 +371,9 @@ In other cases, a subobject may be relocated only after every enclosing object h
 
 \provision
 A direct relocation of an identity yields a temporary reference and transfers that identity's destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. Direct identity relocation, relocation through a reference or pointer, and tagged-union payload relocation yield a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}). A member relocation instead yields the extracted object in the independent result storage specified above.
+
+\provision
+When a relocation operand produces a temporary value that is materialized as a complete object, the resulting temporary reference assumes the pending full-expression destruction responsibility for that object. The full-expression cleanup shall not separately destroy the object. If the temporary reference still bears responsibility at its expiration, destruction occurs at that expiration under \S\ref{sec:temporary-reference-lifetime}.
 
 \begin{example}
 
@@ -445,9 +463,10 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 
 \begin{grammarcode}
 result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
-result dispatch suffix = "??", (type | result dispatch body);
+result dispatch suffix = "??", (abbreviated dispatch type | result dispatch body);
+abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
-result dispatch branch = result dispatch label, statement, {statement};
+result dispatch branch = result dispatch label, compound statement;
 result dispatch label = ("default" | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
@@ -456,6 +475,9 @@ A result dispatch expression, also called a pound expression, applies each dispa
 
 \provision
 For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type. Each reachable \code{yield} in a failure-handling branch shall establish that same result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
+
+\provision
+A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in this form shall be parenthesized, as in \code{value ?? (T*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? T * *p} parses as \code{(f() ?? T) * (*p)}; a pointer alternative is written \code{f() ?? (T*)}. A compound dispatch branch consists of its label followed by one compound statement. The compound statement is the branch body and establishes its scope. Labels in that body are statements of the body and are not labels of the enclosing result dispatch.
 
 \provision
 For compound dispatch on a function result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \(T\) contributes \(T\); an ordinary designation of an object of type \(T\) contributes \(T\) and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \(T\) contributes \(T\) and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit cast. The type shall not be inferred from unresolved overload candidates.
@@ -512,9 +534,10 @@ A \code{yield} statement completes evaluation of its target dispatch expression 
 
 \begin{cbcode}
 Foo result = operation() ?? {
-    case Foo value:
+    case Foo value: {
         Bar local = Bar();
         yield Foo();
+    }
 };
 \end{cbcode}
 The yielded result is established before \code{local} is destroyed on exit from the branch.
@@ -545,7 +568,7 @@ A branch may recover by executing a \code{yield} statement that establishes a re
 
 \begin{cbcode}
 Foo value = Foo() ?? {
-    case unavailable_error: yield make_fallback();
+    case unavailable_error: { yield make_fallback(); }
 };
 \end{cbcode}
 The branch supplies a replacement result for a failure with payload type \code{unavailable_error}. It is not executed when \code{Foo()} completes normally.

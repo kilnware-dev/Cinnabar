@@ -306,8 +306,11 @@ A class definition introduces a class scope. Unless otherwise specified, the nam
 \provision
 A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. Names declared in a block scope shall not be used before their declarations.
 
+\provision
+A controlled substatement that is not a compound statement introduces a scope limited to that substatement. A declaration in that scope is visible only within it. Initialization occurs when execution reaches the declaration. Each execution of such a substatement begins a new execution of the scope; objects successfully initialized during that execution are subject to ordinary cleanup when the scope exits. In particular, an unbraced loop body begins a new scope execution on each iteration, and cleanup completes before the next iteration expression or condition check.
+
 \begin{openitem}
-The scopes of unbraced control-statement bodies and parameters remain to be specified.
+The scopes of function parameters remain to be specified.
 \end{openitem}
 
 

@@ -111,6 +111,9 @@ The explicit object parameter, when present, shall be the first parameter and sh
 A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \provision
+A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration. The generated default constructor default-initializes each non-static data member in declaration order. If any member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from member or array-element initialization contribute to its effective failure set. Default initialization and a zero-argument constructor invocation, as in \code{Foo()}, select this same constructor under the applicable construction rules.
+
+\provision
 When a constructor is selected, each argument corresponding to a parameter after \code{this} declared \code{mut} shall be prefixed with \code{@}; an argument corresponding to any other parameter shall not be prefixed with \code{@}. The \code{mut this} destination is supplied by construction and is never marked. This rule applies to constructor-call expressions, parenthesized direct initialization, and new-expression construction arguments wherever the construction operand uses a supported constructor-call form. Copy initialization and braced/list initialization do not provide marked constructor-argument slots, so they cannot select a constructor requiring mutable access to an argument. An explicit ordinary function call nested in a constructor argument follows the ordinary function-call rules.
 
 \provision
@@ -319,12 +322,15 @@ A \code{while} condition is evaluated before each iteration. A \code{do} body ex
 \provision
 A \code{switch} condition is evaluated once and shall have an integer type. Each \code{case} label shall contain an integer or character constant expression convertible to the condition’s type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Execution continues through subsequent statements and labels until a transfer leaves the switch. Reaching the end of one case does not leave the switch.
 
+\provision
+For purposes of checking whether switch entry bypasses initialization, every label in the switch body shall be checked independently of static selector reachability. When execution selects a label, control transfers directly to its associated statement and bypasses intervening statements. A switch is ill-formed if transfer to any label would bypass initialization of a variable whose scope contains that label. Default initialization and reference binding count as initialization. A result-dispatch label belongs to its result dispatch and is not a switch label; a switch outside that dispatch branch cannot transfer control into the branch.
+
 \begin{openitem}
 The conversion from a case constant to the condition type remains to be specified. Switch conditions of enumeration type and case labels naming enumerators are not specified until enumerator values and conversions are specified.
 \end{openitem}
 
 \provision
-A \code{case} or \code{default} label shall appear within a switch body. A label belongs to the nearest enclosing switch, so labels inside a nested switch belong to that nested switch.
+A switch \code{case} or \code{default} label shall appear within a switch body. A switch label belongs to the nearest enclosing switch, so labels inside a nested switch belong to that nested switch. The result-dispatch labels specified in \S\ref{sec:result-dispatch} are distinct labels and belong to their dispatch expression.
 
 \provision
 The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A condition used by \code{while}, \code{do}, or \code{for} shall be implicitly convertible to \code{bool}.
@@ -480,10 +486,13 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in the body of a constructor that is not a move constructor. It introduces a constructor failure whose payload type is the type of the expression. That type shall occur in the constructor’s declared direct failure list. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
+A raise statement shall occur in the body of a constructor that is not a move constructor. Each declared failure payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the constructor's declared direct failure list; no conversion chooses a different payload type. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
-The expression is evaluated and its failure value is established before cleanup that would invalidate it. The payload remains available through the applicable construction-site handling branch. The precise storage and lifetime mechanism for payloads whose source is local to the constructor remains open; it shall not require an object registry or hidden ownership tracking.
+The payload is initialized as an object of its selected type under the ordinary object-initialization rules before cleanup that would invalidate its source. A same-type named class object is copied; if the program intends to move from it, it shall write a relocation expression such as \code{raise $error;}. When the operand is a temporary reference, move construction initializes the payload and consumes that reference. When the operand produces a value, the payload is initialized directly where ordinary initialization permits. A constructor failure while initializing the payload is handled or propagated from the payload-initialization construction site; the original failure is not established, and no partial payload escapes.
+
+\provision
+An established constructor failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Exact-type automatic propagation establishes the payload object as the matching function result object or active object-valued alternative. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
 
 \begin{example}
 \begin{cbcode}
@@ -506,7 +515,7 @@ After establishing the failure and its associated value, the statement cancels c
 A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate while evaluating initializers of its members and array elements. A type handled by compound dispatch at its construction site does not propagate from that site. Repeated occurrences of the same type in the set identify one failure type.
 
 \begin{openitem}
-The representation of effective constructor failure sets in interfaces imported from other targets remains to be specified.
+The representation of effective constructor failure sets in interfaces imported from other targets remains to be specified. Explicitly moving a constructor-failure payload out of a borrowed case binding remains to be specified; an ordinary object-valued use of that binding follows the ordinary initialization rules.
 \end{openitem}
 
 
