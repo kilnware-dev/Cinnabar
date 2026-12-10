@@ -72,9 +72,12 @@ Storage duration is the period for which a region of storage remains available. 
 \subsection{Target}
 
 \provision
-A target is a build output boundary, such as an executable or static library. A target comprises registered Cinnabar source files and other inputs used to produce that output. Registration determines which Cinnabar source files form the target’s translation unit. Imports determine which declarations from those files are visible in each source file (\S\ref{sec:source-files-and-modules}).
+A target is a compilation and artifact-production boundary with one selected artifact kind. It comprises registered Cinnabar source files and other inputs used to produce the artifact. Its registered Cinnabar source files form one translation unit, while each file retains its own import environment. Registration and visibility are governed by \S\ref{sec:source-files-and-modules}; target configuration and variants are governed by \S\ref{sec:project-specification}.
 
+\subsection{Build Variant}
 
+\provision
+A build variant is a target together with its resolved platform, profile, and applicable configuration.
 \subsection{Constructor Failure}
 
 \provision

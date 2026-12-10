@@ -1,0 +1,131 @@
+\section{Compiler Interface Specification}\label{sec:compiler-interface}
+
+\subsection{Purpose and Conformance}
+
+\provision
+This section specifies the portable interface between a Cinnabar compiler implementation and a project client. A project client may be a build system, an IDE, or another tool. Every conforming Cinnabar compiler shall implement the required version 1 operations and transport defined here. Compliance does not require any particular client, compiler architecture, daemon, cache format, graph representation, scheduler, or persistent state.
+\subsection{Compiler and Project-Client Responsibilities}
+
+\provision
+A project client is any tool that reads a project configuration and communicates with the selected compiler. A project client may be a build system, an IDE, or another project tool. A conforming Cinnabar compiler shall support the required communication protocol in \S\ref{sec:compiler-interface}; its requirements do not depend on which conforming client sends a request.
+
+\provision
+The compiler owns source discovery and registration, parsing and semantic analysis, module-interface construction, library and native dependency resolution, foreign-frontend coordination, build-graph construction, generated-input processing, scheduling, code generation and linking, artifact publication, cache correctness, and build diagnostics. A client shall not determine authoritative source registration or imports, independently resolve language dependencies, construct a competing authoritative build graph, or generate an intermediate build-system description as a substitute for compiler coordination.
+
+\provision
+A project client owns project and workspace discovery, user-facing configuration selection, protocol communication, presentation of diagnostics and build information, execution of acquired artifacts, and application of compiler-produced installation plans. A client may parse Cinnabar source for editor features, but its parse shall not override the compiler's authoritative source, lookup, dependency, or build results.
+
+\provision
+A compiler may compile synchronously, retain process-local or persistent state, monitor files, schedule speculative work, and cache intermediate results. These are implementation choices. Their observable results shall agree with a clean build for the same resolved input snapshot. A compiler shall not report an artifact from an older snapshot as current. It shall publish a successful artifact generation atomically; failure of a newer generation shall not replace a prior successful generation. Published generations are immutable while acquired through a lease.
+
+\subsection{Required Process Transport}
+
+\provision
+The required version 1 binding uses a child process and standard input and output. The client launches the selected compiler executable with exactly one argument, \code{--cinnabar-protocol=1}. The executable receives one UTF-8 JSON request object on standard input, terminated by a line feed, and writes one UTF-8 JSON response object on standard output, terminated by a line feed. A carriage return immediately before the line feed is accepted. A byte-order mark is not permitted. JSON object keys shall be unique. JSON syntax and values are as specified by RFC 8259.
+
+\provision
+The compiler shall process the complete request line and emit and flush the response without requiring the client to close standard input. The compiler shall not write non-protocol output to standard output. Structured diagnostics are returned in the response; human-readable logs may be written to standard error. The version 1 binding permits one request per process. Additional request data is a client protocol violation; the compiler need not detect or respond to bytes after the first complete request. A persistent connection or event stream is not required.
+
+\provision
+A valid request receives exactly one response. A complete JSON value that is not an object, or an object that does not satisfy the request-envelope schema, receives an \code{invalid_request} response. A syntactically valid request envelope with an unrecognized operation string receives an \code{unknown_operation} response. A malformed JSON frame or an end of file before a complete request is a protocol failure; where a response can be written, the compiler shall return \code{protocol_error} with a null identifier and then exit with a nonzero process status. The compiler exits with status zero after handling a complete JSON frame, including a framed invalid request, whether its operation result succeeds or fails. Failure to launch the executable or failure during protocol startup is distinct from an operation result.
+
+\subsection{Request and Response Envelopes}
+
+\provision
+A version 1 request is a JSON object with exactly these members: \code{protocol}, an integer equal to \code{1}; \code{id}, a nonempty string; \code{operation}, a nonempty string; and \code{parameters}, a JSON object. The compiler validates the envelope before checking whether the operation name is known. Unknown members and duplicate members are errors. An identifier correlates one response with one request and does not imply exactly-once execution.
+
+\begin{cbcode}
+{"protocol":1,"id":"request-1","operation":"describe","parameters":{}}
+\end{cbcode}
+
+\provision
+A response is a JSON object with exactly these members: \code{protocol}, the integer \code{1}; \code{id}, the request identifier, or null when the request could not be parsed sufficiently to obtain a valid identifier; and exactly one of \code{result} or \code{error}. A result is a JSON object whose members are defined by the operation. An error object has exactly \code{code} (a standardized error-code string), \code{message} (a human-readable string), and \code{diagnostics} (an array of diagnostic objects, empty when none apply).
+
+\begin{cbcode}
+{"protocol":1,"id":"request-1","result":{"compiler_id":"example.compiler","version":"1.0","protocol_versions":[1],"operations":["describe","configure","build","check","artifact","release","diagnostics","resolve","update","test","install-plan","clean"],"target_kinds":["executable","static","shared"],"platforms":["host"],"profiles":["development"],"default_platform":"host","default_profile":"development","capabilities":[]}}
+\end{cbcode}
+
+\provision
+The standardized error codes are:
+\begin{grammarcode}
+invalid_request
+unknown_operation
+invalid_project
+invalid_selection
+unsupported_capability
+authorization_required
+dependency_resolution_failure
+unknown_lease
+unknown_generation
+internal_error
+protocol_error
+\end{grammarcode}
+An implementation shall use the most specific applicable code. Diagnostic codes are opaque strings; a compiler shall keep each code's meaning stable within a compiler release line. A complete but invalid request echoes a valid nonempty string identifier when available and otherwise uses null.
+A project context is a JSON object with exactly \code{project}, \code{target}, and optional \code{platform} and \code{profile}. \code{project} is an absolute filesystem path to the project configuration file, not a URI. \code{target}, \code{platform}, and \code{profile} are strings identifying selections. If \code{platform} or \code{profile} is absent, the compiler uses the project default if one is configured, and otherwise its default from \code{describe}. A configured but unsupported selection produces \code{unsupported_capability}. The canonical context returned by the compiler contains all four string members. Project paths are interpreted by the host filesystem. All paths in compiler responses are absolute and canonical according to the host filesystem, except installation destinations, which are relative paths as specified below.
+
+\provision
+A diagnostic object has exactly \code{severity}, \code{code}, and \code{message}, and may have \code{location}. Severity is one of \code{note}, \code{warning}, or \code{error}. A location has exactly \code{path}, \code{start_byte}, and \code{end_byte}; the path is absolute and canonical, and the offsets are nonnegative integers forming a zero-based, half-open range of UTF-8 bytes in the file. The diagnostic-code namespace is compiler-specific. A protocol error for a complete but invalid request echoes a valid nonempty string identifier when available and otherwise uses null.
+
+\provision
+A generation identifier, configuration fingerprint, plan identifier, dependency identifier, and lease are nonempty opaque strings. A generation identifies a coherent resolved input snapshot for a project context. A compiler shall report a compilation result against the snapshot it actually analyzed.
+
+\subsection{Common Result Objects}
+
+\provision
+An execution-plan object has exactly \code{executable}, \code{arguments}, \code{working_directory}, \code{environment}, and \code{runtime_files}. \code{executable}, \code{working_directory}, and each path in \code{runtime_files} are absolute canonical paths. \code{arguments} is an array of strings passed after the executable name. \code{environment} is a map from environment-variable names to strings or null; a string sets the variable to that value and null removes it from the inherited environment. Clients shall execute the plan through an argument-vector process interface and shall not interpret it as a shell command string.
+
+\provision
+An artifact object has exactly \code{kind}, \code{path}, \code{generation}, \code{lease}, and \code{execution}. \code{kind} is \code{executable}, \code{static}, or \code{shared}; \code{path} is the absolute canonical artifact path; \code{generation} is its generation identifier; \code{lease} is a nonempty lease string; and \code{execution} is an execution-plan object when the artifact can be launched on the host or through a configured runner, and null otherwise. It is null for static and shared libraries. A lease also pins every generation-owned runtime file named by its execution plan.
+
+\provision
+A lease is scoped to the compiler identity, canonical project path, and operating-system user that acquired it. The same compiler identity shall accept the lease through a fresh process invocation in that scope. A leased artifact and its pinned runtime files remain available and immutable until the lease is released. \code{release} is retry-safe: a valid lease that was already released returns \code{released: true}; an unknown or invalid lease returns \code{unknown_lease}. A compiler shall retain sufficient lease state to provide these semantics without requiring a persistent compilation process, including recognizing a valid lease that was already released. Cleaning shall not remove leased artifacts.
+
+\subsection{Core Operations}
+
+\provision
+The following operation names and their request and response members are mandatory. Each operation's \code{parameters} object contains only the members listed for it. Each operation result contains exactly the listed members. Request and configuration errors use the common error response. Unsupported-capability and authorization errors use the common error response whenever discovered, including during semantic analysis or build processing. Ordinary semantic and build failures after a valid, authorized request use the operation result status and diagnostics.
+
+\begin{specenum}
+  \item \code{describe}. Parameters are empty. The result has exactly the following members:
+  \begin{specenum}
+    \item \code{compiler_id} and \code{version}: strings.
+    \item \code{protocol_versions}: an array of integers.
+    \item \code{operations}: an array containing all mandatory operation names.
+    \item \code{target_kinds}: an array of supported target-kind strings.
+    \item \code{platforms} and \code{profiles}: arrays of supported identifier strings.
+    \item \code{default_platform} and \code{default_profile}: strings.
+    \item \code{capabilities}: an array of optional capability identifiers.
+  \end{specenum}
+  Reporting target kinds and platform identifiers separately does not imply support for every combination; an unsupported combination returns \code{unsupported_capability}.
+  \item \code{configure}. Parameters are a project context. The result has exactly \code{context} (canonical project context) and \code{configuration_fingerprint} (string). The operation validates the selected configuration and does not build an artifact.
+
+  \item \code{build}. Parameters are a project context. The result has exactly \code{status} (\code{succeeded} or \code{failed}), \code{generation} (string when an input snapshot was identified, otherwise null), \code{artifact_kind} (\code{executable}, \code{static}, or \code{shared} on success and null on failure), and \code{diagnostics} (array). Success means an artifact for that generation was produced or was already current. If inputs change during the operation, the compiler shall retry against the newer snapshot or fail; it shall not report stale output as current.
+
+  \item \code{check}. Parameters are a project context. The result has exactly \code{status} (\code{succeeded} or \code{failed}), \code{generation} (string), and \code{diagnostics} (array). It completes semantic validation without requiring artifact publication.
+
+  \item \code{artifact}. Parameters are a project context. The result has exactly \code{status} (\code{ready} or \code{failed}), \code{generation} (string or null), \code{artifact} (artifact object or null), and \code{diagnostics} (array). A ready result has a nonnull artifact whose generation matches the result generation. A failed result has null generation and artifact. The operation ensures that the selected target's current artifact is available and leased. For a non-executable target, the artifact is still acquired and its execution member is null.
+
+  \item \code{release}. Parameters have exactly \code{project} (absolute project-configuration path) and \code{lease} (lease string). The result has exactly \code{released} (boolean). A valid lease returns true, including a valid lease that was already released.
+
+  \item \code{diagnostics}. Parameters are a project context and optional \code{generation} (string). The result has exactly \code{generation} (string or null) and \code{diagnostics} (array). Every completed \code{build} or \code{check} result with a known generation shall publish a diagnostic record, including an empty record when there are no diagnostics. The compiler shall retain these records across fresh process invocations until the corresponding generation is removed by \code{clean}. If generation is absent, the compiler selects the most recently completed diagnostic record for the canonical context. If supplied, it selects the most recent diagnostic record for that generation and the exact canonical context. If no record exists for a supplied generation and context, the compiler returns \code{unknown_generation}. If no record exists and generation is absent, the result contains null and an empty array. When build and check produce records for the same generation and context, the most recently completed record is selected.
+
+  \item \code{resolve}. Parameters are a project context. The result has exactly \code{status} (\code{succeeded} or \code{failed}), \code{lockfile_fingerprint} (string or null), \code{resolved} (array of dependency-identifier strings), and \code{diagnostics} (array). On success, \code{resolved} lists all dependencies in the resulting lockfile and the fingerprint is nonnull. On failure, \code{resolved} is empty and the fingerprint identifies the unchanged lockfile, or is null if no lockfile exists. Resolution adds newly declared dependencies atomically and preserves compatible existing locked choices. If a new dependency cannot be resolved without changing an existing locked choice, the operation fails without modifying the lockfile.
+
+  \item \code{update}. Parameters are a project context and \code{dependencies} (array of dependency-identifier strings; an empty array requests all dependencies). The result has exactly \code{status} (\code{succeeded} or \code{failed}), \code{lockfile_fingerprint} (string or null), \code{updated} (array of identifiers changed, including any required dependency closure), and \code{diagnostics} (array). On success, the fingerprint is nonnull. On failure, \code{updated} is empty and the fingerprint identifies the unchanged lockfile, or is null if no lockfile exists. An update writes the new lockfile atomically and fails without modifying the lockfile if satisfying it would require changing a dependency outside the selected set and its required closure.
+
+  \item \code{test}. Parameters are a project context and optional \code{filter} (string). A filter is a literal, case-sensitive substring of a test identifier; when absent, all selected tests are prepared. The result has exactly \code{status} (\code{ready}, \code{not_configured}, or \code{failed}), \code{generation} (string or null), \code{artifact} (artifact object or null), and \code{diagnostics} (array). A ready result contains a nonnull executable artifact, a nonnull execution plan, and a matching generation. An absent or failed result contains a null artifact; \code{not_configured} contains null generation and no diagnostics. This operation prepares but does not execute the test artifact.
+
+  \item \code{install-plan}. Parameters are a project context and \code{prefix} (absolute filesystem path). The result has exactly \code{status} (\code{ready}, \code{empty}, or \code{failed}), \code{plan_id} (string or null), \code{entries} (array), \code{leases} (array of lease strings), and \code{diagnostics} (array). Each entry has exactly \code{source} (absolute canonical path to an immutable compiler-owned staged copy), \code{destination} (relative path below the prefix), \code{component} (the string \code{default} in version 1), and \code{lease} (a lease string). The lease pins the entry source until released. A destination is a nonempty relative path using \code{/} separators. It shall not be absolute and shall not contain a path component equal to \code{.} or \code{..}. Entries shall not have colliding destinations under the host filesystem rules. A ready result has a nonnull plan identifier; each entry lease appears in the result lease array. An empty or failed result has a null plan identifier and empty entries and leases. An empty result has no diagnostics. The operation validates the plan but does not apply it.
+
+  \item \code{clean}. Parameters are a project context. The result has exactly \code{removed} (array of opaque identifiers for outputs removed). The operation removes only compiler-owned, unleased outputs for the selected target, platform, and profile. It does not remove authored sources, resolved dependencies, or leased artifacts.
+\end{specenum}
+
+\provision
+A compiler shall implement every core operation even when the selected project does not configure the corresponding optional feature. In that case, \code{test} returns \code{not_configured}, and \code{install-plan} returns \code{empty}. If a project uses a capability the compiler does not support, it returns \code{unsupported_capability}. A compiler may advertise persistent sessions, background compilation, progress events, cancellation, continuous status, diagnostic subscriptions, or graph inspection as additional capabilities. No such capability is required, and no compiler shall be required to simulate daemon state.
+
+\provision
+Project configuration does not authorize loading executable extensions or providers, running generators or lifecycle actions, executing artifacts, applying installation plans, or transforming artifacts. Authorization shall be enforced at the relevant code-loading or execution boundary. A client applies an installation plan only after validating the prefix and destination ownership. A failed pre-operation action prevents the requested operation; post-operation actions receive its outcome where applicable.
+
+\begin{openitem}
+The JSON-line framing and operation objects above define the required version 1 interface. The optional session/event extension, test declaration and entry-point rules, portable installation declarations, lockfile encoding, provider and extension wire protocols, credential handling, and detailed authorization and sandbox policy remain to be specified. The compiler-specific diagnostic-code namespace and its cross-version compatibility policy remain open.
+\end{openitem}

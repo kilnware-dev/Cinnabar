@@ -1,0 +1,77 @@
+\section{Project Specification}\label{sec:project-specification}
+
+\subsection{Project Configuration}
+
+\provision
+The project specification defines portable build-project configuration independently of Cinnabar source grammar. The standardized project file is a single UTF-8 YAML 1.2.2 document using the Core Schema. A project file shall not use duplicate mapping keys, aliases, custom tags, or merge keys. Mapping keys in the standardized schema are strings. The project format revision is a quoted string of the form \code{YYYY.MM}; it identifies the project-format revision and is not project release metadata.
+
+\provision
+A version 1 project file shall contain a \code{version} field whose value is the quoted string \code{2026.12}, a \code{compiler} field, and a \code{targets} mapping. The value \code{2026.12} identifies this version 1 project-format revision; other values are unsupported. The \code{compiler} field is a path to the compiler executable, either absolute or relative to the project file. It is a path, not a shell command, and shall not contain command arguments. The selected executable shall implement the compiler interface in \S\ref{sec:compiler-interface}. Selecting an executable in project configuration does not by itself authorize its execution; the project client applies its executable trust policy before launching it.
+
+\provision
+Each key in \code{targets} is a target identifier string and each value is a target mapping. A target mapping shall contain \code{type} and \code{entry}. The value of \code{type} shall be one of \code{executable}, \code{static}, or \code{shared}. The value of \code{entry} is a path to the initial Cinnabar source file for that target. A target mapping may also contain \code{source-paths} and \code{library-paths}, each an ordered sequence of path strings. In version 1, all these paths are relative to the project file unless absolute. The entry source and files registered through its source directives determine the target's actual Cinnabar source membership and library dependencies.
+
+\provision
+A project file may contain a \code{defaults} mapping with optional \code{platform} and \code{profile} string identifiers advertised by the selected compiler. A request that omits either selection uses the corresponding project default when present and otherwise uses the default reported by the selected compiler. A target identifier remains an explicit part of every target-scoped compiler request.
+
+\provision
+Unknown keys in the standardized schema, duplicate mapping keys, invalid field types, and unknown format revisions are configuration errors. The project format does not require project release metadata. Project configuration describes compilation environment and target selection; it shall not duplicate unconditional source membership or source-level dependency registration.
+
+\begin{example}
+\begin{cbcode}
+version: "2026.12"
+compiler: "./tools/cinnabar"
+defaults:
+  platform: host
+  profile: development
+
+targets:
+  app:
+    type: executable
+    entry: src/main.cb
+    source-paths:
+      - src/shared
+    library-paths:
+      - libraries
+\end{cbcode}
+\end{example}
+
+\subsection{Targets and Build Variants}
+
+\provision
+A target is a compilation and artifact-production boundary. It comprises registered Cinnabar source files and other inputs used to produce its artifact. The registered Cinnabar source files form one Cinnabar translation unit; the source-file import environment remains local to each file (\S\ref{sec:source-files-and-modules}). A build variant is a target combined with a resolved platform, profile, and applicable configuration. A source is registered at most once per target and build variant.
+
+\provision
+The standardized target types initially include executables, static libraries, and shared libraries. A compiler shall report its supported target types and platform and profile identifiers through \S\ref{sec:compiler-interface}. Reporting a type and a platform separately does not imply support for every combination; an unsupported combination shall be diagnosed. Additional target kinds require a later project-format or protocol extension and are not selectable through version 1 configuration or protocol.
+
+\provision
+Unrelated targets do not implicitly inherit source files, import environments, dependency bindings, search paths, or build actions from one another. A project client selects a target and resolved variant; the compiler owns the authoritative interpretation of its source registration, semantic dependencies, and build graph.
+
+\subsection{Library Dependencies}
+
+\provision
+The source directive \code{include <library>;} registers a library dependency with the current target. Registration does not introduce declarations into name lookup. A library's declarations become available only through the applicable module or interface import rules in \S\ref{sec:source-files-and-modules}. Library identifiers and module identifiers are independent.
+
+\provision
+A compiler resolves each registered library through applicable explicit target bindings, targets in the current project, available workspace targets, target-specific \code{library-paths}, and configured dependency providers, in that order. Ambiguous candidates at one resolution tier are errors rather than being selected by incidental discovery order. A dependency's own source paths, provider policy, import environments, and compilation boundary are not inherited by a consumer.
+
+\provision
+Dependency resolution shall respect locked compatible choices. Resolving newly declared dependencies shall add them atomically without silently upgrading an existing locked choice. If a new dependency cannot be resolved while preserving existing locked choices, resolution fails without modifying the lock. Updating dependencies is a separate explicit operation. A compiler shall validate the target's complete link closure before publishing a final artifact.
+
+\subsection{Tests, Installation, Workspaces, and Extensions}
+
+\provision
+The compiler interface defines test preparation and installation-plan operations. Version 1 project configuration does not yet define portable test declarations or installation declarations. If no test declaration is available, a test request returns the standardized \code{not_configured} result. If no installation declarations are available, installation-plan generation returns an empty plan. Implementations may support additional declarations using implementation-specific configuration, but shall return the common result structures defined by the compiler interface.
+
+\provision
+A workspace may coordinate otherwise independent projects and live target dependencies. Workspace membership does not merge project translation units, target namespaces, source-search environments, or dependency bindings. Cross-project dependencies are resolved by the compiler and shall use compatible interfaces and artifacts or an explicitly supported interoperability mechanism.
+
+\provision
+Foreign frontends provide semantic integration under the selected compiler. Frontend mappings may select processing modes by file extension. A frontend determines how its source files are parsed, which declarations and semantic operations it exposes, and how definitions are lowered to artifacts. The compiler shall not assume that a foreign type supports Cinnabar construction, destruction, relocation, or ownership operations merely because its representation is known.
+
+\provision
+Dependency providers, compiler extensions, toolchains, profiles, workspaces, lockfile encodings, extension discovery, and cross-compiler artifact compatibility may extend the project system. Their interfaces and configuration schemas shall be specified before they are treated as portable project fields. Lockfiles shall not contain provider credentials or private authentication tokens. Ordinary compilation shall not silently upgrade existing locked dependencies.
+
+\begin{openitem}
+The version 1 configuration does not define project-level platform and profile declarations, target-specific platform/profile overrides, provider instances and bindings, frontend mappings, dependency feature constraints, workspaces, lockfile format, test entry selection, install components, or extension manifests. The compatibility and semantic ABI for foreign frontends and dependencies remain open. Project clients' executable authorization, provider credentials, and action sandbox policy require further specification.
+\end{openitem}

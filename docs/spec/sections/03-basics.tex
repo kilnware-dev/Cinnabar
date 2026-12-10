@@ -160,47 +160,47 @@ The remaining rules for matching declarations, including generic declarations, r
 \subsection{Source Files, Modules, and Imports}\label{sec:source-files-and-modules}
 
 \provision
-The registered Cinnabar source files of a target form a single translation unit. Each source file is a separate parsing unit with its own import environment. The compiler resolves Cinnabar declarations and definitions across registered source files within that translation unit. An implementation may parse files concurrently. Program meaning is independent of parsing order.
+A target is a compilation and artifact-production boundary. Its registered Cinnabar source files form one Cinnabar translation unit. Each source file remains a separate parsing unit with its own import environment. The compiler resolves Cinnabar declarations and definitions across registered source files within that translation unit. Registration order does not affect program meaning, and an implementation may parse files concurrently. A source file is registered at most once per target and build variant; repeated registration does not compile its definitions more than once. Registration cycles are evaluated as an idempotent graph traversal. Foreign source files retain their frontend's translation-unit semantics.
 
 \provision
-The directive \code{include "file.cb";} registers the named source file with the current target. Inclusion registers a source file; it does not perform textual substitution or by itself make declarations visible in the including file. When used in a module declaration, it also establishes the included file’s membership in that module. A registered source file is compiled once per target, even if it is registered more than once or belongs to overlapping modules. Repeated registration shall not cause definitions to be compiled multiple times. An empty source file introduces no definitions and does not itself create a definition conflict.
+The directive \code{include "file.cb";} registers the named Cinnabar or foreign source file with the current target. The directive \code{include <library>;} registers a library dependency with the current target. Registration does not perform textual substitution, establish module membership, or by itself make declarations visible. The compiler shall resolve and validate the registered source and dependency graph.
 
 \provision
-The directive \code{import "file.cb";} makes the exported declarations of the named source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
+A quoted path in a source-registration directive or file-import declaration is resolved first relative to the containing source file's canonical directory, then through the target's configured \code{source-paths} in declared order. An absolute path identifies the path directly. The first existing candidate is canonicalized according to the host filesystem and identifies the source file. A file import shall identify a file in the completed registration closure for the target and build variant; registration and import meaning do not depend on parse order. A file import does not register a source file. A source-path directory does not implicitly register its contents. These path-resolution and completed-registration-closure rules also apply to quoted imports inside a module body. Generated paths whose outputs do not yet exist are subject to the separate open item below.
 
 \provision
-A relative path in a source-file registration directive or file import is resolved from the directory of the containing source file’s canonical path. An absolute path is resolved from its root. Paths that resolve to the same canonical path on the build host identify the same registered source file. Each file import shall identify a file registered with the target.
+The directive \code{import "file.cb";} makes the exported declarations of the identified registered source file available to lookup in the containing file. The directive \code{import <module>;} makes the declarations exposed by the named module interface available to lookup. An import is local to the source file containing it and affects declarations at or after its point of appearance. Importing a file or module does not register a source or library. Library identifiers and module identifiers are distinct, even where they have the same spelling. A library shall be registered with a target before its interface can be imported.
 
 \provision
-An import affects lookup for source-file declarations at or after the import’s point of appearance. It does not change the lookup environment of a declaration that precedes it.
+Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target does not by itself make another file's declarations visible. Making the same declaration identity available through multiple imports introduces it into lookup only once. Declarations retain their identity and namespace membership across the target.
 
 \provision
-Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target or membership in the same module does not, by itself, make another file’s declarations visible.
+The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting source file's interface. Ordinary file imports are not transitive unless re-exported. Re-export and module-aggregation cycles are evaluated as the least fixed point of the union of explicitly imported declaration identities. Cycles do not create declarations on their own or cause unbounded processing.
 
 \provision
-Making the same declaration visible through more than one import introduces it into lookup only once.
+A module declaration establishes a named, target-global aggregate import interface. A module is not a namespace, a translation unit, a declaration owner, or a source-membership rule. It does not change declaration identity or automatically grant visibility among source files. A module body may contain source-registration directives and module-body import declarations, which do not have the \code{export} prefix. A registration directive inside a module registers the identified source or library with the target but does not contribute its declarations to the module interface. An import declaration inside a module contributes the imported interface's declaration identities to the module aggregate; it does not change the ordinary import environment of the source file containing the module declaration. Module meaning is independent of parsing and registration order.
 
 \provision
-The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting file’s interface. Imports are not transitive: importing a file does not make declarations imported by that file available to the importer unless they are explicitly re-exported.
-
-\provision
-A module declaration in a registered Cinnabar source file establishes a named, target-global module interface. The source file containing the declaration explicitly establishes module membership by including member source files in that declaration. The module interface comprises the declarations exported by its member source files. A source file does not join a module by repeating its declaration or by its directory location. Modules group importable interfaces; they do not introduce namespaces, and namespace declarations independently determine qualified names. The illustrative form \code{import <name>;} imports the module’s exported interface when the module is available in the target; the rules for module-name availability remain open.
+A module interface is available when its declaring source file is registered with the target or when a registered library or foreign frontend provides it. Repeated registration of the same module identity is deduplicated per target and build variant. Distinct module interfaces that expose the same unqualified module name are ambiguous when that name is imported. A declaration collision within an imported interface is not silently discarded and remains subject to ordinary lookup, redeclaration, ambiguity, and overload-resolution rules.
 
 \begin{grammarcode}
-source registration directive = "include", string literal, ";";
+source registration directive =
+    "include", string literal, ";" |
+    "include", "<", library name, ">", ";";
 file import declaration = ["export"], "import", string literal, ";";
 module import declaration = ["export"], "import", "<", module name, ">", ";";
-module declaration = "module", module name, "{", {source registration directive}, "}";
+module body import declaration = "import", string literal, ";" | "import", "<", module name, ">", ";";
+module declaration = "module", module name, "{", {source registration directive | module body import declaration}, "}";
+library name = identifier;
 module name = identifier;
 \end{grammarcode}
 
 \provision
-These productions specify the spelling and structure of the shown source directives only. The availability of named modules remains subject to the open items below.
+These productions specify the spelling and structure of the shown source directives. A module body aggregates only its explicit import declarations. An import of a named module is valid only when that module is available through the target's registered source, library, or frontend interfaces.
 
 \begin{example}
-The following example illustrates the relationship between module membership, source registration, and imports using the source-directive spellings specified above. Export declaration grammar and which imports member files use remain unspecified.
+The following example distinguishes source registration from module aggregation and file-local visibility.
 \begin{cbcode}
-// Target source registration
 include "math/main.cb";
 include "application.cb";
 
@@ -208,6 +208,8 @@ include "application.cb";
 module math {
     include "arithmetic.cb";
     include "geometry.cb";
+    import "arithmetic.cb";
+    import "geometry.cb";
 }
 
 // arithmetic.cb
@@ -221,46 +223,47 @@ fn main() -> i32 {
     return add(2, 3);
 }
 \end{cbcode}
-The target registers the module declaration’s source file and the application file. The module declaration registers its member files and establishes their membership. The application imports the module interface; registration and membership alone do not make declarations visible there. The example does not specify which imports member files use to make declarations visible to each other.
+The module declaration registers its member source files, then aggregates their exported interfaces through explicit imports. The module import makes that aggregate available to the application file. Registration alone does not make the declarations visible.
 \end{example}
 
 \begin{openitem}
-Remaining grammar details for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. Re-export cycles, conflicts among imported declarations, and any file-private declaration specifier remain to be specified. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
+The source-registration and import grammar beyond the productions above, including the diagnostic for duplicate registration and the syntax and identity of library names, remains to be specified. Path resolution for generated outputs that do not yet exist remains to be specified. Exact export-declaration grammar, file-private declarations, selective imports, aliases, hierarchical module names, and diagnostics for collisions among imported declarations remain open. The standard library's module set and aggregate re-exports remain open.
 \end{openitem}
 
 \provision
-A library shall be registered with a target before its interface can be imported.
+The standard library is intended to offer an aggregate \code{std} module and individually importable modules. The standard library uses the same module aggregation and lookup rules as other libraries.
+
+\subsection{Projects and Foreign Frontends}\label{sec:build-and-frontends}
 
 \provision
-The standard library is intended to offer an aggregate \code{std} module and individually importable modules.
+Project configuration is specified separately from Cinnabar source grammar in \S\ref{sec:project-specification}. Compiler communication is specified in \S\ref{sec:compiler-interface}. Source directives determine actual source membership and library registration; project configuration provides the build environment and search paths.
+
+\provision
+The selected compiler implementation owns build coordination and frontend dispatch. A foreign frontend determines how its files are interpreted, which declarations its interface exposes, and how its definitions are lowered to artifacts. Project frontend mappings select the frontend and processing mode. Importing a foreign language does not require a separate language-level import keyword; foreign declarations enter Cinnabar lookup through registered interfaces and ordinary import rules.
+
+\provision
+C++ source files retain C++ translation-unit semantics and may be compiled and linked into a target. C++ interoperability is intended to use a frontend with access to C++ semantic information. Full semantic interoperability is a goal; detailed cross-language type, lifetime, and exception rules remain to be specified.
+
+\provision
+A shader or other specialized frontend may expose a compiled artifact through a library interface. The selected compiler need not interpret the foreign source format itself. Precompiled libraries may provide an interface artifact, and live project targets may be consumed without manual intermediate builds. Manual foreign declarations and explicit library registration remain supported.
 
 \begin{openitem}
-Library-registration syntax and interface rules remain to be specified. The standard library’s module set and any aggregate re-exports remain open.
+Project configuration keys for frontend mappings, frontend identity and installation, interface-artifact representation, precompiled and live-target resolution, foreign semantic queries, and linkage remain to be specified. Detailed cross-language type, lifetime, and exception rules remain open.
 \end{openitem}
 
-\subsection{Build Projects and Foreign Frontends}\label{sec:build-and-frontends}
+\subsection{Source-Declared Build Inputs}
 
 \provision
-The portable project configuration format belongs to Cinnabar’s project specification, not its language grammar. It shall remain compact, use a calendar-based format revision, and not require project release metadata. It shall select the compiler driver explicitly, and frontend mappings shall apply across all targets in the project. Source membership and source-level dependencies are expressed by source directives rather than duplicated in project configuration.
+Conditional-compilation directives select source regions before ordinary parsing. The initial directive set is \code{#if}, \code{#ifdef}, \code{#ifndef}, \code{#elif}, \code{#else}, and \code{#endif}. An inactive region does not declare names or take effect as source registration, import, dependency, generation, or installation input. Conditions may inspect definition presence, integer constants, comparisons, logical operators, and parentheses over standardized configuration definitions; they do not execute arbitrary code or perform dependency resolution. General textual macro substitution is not part of this facility.
+
+\provision
+Generated inputs shall be represented by declarative source-level actions that identify their outputs, inputs, and executable tool. The compiler owns discovery and scheduling of those actions. Generated outputs participate in ordinary source registration and dependency discovery. Generated files should be stored in configuration-specific build storage and shall not silently shadow unrelated authored files. Conflicting output producers and generation cycles are diagnosed. Commands are argument vectors; shell interpretation requires explicit selection.
+
+\provision
+Lifecycle actions are distinct from dependency-producing build actions. A lifecycle action executes only for its explicitly requested operation and shall not run merely because a compiler performs speculative compilation. Project declarations do not themselves authorize executable tools, providers, generators, lifecycle actions, artifact execution, installation, or transformations. Authorization is enforced at the code-loading or execution boundary.
 
 \begin{openitem}
-The exact project configuration schema, mapping identifiers, frontend registration mechanism, and relationship between project targets and source directives remain to be specified.
-\end{openitem}
-
-\provision
-The selected compiler driver owns build coordination and frontend dispatch. Foreign language frontends operate under that driver. A frontend determines how its files are interpreted, which declarations they expose, and how their definitions are lowered to linkable output. File extension mappings select the frontend and processing mode; importing a foreign language does not require a language-level import keyword.
-
-\provision
-Catalyst provides the native Cinnabar frontend. The \code{.cb} mapping may be implicit.
-
-\provision
-C++ source files retain C++ translation-unit semantics and may be compiled and linked into the target. C++ interoperability is intended to use Clang’s AST and semantic analysis rather than handwritten redeclarations. Full semantic interoperability is a goal; detailed cross-language type and lifetime rules remain to be specified. Compatible exception propagation is intended to follow the C++ exception model.
-
-\provision
-A shader frontend such as the proposed RTSL frontend may expose its compiled bytecode through one symbol, which can be linked into an executable or static library. The compiler driver need not interpret the shader format. Precompiled libraries may provide an interface artifact, and live project targets are intended to be consumable without manual intermediate builds. Manual C-style declarations and explicit static-library linkage remain supported.
-
-\begin{openitem}
-Frontend identifiers, including the RTSL identifier, and frontend registration details remain provisional. The \code{.cbi} interface representation, precompiled library and live-target resolution, and linkage rules remain to be specified. Detailed cross-language type, lifetime, and exception rules remain open.
+The conditional-directive lexical grammar, expression grammar, operator precedence, and standardized configuration definitions remain to be specified. The complete grammar and project mapping for generation actions, lifecycle actions, and installation declarations remain open. Generated-path resolution before the output exists, tool identity and fingerprinting, environment inputs, sandboxing, and failure cleanup remain to be specified.
 \end{openitem}
 
 
@@ -296,7 +299,7 @@ Candidate formation for a function call or overloaded operator expression shall 
 \subsubsection{Class Scope}
 
 \provision
-A class definition introduces a class scope. Unless otherwise specified, the name visibility rules for namespace scope also apply to class scope.
+A class definition introduces a class scope. Unless otherwise specified, the name visibility rules for namespace scope also apply to class scope, subject to the member declaration-space and lookup rules in \S\ref{sec:declarations}.
 
 \subsubsection{Block Scope}
 
@@ -368,7 +371,7 @@ A designated storage position identifies the first byte of storage for an object
 \subprov under destruction, from invocation of its destructor until its cleanup completes.
 
 \provision
-Occupancy ends when destruction or construction-failure cleanup completes. Abandonment, default physical relocation, and relocation of a tagged-union payload can end occupancy without invoking the object's destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
+Occupancy ends when destruction or construction-failure cleanup completes. Abandonment, physical relocation by move construction, and relocation of a tagged-union payload can end occupancy without invoking the object's destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
 \provision
 Phases apply to individual objects. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. The end of occupancy by one object does not itself release storage or end occupancy by another object.
@@ -388,14 +391,31 @@ A constructor has no return type. It may cancel construction with a \code{raise}
 An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
 
 \provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. An unhandled constructor failure raised while evaluating a member or array-element initializer, including a failure from constructing the member or element itself, cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again.
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. For a constructor other than a move constructor, an unhandled constructor failure raised while evaluating a member or array-element initializer, including a failure from constructing the member or element itself, cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. A move constructor shall handle any such failure within that move constructor, including its initializer list; an unhandled failure makes the move constructor ill-formed under \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
 After required cleanup, the failed object's occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Propagation continues through each enclosing construction whose effective failure set includes the payload and, when permitted by \S\ref{sec:constructor-failures}, to a function result with an exactly matching type, until the failure is handled or returned. When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
 
 \begin{openitem}
-Constructor selection and general initialization rules remain to be specified. Constructor failure propagation through member and array-element initializers, enclosing constructors, and matching function results is specified here, in \S\ref{sec:raise-statements}, and in \S\ref{sec:constructor-failures}.
+General constructor selection, conversion ranking, and initialization rules remain to be specified except where copy and move construction are specified here and in \S\ref{sec:declarations}. Constructor failure propagation through member and array-element initializers, enclosing constructors, and matching function results is specified here, in \S\ref{sec:raise-statements}, and in \S\ref{sec:constructor-failures}.
 \end{openitem}
+
+\subsubsection{Copy Construction}\label{sec:copy-construction}
+
+\provision
+A constructor of class \(C\) is a copy constructor when its parameters consist of \code{mut this} followed by one ordinary-reference parameter designating an object of semantic type \(C\), after alias resolution. Its source parameter shall not require the \code{@} argument marker. Ordinary references designate const by default, so the canonical source parameter is written \code{C& source}. The parameter name is illustrative. The optional \code{implicit} marker does not alter copy-construction selection.
+
+\provision
+Unless a class declares a copy constructor, the compiler implicitly declares one. A user-declared copy constructor replaces that implicit operation; a deleted declaration replaces it as well. An implicitly declared copy constructor is public. If a generated copy constructor cannot copy every required subobject, it is deleted. A user-defined copy constructor may provide copying even when a member cannot be copied by the generated operation. Copy construction and move construction are provided independently; declaring one does not suppress the other.
+
+\provision
+A generated copy constructor initializes non-static data members in declaration order. It copies primitive and pointer values by value, preserves the designation of an ordinary reference member, copies array elements in ascending index order, and copy-constructs class subobjects using their selected copy constructors. A generated copy of a tagged union preserves its active tag and copy-constructs only its active payload; every payload alternative shall be copyable for the generated operation to be available. An untagged union has no generated copy constructor because the active member is not recorded. A member copy operation shall be accessible from the generated constructor's class context. No implicit copy operation is performed for an untagged union; a user-defined copy constructor may define one.
+
+\provision
+The effective failure set of a generated copy constructor includes the failure types of every required member and array-element copy and of every possible tagged-union payload copy. A failure during copying a selected member or payload cancels construction under the ordinary construction-failure rules.
+
+\provision
+Copy construction leaves the source object's lifetime, occupancy, and destruction responsibility in place. If construction of a destination member fails, ordinary construction cleanup destroys the destination subobjects already constructed, in reverse order, and the source remains within its lifetime and retains its responsibility. The selected user-defined member copy may have effects that are not rolled back.
 
 \subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
 
@@ -403,25 +423,34 @@ Constructor selection and general initialization rules remain to be specified. C
 A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime, is the source, and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
 \provision
-A class may override default move construction with a user-defined move constructor.
+A constructor of class \(C\) is a move constructor when its parameters consist of \code{mut this} followed by one parameter whose semantic type, after alias resolution, is the temporary-reference type corresponding to \(C\). Its source parameter shall not require the \code{@} argument marker. In source form, this signature is written \code{fn C(mut this, C$ source)}; the parameter name is illustrative. The optional \code{implicit} marker does not alter move-construction selection. Unless a class declares a move constructor, the compiler implicitly declares one. A user-declared move constructor, including a deleted declaration, replaces that implicit operation. Copy and move construction are provided independently.
+
+\provision
+Initializing an object of type \(C\) from one temporary reference that designates a live object of semantic type \(C\) selects move construction. The temporary reference shall bear the source object's destruction responsibility; otherwise the initialization is ill-formed. This move path applies to constructor-call expressions, parenthesized direct initialization, copy-initialization syntax, and object-valued returns. It uses the move-construction selection rules above regardless of the \code{implicit} marker. If the selected move constructor is deleted, inaccessible, or otherwise unavailable, initialization is ill-formed; copy construction is not a fallback.
 
 \provision
 For each physical relocation performed by member relocation (\S\ref{sec:relocation-expressions}), ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. The member-relocation-specific requirements for normal completion, source lifetime and occupancy, source destruction, source-reference responsibility, and destination responsibility are specified in \S\ref{sec:relocation-expressions}.
 
 \provision
-Move construction, whether default or user-defined, is the destructive physical-relocation mechanism. It establishes destination occupancy and, on normal completion, establishes the destination within its lifetime under the ordinary construction rules. On normal completion, it ends the source object's lifetime and occupancy and discharges the source object's destruction responsibility without invoking its destructor. Destination destruction responsibility is governed by the initialization context. Default move construction establishes the destination with the value represented by the source and may transfer the source object representation as its implementation. A user-defined move constructor defines how the destination value is established and may repair relationships within that value; it does not change the move operation's source-lifetime, source-destructor, or destruction-responsibility effects.
+The move operation retains the responsibility-bearing source reference and, when it selects a user-defined move constructor, supplies a separate nonbearing temporary-reference argument to that constructor. The source object remains within its lifetime while that constructor runs. A move constructor shall declare no direct failure types, shall not execute a \code{raise} statement, and shall have an empty effective failure set. A potentially failing construction in a move constructor's member initializer, array-element initializer, or body shall be handled within that move constructor under the ordinary construction-site rules. Handling outside the move constructor does not satisfy this requirement. On normal completion, the move operation consumes the original source reference, discharges its destruction responsibility, and ends the source object's lifetime and occupancy without invoking its destructor. Destination destruction responsibility is governed by the initialization context. A binding relocated while creating the source reference remains relocated.
 
 \provision
-Physical relocation by move construction of an object as a whole, whether default or user-defined, ends the lifetimes and occupancy of its live subobjects that are governed by its ordinary subobject destruction rules, without invoking their destructors. This applies recursively. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. These objects remain governed by their respective rules. Physical relocation does not release source storage. Abandonment has the distinct subobject effect specified in \S\ref{sec:abandon-statements}.
+Move construction establishes destination occupancy and, on normal completion, establishes the destination within its lifetime under the ordinary construction rules. A user-defined move constructor defines how the destination value is established and may repair relationships within that value. A generated move constructor initializes the destination's non-static members in declaration order. Primitive and pointer members are transferred by value, ordinary reference members preserve their designation, array elements are handled in ascending index order, and a tagged union preserves its active tag and moves only its active payload. An untagged union has no generated move constructor because the active member is not recorded. For a class subobject, the generated move follows the same rules recursively. When a subobject requires a user-defined move constructor, the compiler invokes it with a nonbearing temporary-reference view of the source subobject. After the destination for a member or array element is established, the corresponding source subobject's lifetime and occupancy end without invoking its destructor, before the next generated step. A tagged union applies this step only to its active payload. The enclosing generated move retains the source object's sole destruction responsibility while these steps execute. On successful completion it consumes the root source reference and ends the complete source object's lifetime and occupancy; source subobjects whose lifetimes already ended in a generated step are not ended again, and any remaining live subobjects governed by ordinary subobject destruction end recursively without invoking their destructors. The compiler may transfer an object representation only when doing so is observationally equivalent to these generated steps and does not bypass a selected user-defined move. The generated move is deleted if any required subobject move is unavailable, inaccessible from the generated constructor's class context, or has a nonempty effective failure set. Availability is checked for every possible tagged-union payload. It does not fall back to copying.
+
+\provision
+An implicitly declared move constructor is public. A user-declared move constructor has the accessibility of its declaration.
+
+\provision
+Physical relocation by move construction of an object as a whole ends the source object's lifetime and occupancy without invoking its destructor. It also ends, exactly once, the lifetime and occupancy of each live subobject governed by ordinary subobject destruction, without invoking that subobject's destructor. This applies recursively, subject to the ordered steps of a generated move above. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. These objects remain governed by their respective rules. Physical relocation does not release source storage. Abandonment has the distinct subobject effect specified in \S\ref{sec:abandon-statements}.
 
 \begin{openitem}
-The syntax and selection rules for declaring a user-defined move constructor, its source parameter and temporary-reference semantics, and its failure effects remain to be specified. The rules for source-parameter binding and expiration shall be consistent with the normal-completion teardown specified above. On normal completion, source and destination lifetime, occupancy, source destruction, responsibility, and recursive subobject effects are those specified above and are not user-defined. The language has no settled mechanism for making move construction unavailable. The requirements for a type to support member relocation are specified in \S\ref{sec:relocation-expressions}; no general relocatability classification for other move-construction contexts is established here. Explicitly managed live union members during move construction remain governed by \S\ref{sec:untagged-unions}.
+The selection of multiple constrained move constructors and the move behavior of explicitly managed untagged-union members remain to be specified. The requirements for a type to support member relocation are specified in \S\ref{sec:relocation-expressions}; no general relocatability classification for other move-construction contexts is established here.
 \end{openitem}
 
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
 
 \provision
-An object's lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, default physical relocation, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}). Member relocation ends the selected member's lifetime by physical relocation and does not end the lifetimes of its enclosing objects (\S\ref{sec:relocation-expressions}).
+An object's lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, physical relocation by move construction, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}). Member relocation ends the selected member's lifetime by physical relocation and does not end the lifetimes of its enclosing objects (\S\ref{sec:relocation-expressions}).
 
 \provision
 An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. After abandonment ends an enclosing object’s lifetime, a surviving subobject may be managed independently under \S\ref{sec:abandon-statements}.
@@ -479,7 +508,7 @@ Destruction responsibility is the obligation to destroy an object when the lifet
 The identity of an object created by an ordinary block-scope variable definition initially bears destruction responsibility. Automatic destruction on scope exit is ordered as specified in \S\ref{sec:scope-exit}. A new-expression does not schedule destruction of the object it constructs (\S\ref{sec:new-expressions}).
 
 \provision
-Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object. Abandonment and default physical relocation discharge responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
+Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object. Abandonment and physical relocation by move construction discharge responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
 
 \provision
 A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically.
@@ -630,6 +659,9 @@ The types \code{i08}, \code{i16}, \code{i32}, \code{i64}, and \code{i128} and th
 \]
 
 \provision
+Each integer primitive type provides built-in compile-time values named \code{min} and \code{max}. Each value has the associated integer type and denotes its smallest or largest representable value, respectively. These values are not objects or static data members and have no object identity, address, or storage duration. They are provided only for integer primitive types; this language version does not provide declarations for user-defined types to define corresponding meta values.
+
+\provision
 The unsigned value representation is binary positional notation. The signed value representation is the unsigned binary representation of the least nonnegative residue of \(x\) modulo \(2^N\). Each fixed-width integer type has an object representation of exactly its declared bit width, with no padding bits. In particular, \code{u08} occupies one byte. Byte order for multibyte integer representations is implementation-defined.
 
 \provision
@@ -705,9 +737,10 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 type = established type form | additional type form;
 established type form = type atom, {pointer type suffix}, [reference type suffix];
 type atom = primitive type keyword | type name | pack index;
-primitive type keyword = "void" | "bool" | "i08" | "i16" | "i32" | "i64" | "i128" |
-    "ptrdiff" | "u08" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64" |
+primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
     "char" | "wchar" | "wwchar";
+integer type keyword = "i08" | "i16" | "i32" | "i64" | "i128" | "ptrdiff" |
+    "u08" | "u16" | "u32" | "u64" | "u128" | "usize";
 type name = ["::"], type name component, {"::", type name component};
 type name component = identifier, [generic type arguments];
 pack index = identifier, "[", expression, "]";

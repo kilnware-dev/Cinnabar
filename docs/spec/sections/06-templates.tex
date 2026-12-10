@@ -12,8 +12,8 @@ template parameter = type parameter | value parameter;
 type parameter = "typename", ["..."], identifier, ["=", type];
 value parameter = type, ["..."], identifier, ["=", assignment expression];
 \end{grammarcode}
-
 \provision
+
 A template head may precede a function declaration, class declaration, or type alias declaration. A concept declaration also begins with a template head. A variable template is not specified in this language version. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
 
 \provision
@@ -21,14 +21,14 @@ A function without free template parameters has a fixed signature and does not a
 
 \begin{example}
 \begin{cbcode}
-template<typename T>
-class UniquePtr {
+template<typename element_t>
+class unique_ptr {
 public:
-    T* ptr;
+    element_t* ptr;
 }
 
-template<typename T>
-fn add(T a, T b) -> T {
+template<typename type_t>
+fn add(type_t a, type_t b) -> type_t {
     return a + b;
 }
 \end{cbcode}
@@ -43,10 +43,10 @@ A type parameter is introduced by the keyword \code{typename} followed by an ide
 
 \begin{example}
 \begin{cbcode}
-template<typename T>
-class Vector {
+template<typename element_t>
+class vector {
 public:
-    T* data;
+    element_t* data;
     usize size;
     usize capacity;
 }
@@ -60,19 +60,22 @@ A value parameter is introduced by a type followed by an identifier, with an opt
 
 \begin{example}
 \begin{cbcode}
-template<typename T, usize N>
-class Array {
+template<typename element_t, usize count>
+class array {
 public:
-    T data[N];
+    element_t data[count];
 }
 
-template<typename T, T Value>
-class Constant {
+template<typename value_type_t, value_type_t value>
+class constant {
 public:
-    fn get() -> T {
-        return Value;
+    fn get() -> value_type_t {
+        return value;
     }
 }
+
+using size_t = usize;
+using size_limit = constant<size_t, size_t::max>;
 \end{cbcode}
 \end{example}
 
@@ -92,23 +95,59 @@ pack expansion = template parameter pack name, "...";
 \end{grammarcode}
 
 \provision
-Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion. The rules for determining arguments by deduction remain to be specified.
+Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion.
+
+\provision
+For a function template candidate, explicitly supplied template arguments bind the corresponding leading template parameters before deduction. Deduction uses each function parameter and corresponding function argument whose type is independently determined, and compares their types before implicit conversions. A deduction failure makes the candidate nonviable.
+
+\provision
+Before deduction, the type template parameters not supplied explicitly shall be identified. For each function parameter and corresponding independently typed argument, only a supported type pattern containing an occurrence of one of those unbound parameters participates in deduction. All such occurrences are examined before any agreement between deductions is checked. An explicitly supplied template parameter and every fixed or non-deduced part of a pattern supply no deduction; those parts remain subject to ordinary argument matching after substitution.
+
+\provision
+In this language version, a supported deducible type pattern is an undetermined type parameter used as a complete type, a pointer to a supported deducible type pattern, or a class-template specialization pattern containing an unbound type parameter in a corresponding type argument. An undetermined type parameter used as a complete type is deduced as the corresponding argument's semantic type. Pointer patterns are matched recursively against pointer argument types. For a class-template specialization pattern, structural matching requires the argument type and the pattern to designate specializations of the same primary class template after alias resolution; corresponding type-template arguments are matched recursively. Value-template argument positions supply no deductions. A mismatch in a pattern containing an eligible unbound parameter makes the candidate nonviable. A pattern with no eligible unbound parameter is checked only by ordinary argument matching after substitution.
+
+\provision
+All deductions of the same template parameter shall produce the same semantic type. Conflicting deductions make the candidate nonviable; the implementation shall not form a common type to reconcile them. After deduction, defaults are applied to parameters that remain unbound. A required parameter that remains unbound makes the candidate nonviable. After substitution, ordinary argument matching checks the complete parameter type, and implicit conversions shall not alter a deduction.
+
+\provision
+The expected result type, explicit constraints, and an argument expression that has no type independently of its context do not supply deductions. A context-dependent numeric literal may be matched after another source determines the parameter type. A function template argument is not deduced from the expected result type or from the current truth of a constraint.
+
+\subsubsection{Function Template Ordering}
+
+\provision
+When two function-template specializations remain tied after conversion ranking and constraint comparison, Cinnabar does not compare the specificity of their parameter patterns. The candidates remain unordered by those patterns. In particular, a pointer pattern is not preferred over a type-parameter pattern merely because it accepts fewer argument types. The call is ambiguous if no unique candidate is better than every other viable candidate under \S\ref{sec:conversions}. This restriction avoids the additional partial-ordering rules used by C++.
+
+\begin{example}
+\begin{cbcode}
+template<typename type_t>
+fn choose(type_t value) -> i32;
+
+template<typename type_t>
+fn choose(type_t* value) -> i32;
+
+fn use() -> i32 {
+    i32* pointer;
+    return choose(pointer);
+}
+\end{cbcode}
+Both candidates have an exact conversion sequence for \code{pointer}. Neither is preferred by its parameter pattern, so the call is ambiguous.
+\end{example}
 
 \provision
 Specialization identity is determined by the template declaration and its resolved semantic template arguments, rather than by their spelling. Different resolved arguments to a class template identify distinct class types. Substitution of template arguments into a type alias denotes the resulting type; a type alias does not introduce a distinct type.
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename T>
-class Vector {
+template<typename element_t>
+class vector {
 public:
-    T* data;
+    element_t* data;
 }
 
-Vector<i32> integers;
-Vector<f32> floats;
+vector<i32> integers;
+vector<f32> floats;
 \end{cbcode}
-The two variable declarations name distinct specializations of \code{Vector}.
+The two variable declarations name distinct specializations of \code{vector}.
 \end{example}
 
 \subsection{Default Template Arguments}
@@ -118,14 +157,14 @@ A template parameter may declare a default template argument following the \code
 
 \begin{example}
 \begin{cbcode}
-template<typename T, typename A = Allocator<T> >
-class Vector {
+template<typename element_t, typename allocator_t = allocator<element_t> >
+class vector {
 public:
-    T* data;
+    element_t* data;
 }
 
-Vector<i32> a;
-Vector<i32, Allocator<i32> > b;
+vector<i32> a;
+vector<i32, allocator<i32> > b;
 \end{cbcode}
 Both declarations name the same specialization.
 \end{example}
@@ -135,16 +174,16 @@ In a context requiring a type, the template argument list may be omitted if ever
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename T = i32>
-class Foo {
+template<typename type_t = i32>
+class foo {
 public:
-    T value;
+    type_t value;
 }
 
-Foo a;
-Foo<> b;
-Foo<i32> c;
-Foo<f32> d;
+foo a;
+foo<> b;
+foo<i32> c;
+foo<f32> d;
 \end{cbcode}
 The objects \code{a}, \code{b}, and \code{c} have the same type. The object \code{d} has a distinct type.
 \end{example}
@@ -156,13 +195,13 @@ A template parameter containing the token \code{...} immediately before its iden
 
 \begin{example}
 \begin{cbcode}
-template<typename... Ts>
-class Tuple {
+template<typename... types_t>
+class tuple {
 public:
 }
 
-template<usize... Ns>
-class Dimensions {
+template<usize... sizes>
+class dimensions {
 public:
 }
 \end{cbcode}
@@ -179,9 +218,9 @@ template parameter pack name = identifier;
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename... Ts>
+template<typename... types_t>
 fn count() -> usize {
-    return countof(Ts);
+    return countof(types_t);
 }
 
 count<i32, f32, bool>(); // 3
@@ -199,14 +238,14 @@ The index shall be a nonnegative integer determinable at compile time and less t
 
 \begin{example}
 \begin{cbcode}
-template<typename... Ts>
-class Example {
+template<typename... types_t>
+class tuple_pair {
 public:
-    Ts[0] first;
-    Ts[1] second;
+    types_t[0] first;
+    types_t[1] second;
 }
 
-Example<i32, f32> example;
+tuple_pair<i32, f32> example;
 \end{cbcode}
 The member \code{first} has type \code{i32}, and the member \code{second} has type \code{f32}.
 \end{example}
@@ -218,13 +257,13 @@ A pack expansion introduces the elements of a template parameter pack into a syn
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename... Ts>
-class Tuple {
+template<typename... types_t>
+class tuple {
 public:
 }
 
-template<typename... Ts>
-using ForwardedTuple = Tuple<Ts...>;
+template<typename... types_t>
+using forwarded_tuple = tuple<types_t...>;
 \end{cbcode}
 \end{example}
 
@@ -239,16 +278,16 @@ A template head preceding a type alias declaration introduces a parameterized ty
 
 \begin{example}
 \begin{cbcode}
-template<typename CharT>
-class BasicString {
+template<typename char_t>
+class basic_string {
 public:
-    CharT* data;
+    char_t* data;
 }
 
-using String = BasicString<char>;
+using string = basic_string<char>;
 
-template<typename T>
-using DefaultVector = Vector<T, Allocator<T> >;
+template<typename element_t>
+using default_vector = vector<element_t, allocator<element_t> >;
 \end{cbcode}
 \end{example}
 
@@ -268,26 +307,32 @@ An operation requirement describes an operation through its declaration. A quali
 
 \begin{example}
 \begin{cbcode}
-template<typename T>
+template<typename type_t>
 concept stringifiable {
-    fn T::to_string() -> string;
+    fn type_t::to_string() -> string;
 }
 
-template<typename T>
+template<typename type_t>
 concept hashable {
-    fn T::hash() -> usize;
+    fn type_t::hash() -> usize;
 }
 
-template<typename A, typename B, typename R>
+template<typename lhs_t, typename rhs_t, typename result_t>
 concept addable {
-    op +(A, B) -> R;
+    op +(lhs_t, rhs_t) -> result_t;
 }
 \end{cbcode}
-The first concept requires a member function named \code{to_string} belonging to \code{T}. An unrelated free function named \code{to_string} does not satisfy that requirement. The last concept requires an addition operation between \code{A} and \code{B} producing \code{R}.
+The first concept requires a member function named \code{to_string} belonging to \code{type_t}. An unrelated free function named \code{to_string} does not satisfy that requirement. The last concept requires an addition operation between \code{lhs_t} and \code{rhs_t} producing \code{result_t}.
 \end{example}
 
 \provision
-A type need not name a concept it satisfies. An operation requirement may be satisfied by an eligible declared operation or by a built-in operation where consistent with the rules for that operation. A constrained generic operation may satisfy a requirement when its own explicit constraint is satisfied. Equally eligible distinct operations make satisfaction ambiguous; declaration order shall not resolve the ambiguity.
+A type need not name a concept it satisfies. An operation requirement may be satisfied by an eligible declared operation or by a built-in operation where consistent with the rules for that operation. A constrained generic operation may satisfy a requirement when its own explicit constraint is satisfied. Equally eligible distinct operations make satisfaction ambiguous; declaration order shall not resolve the ambiguity. A deleted operation is not a satisfying witness. If the selected candidate is deleted, the requirement is unsatisfied, and satisfaction does not fall back to a worse candidate.
+
+\provision
+After substituting the concept arguments, a declared operation satisfies a requirement only if it is accessible in the applicable lookup environment and its parameter types and return form match those specified by the requirement. Matching compares semantic types. For a member function requirement, compare ordinary parameters separately from the receiver; the explicit object parameter is checked by the receiver rule below. A parameter's mutable-access requirement shall also match. Concept matching does not perform implicit conversions. A built-in operation may satisfy a requirement only when its specified operand and result types match the requirement.
+
+\provision
+A function requirement qualified by a type parameter, such as \code{fn type_t::f()}, requires an instance member of the substituted type. The matching declaration shall have an explicit object parameter. If the requirement has no receiver-mutability marker, the instance member shall be usable without mutable receiver access; a declaration with \code{mut this} does not satisfy it. A generic operation candidate is deduced from the required parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
 
 \provision
 Lookup of a concept name in a \code{requires} clause follows ordinary lookup at the clause's point of declaration. For satisfaction of an explicit constraint, the declarations available to the constrained declaration in its definition-scope lookup environment shall be used under the source-file, import, export, and namespace rules of this specification. Declarations that become visible only at the call site or are merely registered elsewhere in the target shall not be added to that environment.
@@ -296,10 +341,13 @@ Lookup of a concept name in a \code{requires} clause follows ordinary lookup at 
 For a qualified operation requirement, lookup follows ordinary qualified lookup in the designated substituted class or namespace and the applicable source-file and import visibility rules. For other declared function and operator requirements, candidate lookup uses the constrained declaration's definition-scope lookup environment and does not add candidates from argument-associated namespaces or the call site. Built-in operations may satisfy a requirement under the rules for that operation. Satisfying a requirement does not introduce a name binding or make an operation available to expressions in the constrained declaration.
 
 \provision
+For a qualified operation requirement on a class, select its member declaration space under \S\ref{sec:declarations} using the constrained declaration's definition-scope lookup context.
+
+\provision
 Calls in a generic function body, including dependent calls, remain subject to ordinary lookup in that function's definition scope. The caller's lookup environment does not add candidates to that of the called function. Consequently, a free operation visible only at the call site cannot make a type satisfy a concept required by an imported generic function. Namespace qualification shall be respected.
 
 \begin{openitem}
-The complete grammar of operation requirements and the matching of a requirement to an available operation remain to be specified. Open details include matching return and parameter types, permitted conversions, overloads, access, the distinction between instance members and members without an object parameter, and receiver mutability.
+The complete grammar of operation requirements remains to be specified. The syntax for requiring a mutable instance receiver or a static member remains open. Satisfying an operation requirement does not guarantee that a later ordinary expression call resolves to the same declaration.
 \end{openitem}
 
 \subsection{Explicit Constraint Clauses}
@@ -325,41 +373,41 @@ Conjunction has higher precedence than disjunction. Parentheses establish explic
 
 \begin{example}
 \begin{cbcode}
-template<typename T>
-requires copyable<T> && comparable<T>
-fn foo(T value) {
+template<typename type_t>
+requires copyable<type_t> && comparable<type_t>
+fn foo(type_t value) {
 }
 
-template<typename T>
-requires integer<T> || floating_point<T>
-fn foo(T value) {
+template<typename type_t>
+requires integer<type_t> || floating_point<type_t>
+fn foo(type_t value) {
 }
 
-template<typename T>
-requires copyable<T> && (integer<T> || floating_point<T>)
-fn foo(T value) {
+template<typename type_t>
+requires copyable<type_t> && (integer<type_t> || floating_point<type_t>)
+fn foo(type_t value) {
 }
 \end{cbcode}
 \end{example}
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename T>
-requires stringifiable<T>
-fn stringify(T value) -> string {
+template<typename type_t>
+requires stringifiable<type_t>
+fn stringify(type_t value) -> string {
     return value.to_string();
 }
 
-template<typename T>
-requires relocatable<T>
+template<typename element_t>
+requires relocatable<element_t>
 class vector {
 public:
-    T* data;
+    element_t* data;
 }
 
-template<typename T>
-requires character<T>
-using text = basic_string<T>;
+template<typename char_t>
+requires character<char_t>
+using text = basic_string<char_t>;
 \end{cbcode}
 \end{example}
 
@@ -376,21 +424,21 @@ A member declaration may have a requires clause whether or not it introduces add
 
 \begin{example}[breakable=false]
 \begin{cbcode}
-template<typename T>
+template<typename element_t>
 class vector {
 public:
-    requires copyable<T>
-    fn clone() -> vector<T>;
+    requires copyable<element_t>
+    fn clone() -> vector<element_t>;
 
-    template<typename U>
-    requires convertible<U, T>
-    fn push(U value) {
+    template<typename other_t>
+    requires convertible<other_t, element_t>
+    fn push(other_t value) {
     }
 
     fn size() -> usize;
 }
 \end{cbcode}
-A specialization of \code{vector} for which \code{copyable<T>} is unsatisfied may nevertheless be valid. The member \code{push} introduces \code{U} and constrains its relationship with the enclosing parameter \code{T}.
+A specialization of \code{vector} for which \code{copyable<element_t>} is unsatisfied may nevertheless be valid. The member \code{push} introduces \code{other_t} and constrains its relationship with the enclosing parameter \code{element_t}.
 \end{example}
 
 \begin{openitem}
@@ -411,7 +459,7 @@ Implicit obligations do not participate in candidate eligibility or overload ord
 If an inner call has no eligible candidate because explicit concept constraints are unsatisfied, the diagnostic shall report the relevant originating concept failures and their type substitutions rather than only a generic no-matching-overload error. If another candidate is eligible, the inner call shall be resolved normally and diagnostics for rejected candidates shall be suppressed. If several plausible candidates are rejected for different constraints, diagnostics shall report the relevant alternatives without arbitrarily selecting one cause. A failed operation requirement shall likewise be identified. Diagnostics shall retain the originating failure and useful lower-level cause, preserve source aliases where provenance permits, avoid presenting every internal instantiation or canonical type expansion by default, and include call-chain context when a failure propagates through callers. An unrelated error in a selected implementation body shall be diagnosed as that error, not misreported as a concept failure.
 
 \begin{example}
-If \code{serialize<f64>} calls a \code{format_value<f64>} candidate whose body calls a \code{to_string<T>} candidate constrained by \code{integer<T>}, and no other eligible \code{to_string} candidate exists, report that \code{f64} does not satisfy \code{integer}. Include the failed requirement when useful and the call chain through \code{format_value} to \code{serialize}. If an eligible alternative \code{to_string} exists, the inner call may select it. If the selected \code{serialize} body fails, do not fall back to another \code{serialize} overload.
+If \code{serialize<f64>} calls a \code{format_value<f64>} candidate whose body calls a \code{to_string<type_t>} candidate constrained by \code{integer<type_t>}, and no other eligible \code{to_string} candidate exists, report that \code{f64} does not satisfy \code{integer}. Include the failed requirement when useful and the call chain through \code{format_value} to \code{serialize}. If an eligible alternative \code{to_string} exists, the inner call may select it. If the selected \code{serialize} body fails, do not fall back to another \code{serialize} overload.
 \end{example}
 
 \subsection{Constraint Ordering and Declaration Identity}
@@ -426,7 +474,7 @@ A candidate is strictly more constrained than another when its constraint logica
 Constraint equivalence also determines declaration identity. For function declarations that are otherwise identical under the applicable declaration rules and occur in the same scope and declaration context, except for their explicit constraints, each declaration’s constraint is its explicit constraint or, if absent, the always-satisfied constraint. The declarations are redeclarations if each constraint logically implies the other under the ordering rules above; otherwise they are distinct overloads. A declaration classified as a redeclaration remains subject to the applicable redeclaration rules.
 
 \begin{example}
-For independent predicates \code{A<T>} and \code{B<T>}, neither is more constrained than the other merely because their concepts have overlapping requirements or both happen to hold for one type. \code{A<T> && B<T>} is more constrained than \code{A<T>}. \code{A<T>} is more constrained than \code{A<T> || B<T>}. Reordered equivalent conjunctions, such as \code{A<T> && B<T>} and \code{B<T> && A<T>}, establish no preference over one another. Otherwise-comparable candidates constrained by \code{A<T>} and \code{B<T>} are ambiguous when neither constraint implies the other.
+For independent predicates \code{concept_a<type_t>} and \code{concept_b<type_t>}, neither implies the other merely because their operations overlap or both hold for one type. Their conjunction is more constrained than either predicate alone, and their disjunction is less constrained. Reversing the conjunction does not change it. Otherwise-comparable candidates constrained by the independent predicates are ambiguous when neither implies the other.
 \end{example}
 
 \begin{openitem}
@@ -457,7 +505,7 @@ The keyword \code{meta} is intended to introduce compile-time evaluation constru
 \subsection{Open Template Items}
 
 \begin{openitem}
-Template argument deduction, including deduction from function arguments, dependent types, parameter packs, explicit template arguments, and the interaction between deduction and implicit conversions, remains to be specified. The timing of template-body validation and instantiation, and the visibility required to instantiate a template declared in another source file, also remain open.
+Deduction for value template parameters and packs, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified. The timing of template-body validation and instantiation, and the visibility required to instantiate a template declared in another source file, also remain open.
 \end{openitem}
 
 \begin{openitem}
@@ -469,10 +517,10 @@ Parsing explicit template argument lists in expressions, including their disambi
 \end{openitem}
 
 \begin{openitem}
-The complete matching semantics for operation requirements; constraint normalization and its interaction with template argument deduction; declaration identity for constrained non-function declarations; and the effects of constrained non-function members remain to be specified.
+Constraint normalization and its interaction with template argument deduction; declaration identity for constrained non-function declarations; and the effects of constrained non-function members remain to be specified.
 \end{openitem}
 
 \subsection{Conformance Requirements for Templates and Concepts}
 
 \provision
-The preceding rules require the following observable outcomes: a template head may parameterize a function, class, or type alias; a value template parameter has no runtime object or storage; resolved semantic arguments determine specialization identity; an alias template denotes its substituted type; packs preserve argument order and have compile-time cardinality and indexing; a concept may be satisfied structurally without type opt-in; qualified member requirements use the designated type's member lookup; caller-only declarations do not satisfy requirements in a constrained declaration's definition scope; an unsatisfied explicit function constraint makes its candidate ineligible; an unsatisfied member function constraint does not by itself invalidate its class specialization; constraint composition orders function overloads by logical implication rather than operation overlap or current satisfaction; incomparable candidates may be ambiguous; failure of a selected function body does not trigger enclosing-overload fallback; and a recursive check with the same concept declaration, semantic arguments, and lookup environment is satisfied without further evaluation.
+The preceding rules require the following observable outcomes: a template head may parameterize a function, class, or type alias; a value template parameter has no runtime object or storage; resolved semantic arguments determine specialization identity; an alias template denotes its substituted type; packs preserve argument order and have compile-time cardinality and indexing; function-template deduction structurally matches supported type patterns before conversions, rejects conflicting type deductions, and applies defaults afterward; the expected result type and current constraint satisfaction do not supply deductions; function-template parameter-pattern specificity does not order tied candidates; a non-template is preferred to a template specialization only when their conversion sequences and constraints tie; a concept may be satisfied structurally without type opt-in; a function requirement qualified by a type parameter uses the designated type's member lookup and matches an accessible instance-operation signature without implicit conversions; a selected deleted operation does not satisfy a concept requirement and does not trigger fallback; caller-only declarations do not satisfy requirements in a constrained declaration's definition scope; an unsatisfied explicit function constraint makes its candidate ineligible; an unsatisfied member function constraint does not by itself invalidate its class specialization; constraint composition orders function overloads by logical implication rather than operation overlap or current satisfaction; incomparable candidates may be ambiguous; failure of a selected function body does not trigger enclosing-overload fallback; and a recursive check with the same concept declaration, semantic arguments, and lookup environment is satisfied without further evaluation.

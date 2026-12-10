@@ -39,17 +39,29 @@ prefix expression = prefix operator, unary expression;
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
 cast expression = "(", type, ")", unary expression;
 postfix expression = postfix operand | result dispatch expression;
-postfix operand = ordinary postfix expression | mutable member call;
+postfix operand = ordinary postfix expression | mutable member call |
+    access-qualified member expression | access-qualified mutable member call |
+    access-qualified class member expression;
 ordinary postfix expression = primary expression, {postfix suffix};
 mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
-primary expression = template-id | name | literal | parenthesized expression;
+access qualifier = "public" | "private";
+access-qualified member expression = access qualifier, primary expression,
+    named member access suffix, {postfix suffix};
+access-qualified mutable member call = access qualifier, "@", primary expression,
+    named member access suffix, call suffix, {postfix suffix};
+access-qualified class member expression = access qualifier, type name, "::",
+    identifier, [template argument list], {postfix suffix};
+primary expression = "this" | integer primitive meta value | template-id | name | literal | parenthesized expression;
+integer primitive meta value = integer type keyword, "::", ("min" | "max");
 template-id = name, template argument list;
 name = ["::"], identifier, {"::", identifier};
+qualified name = ["::"], identifier, "::", identifier, {"::", identifier};
 parenthesized expression = "(", expression, ")";
 postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
 call suffix = "(", [call argument list], ")";
 subscript suffix = "[", expression, "]";
 member access suffix = ("." | "->"), member name;
+named member access suffix = ("." | "->"), identifier, [template argument list];
 member name = identifier, [template argument list] | operator function name | destructor member name;
 operator function name = "op", operator spelling;
 destructor member name = "~", type name;
@@ -59,7 +71,22 @@ boolean literal = "true" | "false";
 \end{grammarcode}
 
 \provision
-In the unparenthesized mutable member-call form, the receiver shall be a primary expression. Any receiver expression that is not a primary expression shall be parenthesized; this includes receivers formed by member access, calls, or subscripting. For example, \code{@(items[index]).update()} and \code{@(make_foo()).modify()} are well-formed forms. The unparenthesized form \code{@items[index].update()} is not a mutable member call in this language version.
+The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} name the built-in compile-time limit values specified in \S\ref{sec:primitive-types}. In a qualified expression, if the qualifier denotes an integer primitive type after alias resolution and template argument substitution, and the final name is \code{min} or \code{max}, the expression denotes the corresponding built-in value. All other qualified names follow ordinary qualified lookup. The spellings \code{min} and \code{max} remain ordinary identifiers outside these forms.
+
+\provision
+In a function that declares an explicit object parameter, \code{this} denotes that parameter and is a primary expression. In other contexts, \code{this} is not an expression.
+
+\provision
+In the mutable member-call form, the receiver shall be a primary expression; any other receiver shall be parenthesized. This includes member access, calls, and subscripting: \code{@(items[index]).update()} and \code{@(make_foo()).modify()} are well-formed, while \code{@items[index].update()} is not.
+
+\provision
+Access qualification applies only to the first named member access in its expression; later member accesses use ordinary lookup. \code{private obj.a.b} selects private \code{a}; \code{private (obj.a).b} selects private \code{b}. The access-qualified \code{@} form selects its named member in the same way and remains subject to mutable-receiver rules.
+
+\provision
+Class-qualified access selects a static member in the named class's chosen declaration space. Instance members use object access, as in \code{public this.size()}. When a class type name could also begin an object path, class qualification takes precedence: \code{public C::shared.field} selects \code{shared}, then looks up \code{field} normally; \code{public (C::shared).field} selects \code{field} on that object.
+
+\provision
+An access qualifier selects lookup space without changing receiver evaluation, type, value category, mutability, or lifetime; ordinary operation checks still apply. These forms select identifier-named data members and functions and add no access-qualified operator or destructor names.
 
 \provision
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
@@ -131,7 +158,7 @@ The operators listed in the grammar and precedence table are syntactically recog
 A full expression is an expression that is not a subexpression of another expression, including a complete expression used as a statement, initializer, condition, return operand, raise payload, or yield operand. An expression evaluated as part of a function call, including an argument or the body of a called function, does not complete the caller’s enclosing full expression merely because that call completes. Full expressions in the called function are evaluated within that function’s execution.
 
 \provision
-A program is ill-formed if an expression’s non-\code{void} result is discarded unless that expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or its result is discarded under the increment, decrement, assignment, or compound-assignment exceptions in \S\ref{sec:statement-grammar}.
+A program is ill-formed if a non-\code{void} expression result is discarded, except when the expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or is the complete expression of an expression statement, \code{for} initializer, or \code{for} iteration expression whose form is permitted to discard a non-\code{void} result by \S\ref{sec:statement-grammar}.
 
 \provision
 A temporary value is abstract. A temporary object is an object materialized to represent a temporary value. Unless an operation ends its lifetime earlier or another rule expressly establishes a different lifetime, a temporary object created during evaluation remains within its lifetime until completion of the full expression that contains its creation. A temporary reference created during evaluation expires at that same boundary unless its lifetime is ended earlier by relocation or by the end of a function call that uses it as an argument.
@@ -276,10 +303,12 @@ The detailed qualification rules, implicit and explicit pointer conversions, poi
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision
-The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor callable with one source argument provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}.
+The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor other than a copy or move constructor, callable with one source argument, provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision
-For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For a member-function call, the marker before the receiver shall be present exactly when the object parameter is declared \code{mut}. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. Among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and better for at least one argument. When candidates are otherwise indistinguishable under the argument and conversion ranking rules, a strictly stronger explicit constraint makes its candidate better as specified in \S\ref{sec:templates}. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate or no unique best candidate makes the call ill-formed.
+For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For a member-function call, the marker before the receiver shall be present exactly when the object parameter is declared \code{mut}. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
+
+Among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and object parameter and better for at least one. When all conversion sequences tie, explicit constraints are compared as specified in \S\ref{sec:templates}. If the constraints are equivalent, a non-template declaration is better than a function-template specialization. No partial ordering of function templates is performed: tied template candidates are unordered by their parameter patterns, but may be beaten by another candidate. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate makes the call ill-formed; the absence of one unique best candidate makes it ambiguous.
 
 \provision
 Conversion sequences are ranked in this order: exact match, promotion, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
@@ -287,8 +316,11 @@ Conversion sequences are ranked in this order: exact match, promotion, conversio
 \provision
 A candidate rejected because its explicit constraint is unsatisfied is a speculative rejection while overload resolution continues. If another candidate is selected, the rejected candidate's constraint failure shall not be diagnosed as an error. If no candidate is eligible and one or more candidates were rejected for unsatisfied explicit concept constraints, diagnostics shall report the relevant concept failure or failures and their substituted types rather than only a generic no-matching-overload error. If the selected function's body later fails for an implicit obligation, that failure is diagnosed after selection and shall not cause overload resolution to select another candidate.
 
+\provision
+For a function template candidate, deduction under \S\ref{sec:templates} occurs before implicit conversions are considered. A deduction failure makes the candidate nonviable; a conversion sequence shall not repair a failed deduction.
+
 \begin{openitem}
-The interaction of deduction with conversion sequences, the numeric promotion and conversion rules, declaration syntax for conversion functions, reference-binding rankings, and any remaining tie-breakers remain to be confirmed or specified. The draft conversion ranking above is not evidence that the C++-style model is intended.
+The conversion rules applied after deduction, the numeric promotion and conversion rules, declaration syntax for conversion functions, and reference-binding rankings remain to be confirmed or specified.
 \end{openitem}
 
 
@@ -302,13 +334,13 @@ relocation expression = "$", unary expression;
 An operand of relocation shall designate an object within its lifetime or produce a value that is materialized as a complete object within its lifetime. An operand that designates a subobject is subject to the following rules.
 
 \provision
-A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Member relocation is subject to ordinary accessibility and mutability requirements for the root identity and every member access along the path. The selected member shall permit default initialization and both physical-relocation operations specified below; otherwise the member relocation is ill-formed.
+A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall permit default initialization and both physical-relocation operations specified below; otherwise the member relocation is ill-formed.
 
 \provision
 Evaluation first default-initializes an object of the selected member's type in replacement storage. Replacement storage and independent result storage shall be distinct from each other and shall not overlap storage occupied by the selected member or any enclosing object. This default initialization is subject to the ordinary construction rules. A failure from it is a failure of the member-relocation expression, which is its construction site. Failure handling, cleanup, and propagation follow \S\ref{sec:construction} and \S\ref{sec:constructor-failures}. If default initialization fails, no physical relocation occurs, and the selected member remains within its lifetime and occupancy and is otherwise unaffected by member relocation. Successful default initialization establishes the replacement object with an internal temporary reference that bears its destruction responsibility until the second physical relocation.
 
 \provision
-The member-relocation evaluation holds an internal responsibility-bearing temporary reference to the source of each physical relocation. It supplies the source to the move-construction mechanism through a separate internal temporary-reference argument that designates the source but bears no destruction responsibility. Ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. A user-defined move constructor's temporary-reference source parameter binds to the nonbearing argument under the ordinary binding rule, assumes no responsibility, and cannot destroy the source on parameter expiration. The selected move operation for either relocation shall complete normally, shall have an empty effective failure set, and shall not invoke the source destructor. A type whose selected move operation cannot meet these requirements does not support the required physical relocations, and member relocation of its member is ill-formed.
+The member-relocation evaluation supplies its responsibility-bearing source reference to the move-construction mechanism under \S\ref{sec:relocation-from-temporary-reference}. When that mechanism selects a user-defined move constructor, it supplies the constructor's source parameter with a separate nonbearing temporary-reference argument. The parameter bears no destruction responsibility and cannot destroy the source on parameter expiration. The selected move operation for either physical relocation shall complete normally, shall have an empty effective failure set, and shall not invoke the source destructor. A type whose selected move operation cannot meet these requirements does not support the required physical relocations, and member relocation of its member is ill-formed.
 
 \provision
 After successful default initialization, the selected member is physically relocated into independent result storage, ending its lifetime and occupancy at the original member storage. The replacement object is then physically relocated into the vacated member storage, establishing a new subobject at the original member position. On successful completion of each physical relocation, its internal responsibility-bearing source reference is consumed, the source lifetime and occupancy end, and destination responsibility is established by the initialization context. The first relocation establishes a complete object in independent result storage, whose destruction responsibility is borne by the temporary reference yielded by the member-relocation expression. The second relocation establishes the replacement as a subobject whose destruction is governed by the enclosing object's ordinary responsibility. Neither physical relocation invokes its source destructor. The two relocations form one member-relocation evaluation and expose no partial-object state.
@@ -422,6 +454,17 @@ result dispatch label = ("default" | ("case", type, [identifier])), ":";
 \provision
 A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For construction, the compound form handles a selected constructor failure as specified in \S\ref{sec:constructor-failures}.
 
+\provision
+For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type. Each reachable \code{yield} in a failure-handling branch shall establish that same result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
+
+\provision
+For compound dispatch on a function result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \(T\) contributes \(T\); an ordinary designation of an object of type \(T\) contributes \(T\) and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \(T\) contributes \(T\) and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit cast. The type shall not be inferred from unresolved overload candidates.
+
+When no expected type is supplied, if reachable \code{yield} statements exist and all are valueless, the result type is \code{void}. A valueless yield shall not be mixed with a value-yielding statement. When an expected type is supplied, a valueless yield is permitted only if that type is \code{void}. If no reachable \code{yield} exists because every reachable path transfers control out of the dispatch or diverges, the dispatch has no normal result and initializes no result object.
+
+\provision
+An object result of a compound dispatch is initialized directly in a destination supplied by its use when that destination has exactly the dispatch's established result type. If the surrounding destination has a different type, the dispatch first establishes its own result and the surrounding initialization applies its ordinary conversion rules. An ordinary-reference result is established by binding, not by object construction. A \code{yield} does not require an intermediate object solely to move an object result again. A reachable normal branch end without a result is ill-formed; a path that diverges or transfers control out of the dispatch does not need to yield.
+
 \subsubsection{Abbreviated Form}
 
 \provision
@@ -478,13 +521,13 @@ The yielded result is established before \code{local} is destroyed on exit from 
 \end{example}
 
 \begin{openitem}
-Branches that reach their end without transferring control and result conversions remain to be specified. Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
+Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
 \end{openitem}
 
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
 
 \provision
-A constructor failure propagates automatically when the next enclosing construction or function result can carry its payload and no compound dispatch handles it at the construction site. A failure raised while evaluating a member or array-element initializer propagates through the enclosing constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A failure from another construction in a constructor body propagates when its payload type is in that constructor's effective failure set; the constructor is canceled and required cleanup follows \S\ref{sec:construction}. In an ordinary function, a failure propagates as the function result when its payload type exactly matches the function's ordinary return type or one of its alternative return types. The payload establishes that result before ordinary scope-exit cleanup. No conversion is performed to choose a propagation destination. If any payload type in a construction's effective failure set cannot propagate to the next enclosing context, an exhaustive compound dispatch over the full effective failure set at the construction site is required. A compound dispatch at the construction site handles the failure there instead of propagating it.
+A constructor failure propagates automatically when the next enclosing construction or function result can carry its payload and no compound dispatch handles it at the construction site. An unhandled failure shall not propagate out of a move constructor; such a move constructor is ill-formed under \S\ref{sec:relocation-from-temporary-reference}. A failure raised while evaluating a member or array-element initializer propagates through an enclosing constructor other than a move constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A failure from another construction in a constructor body propagates when its payload type is in that constructor's effective failure set; a non-move constructor is canceled and required cleanup follows \S\ref{sec:construction}. In an ordinary function, a failure propagates as the function result when its payload type exactly matches the function's ordinary return type or one of its alternative return types. The payload establishes that result before ordinary scope-exit cleanup. No conversion is performed to choose a propagation destination. If any payload type in a construction's effective failure set cannot propagate to the next enclosing context, an exhaustive compound dispatch over the full effective failure set at the construction site is required. A compound dispatch at the construction site handles the failure there instead of propagating it.
 
 \provision
 Fallible default initialization required by member relocation is permitted. A failure from this initialization is a failure of the member-relocation expression and propagates or is handled under the rules above. If compound dispatch handles it at that expression, the member-relocation expression shall be parenthesized, as in \code{($object.member) ??} \texttt{\{ ... \}}.

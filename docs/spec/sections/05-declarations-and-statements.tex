@@ -11,7 +11,7 @@ A declarator is the part of a declaration that specifies the declared name and i
 
 \begin{grammarcode}
 parameter = ["mut"], type, identifier, [array parameter suffix], {array declarator suffix} | explicit object parameter;
-constant expression = integer literal | character literal;
+constant expression = integer literal | character literal | integer primitive meta value | qualified name;
 array bound = constant expression | identifier;
 array parameter suffix = "[", [array bound], "]";
 explicit object parameter = ["mut"], "this";
@@ -19,10 +19,14 @@ parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form];
 function declaration = [template head], [requires clause], function declarator, (";" | function body);
 function body = compound statement;
-constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration], [constructor initializer list];
-constructor declaration = [requires clause], constructor declarator, (";" | function body);
+constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration];
+constructor declaration = [requires clause],
+    (constructor declarator, (";" | [constructor initializer list], function body) |
+     deleted special member declaration);
+deleted special member declaration = ["implicit"], "fn", type name,
+    "(", parameter list, ")", "=", "delete", ";";
 constructor initializer list = ":", member initializer, {",", member initializer};
-member initializer = "this", ".", identifier, "=", expression;
+member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
 constructor failure declaration = "!", type, {"|", type};
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
 operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", ["discard"], return form];
@@ -44,7 +48,7 @@ call argument = ["@"], assignment expression;
 \end{grammarcode}
 
 \provision
-An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. After substitution, the value shall be a positive integer. This rule permits dependent array bounds such as \code{T data[N]} in a class template. It does not extend the \code{constant expression} grammar in other contexts.
+An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a positive integer. This rule permits dependent array bounds such as \code{element_t data[count]} in a class template.
 
 \begin{openitem}
 Function-type declarators, namespace declaration grammar, and qualified function names remain to be specified.
@@ -52,6 +56,29 @@ Function-type declarators, namespace declaration grammar, and qualified function
 
 \provision
 An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Parenthesized direct initialization uses call-argument syntax, including optional \code{@} markers subject to the constructor and candidate-viability rules. Braces without \code{=} are not an initializer form. For a class object, list initialization may select a constructor taking an initializer-list parameter; any constructor selected by list initialization shall be declared \code{implicit}. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
+
+\provision
+Initializing an object of class type from an existing object of the same semantic class type uses copy construction as specified in \S\ref{sec:copy-construction}. This applies to copy initialization and parenthesized direct initialization, and does not depend on the copy constructor's \code{implicit} marker. It does not apply when the initializer produces a value directly or yields a temporary reference: a value-producing construction establishes the destination directly where permitted, and a temporary reference selects move construction under \S\ref{sec:relocation-from-temporary-reference}. No copy or move fallback is performed when the selected special member is unavailable.
+
+\provision
+A deleted special member declaration shall declare only a copy constructor or move constructor with the corresponding signature in \S\ref{sec:copy-construction} or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. The declaration replaces the implicitly declared operation and makes it unavailable. A deleted copy or move constructor remains a candidate for ordinary selection; if selected, the initialization is ill-formed. Selection does not fall back to another constructor or to the other special member.
+
+\provision
+All declarations of the same copy or move constructor shall agree on whether the constructor is deleted. A deleted declaration shall not be redeclared by a declaration with a body or by a non-deleted declaration.
+
+\begin{example}
+\begin{cbcode}
+class immovable {
+public:
+    fn immovable(mut this, immovable& source) = delete;
+    fn immovable(mut this, immovable$ source) = delete;
+}
+\end{cbcode}
+The declarations suppress the generated copy and move constructors. Copying or moving an \code{immovable} object is ill-formed when the corresponding deleted constructor is selected.
+\end{example}
+
+\provision
+When list initialization of a class selects a constructor, it shall select a declared initializer-list constructor marked \code{implicit}. List initialization does not provide an implicit aggregate or memberwise copy operation.
 
 \provision
 Each array declarator suffix gives a positive constant element count. In a parameter declaration, only the first array bound may be omitted. An array parameter’s outermost array layer is adjusted to a pointer to its element type; following array dimensions remain part of that element type. This adjustment may yield a pointer to a nested array type even though no standalone syntax for that type is specified. Array parameters are therefore passed through the adjusted pointer type, and array types cannot be function return types in this language version.
@@ -188,10 +215,54 @@ scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. In this language version, \code{protected} has the same access effect as \code{private}; inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. In this language version, \code{protected} contributes to the private declaration space and has the same lookup effect; inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+
+\provision
+Ordinary identifier-named data members and member functions belong to the public or private declaration space designated by their access label. Repeated labels of the same access contribute to the same space. The declaration space is part of member declaration identity: declarations in different spaces may share an identifier, and ordinary redeclaration and overload rules apply within each space.
+
+\provision
+Without an access qualifier, identifier-named member lookup within the declaring class or a definition of one of its members searches private first, using public only when private has no declaration of the identifier. Elsewhere it searches public only. An explicit qualifier selects one space, subject to ordinary scope and import visibility. This permits explicit private access outside the class. Locals and parameters retain lexical precedence in unqualified lookup. Failed use checks, including callability and overload resolution, never cause lookup in the other space.
+
+\begin{example}
+\begin{cbcode}
+class string {
+private:
+    usize size;
+
+public:
+    fn size(this) -> usize {
+        return this.size;
+    }
+
+    fn reported_size(this) -> usize {
+        return public this.size();
+    }
+}
+
+fn visible_size(string& value) -> usize {
+    return value.size();
+}
+
+fn inspect_size(string& value) -> usize {
+    return private value.size;
+}
+\end{cbcode}
+Within \code{size}, \code{this.size} selects the private data member. \code{public this.size()} explicitly selects the public function. Outside the class, \code{value.size()} selects the public function and \code{private value.size} selects the private data member. A call to \code{this.size()} without an access qualifier within the class selects the private data member and is ill-formed; lookup does not fall back to the public function.
+\end{example}
+
+\provision
+A constructor member initializer resolves its target using these member lookup rules. An explicit access qualifier on the target selects the corresponding declaration space. The selected declaration shall be a non-static data member of the class being constructed; selecting a function or static member is ill-formed and does not cause lookup to retry in the other space. Members are still initialized in declaration order.
 
 \begin{openitem}
 The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+\end{openitem}
+
+\begin{openitem}
+The syntax and lookup rules for named member scopes remain to be specified, including scope-name and member-name conflicts, access-space selection and qualifier placement, how lookup carries an object receiver through a scope qualifier, and how constructor member initializers and member-relocation paths designate the final data member. A named member scope, if supported, has no object identity, storage, alignment, or lifetime and acts only as a lookup qualifier. Named member scopes are independent of public/private identifier collisions.
+\end{openitem}
+
+\begin{openitem}
+The effect of access labels on constructor selection, destructor access, and operator-notation candidate formation remains to be specified. The access-qualified expression forms specified here apply only to identifier-named data members and member functions.
 \end{openitem}
 
 
@@ -200,10 +271,10 @@ The initialization and definition requirements for static data members, the synt
 A class forward declaration ends with a semicolon. A class definition ends with its closing brace and has no following semicolon, like a function definition.
 
 \provision
-Member name lookup and redeclaration rules follow the corresponding C++ rules, applied to this language's declarations and types, subject to the open template-related redeclaration rules in \S\ref{sec:templates}. Overload resolution is governed by \S\ref{sec:conversions} and \S\ref{sec:templates}; any aspect those clauses do not specify remains open and is not supplied automatically by C++ rules. Functions with the same name may form distinct overloads when their parameter lists differ. Explicit constraints may distinguish candidates during overload resolution as specified in \S\ref{sec:templates}. Constraint equivalence and its effect on declaration identity are specified in \S\ref{sec:templates}. A declaration classified there as a redeclaration shall satisfy the applicable redeclaration rules. A declaration classified there as a distinct overload is governed by the applicable declaration and overload rules.
+Except where the member declaration-space and lookup rules above specify otherwise, member name lookup and redeclaration rules follow the corresponding C++ rules, applied to this language's declarations and types, subject to the open template-related redeclaration rules in \S\ref{sec:templates}. Overload resolution is governed by \S\ref{sec:conversions} and \S\ref{sec:templates}; any aspect those clauses do not specify remains open and is not supplied automatically by C++ rules. Functions with the same name may form distinct overloads when their parameter lists differ. Explicit constraints may distinguish candidates during overload resolution as specified in \S\ref{sec:templates}. Constraint equivalence and its effect on declaration identity are specified in \S\ref{sec:templates}. A declaration classified there as a redeclaration shall satisfy the applicable redeclaration rules. A declaration classified there as a distinct overload is governed by the applicable declaration and overload rules.
 
 \provision
-For this language version, a constant expression is an integer literal or character literal. String literals and other expressions are not constant expressions. This initial set may be extended in a later revision.
+For this language version, a constant expression is an integer literal, a character literal, a direct integer primitive meta value, or a qualified name that denotes an integer primitive type’s built-in \code{min} or \code{max} value after alias resolution and template argument substitution. String literals and other expressions are not constant expressions. This initial set may be extended in a later revision.
 
 \section{Statements}\label{sec:statements}
 
@@ -268,7 +339,7 @@ A point is statically reachable if a control-flow path reaches it from the entry
 An \code{if} or loop condition is known if it consists of \code{true} or \code{false}, optionally enclosed in any number of parentheses. An omitted \code{for} condition is known and true. When a known condition is tested, only the outcome corresponding to its value is possible. When any other \code{if} or loop condition is tested, both outcomes are possible. A path from within a loop whose condition is known and true can continue immediately after that loop only through a reachable \code{break} that exits that loop.
 
 \provision
-A switch selector is known if it consists of an integer or character literal, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by fallthrough or other control flow within the switch body.
+A switch selector is known if it consists of an integer or character literal, an integer primitive meta value, or a qualified name that denotes such a value after alias resolution and template argument substitution, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by fallthrough or other control flow within the switch body.
 
 
 \subsection{Scope Exit}\label{sec:scope-exit}
@@ -394,7 +465,7 @@ fn make() -> Foo {
     return $foo;
 }
 \end{cbcode}
-The returned \code{Foo} is constructed from the object designated by the temporary reference. If initialization selects default move construction, the source ceases to occupy its storage without invocation of its destructor.
+The returned \code{Foo} is constructed from the object designated by the temporary reference. On successful move construction, the source ceases to occupy its storage without invocation of its destructor.
 \end{example}
 
 \begin{openitem}
@@ -409,7 +480,7 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in the body of a constructor. It introduces a constructor failure whose payload type is the type of the expression. That type shall occur in the constructor’s declared direct failure list. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
+A raise statement shall occur in the body of a constructor that is not a move constructor. It introduces a constructor failure whose payload type is the type of the expression. That type shall occur in the constructor’s declared direct failure list. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
 The expression is evaluated and its failure value is established before cleanup that would invalidate it. The payload remains available through the applicable construction-site handling branch. The precise storage and lifetime mechanism for payloads whose source is local to the constructor remains open; it shall not require an object registry or hidden ownership tracking.
@@ -449,7 +520,7 @@ yield statement = "yield", [expression], ";";
 A yield statement shall occur within a branch of a compound result dispatch expression in the same function. Its target is the innermost such expression whose branch encloses the statement.
 
 \provision
-With an operand, the statement evaluates the operand and establishes the result of the target expression. Without an operand, the target expression shall have result type \code{void}; the statement establishes its valueless result. Any materialization required to establish a result shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). Ordinary result initialization rules apply, subject to the remaining rules for construction recovery (\S\ref{sec:constructor-failures}).
+With an operand, the statement establishes the result of the target expression according to the result type determined under \S\ref{sec:result-dispatch}. For an object result, the operand initializes the result object directly and no separate object is introduced solely to move the yielded result again. For an ordinary-reference result, the operand binds that reference to an ordinary designation. A temporary reference cannot be bound as an ordinary-reference result; for an object result its designated object is the source under ordinary initialization, and a same-type source selects move construction. Without an operand, the target expression shall have result type \code{void}; the statement establishes its valueless result. Result establishment shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). A constructor failure while evaluating the operand or initializing the result propagates from that construction site and is not handled again by the dispatch whose branch contains the \code{yield}; an enclosing or nested result dispatch may handle it under its own rules.
 
 \provision
 After establishing the result and completing exit processing, the statement completes evaluation of the target expression. Control shall not continue with a subsequent statement or branch of that expression.
