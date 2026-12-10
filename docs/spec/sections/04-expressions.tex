@@ -65,9 +65,6 @@ In the unparenthesized mutable member-call form, the receiver shall be a primary
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
-An assignment expression, including a compound-assignment expression, has type \code{void} and yields no value. Assignment expression statements such as \code{i = 4;} and \code{i += 1;} therefore require no explicit \code{discard}.
-
-\provision
 The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions and the tokenization of nested closing angle brackets remain open there.
 
 \provision
@@ -124,7 +121,7 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 \end{example}
 
 \begin{openitem}
-The operators listed in the grammar and precedence table are syntactically recognized. Their operand requirements, result types (except for assignment expressions as specified above), evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking remain to be specified, including for member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment.
+The operators listed in the grammar and precedence table are syntactically recognized. Their operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking remain to be specified, including for assignment operators, member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment.
 \end{openitem}
 
 
@@ -134,7 +131,7 @@ The operators listed in the grammar and precedence table are syntactically recog
 A full expression is an expression that is not a subexpression of another expression, including a complete expression used as a statement, initializer, condition, return operand, raise payload, or yield operand. An expression evaluated as part of a function call, including an argument or the body of a called function, does not complete the caller’s enclosing full expression merely because that call completes. Full expressions in the called function are evaluated within that function’s execution.
 
 \provision
-A program is ill-formed if an expression’s non-\code{void} result is discarded unless that expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or its result is discarded under the increment and decrement exception in \S\ref{sec:statement-grammar}.
+A program is ill-formed if an expression’s non-\code{void} result is discarded unless that expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or its result is discarded under the increment, decrement, assignment, or compound-assignment exceptions in \S\ref{sec:statement-grammar}.
 
 \provision
 A temporary value is abstract. A temporary object is an object materialized to represent a temporary value. Unless an operation ends its lifetime earlier or another rule expressly establishes a different lifetime, a temporary object created during evaluation remains within its lifetime until completion of the full expression that contains its creation. A temporary reference created during evaluation expires at that same boundary unless its lifetime is ended earlier by relocation or by the end of a function call that uses it as an argument.
