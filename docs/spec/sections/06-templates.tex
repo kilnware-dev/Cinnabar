@@ -319,7 +319,7 @@ concept hashable {
 
 template<typename lhs_t, typename rhs_t, typename result_t>
 concept addable {
-    op +(lhs_t, rhs_t) -> result_t;
+    fn operator +(lhs_t, rhs_t) -> result_t;
 }
 \end{cbcode}
 The first concept requires a member function named \code{to_string} belonging to \code{type_t}. An unrelated free function named \code{to_string} does not satisfy that requirement. The last concept requires an addition operation between \code{lhs_t} and \code{rhs_t} producing \code{result_t}.

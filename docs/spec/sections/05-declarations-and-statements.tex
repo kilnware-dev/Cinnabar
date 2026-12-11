@@ -26,10 +26,14 @@ constructor declaration = [requires clause],
 deleted special member declaration = ["implicit"], "fn", type name,
     "(", parameter list, ")", "=", "delete", ";";
 constructor initializer list = ":", member initializer, {",", member initializer};
-member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
+member initializer = base initializer | data member initializer;
+base initializer = type name, "(", [call argument list], ")";
+data member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
 constructor failure declaration = "!", type, {"|", type};
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
-operator declarator = ["implicit"], "op", operator spelling, "(", parameter list, ")", ["->", ["discard"], return form];
+operator declarator = ["implicit"], "fn", "operator", operator spelling,
+    "(", parameter list, ")", ["->", ["discard"], return form] |
+    "fn", "operator", type, "(", ")";
 operator spelling = one operator token listed in the expression grammar;
 operator declaration = [requires clause], operator declarator, (";" | function body);
 destructor declaration = destructor declarator, (";" | function body);
@@ -105,13 +109,13 @@ const var fixed = inferred;
 Every non-static member function declares its object parameter explicitly as \code{this}. Omitting that parameter makes the function static; there is no \code{static} keyword for member functions. The object parameter is supplied implicitly by member-call syntax. An object parameter is const-designating by default; \code{mut this} declares that the function may modify its receiver.
 
 \provision
-The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}.
+The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}. A member function declared in a base class may be called on a derived-class object when the receiver can bind to the function's object parameter through an accessible, unambiguous derived-to-base conversion.
 
 \provision
 A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \provision
-A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration. The generated default constructor default-initializes each non-static data member in declaration order. If any member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from member or array-element initialization contribute to its effective failure set. Default initialization and a zero-argument constructor invocation, as in \code{Foo()}, select this same constructor under the applicable construction rules.
+A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration. The generated default constructor default-initializes each direct base class in base-clause order, then each non-static data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization and a zero-argument constructor invocation, as in \code{Foo()}, select this same constructor under the applicable construction rules.
 
 \provision
 When a constructor is selected, each argument corresponding to a parameter after \code{this} declared \code{mut} shall be prefixed with \code{@}; an argument corresponding to any other parameter shall not be prefixed with \code{@}. The \code{mut this} destination is supplied by construction and is never marked. This rule applies to constructor-call expressions, parenthesized direct initialization, and new-expression construction arguments wherever the construction operand uses a supported constructor-call form. Copy initialization and braced/list initialization do not provide marked constructor-argument slots, so they cannot select a constructor requiring mutable access to an argument. An explicit ordinary function call nested in a constructor argument follows the ordinary function-call rules.
@@ -135,13 +139,15 @@ The initializer list initializes both members before the constructor body. The o
 \end{example}
 
 \provision
-An operator overload is declared with the keyword \code{op} followed by the operator spelling and an ordinary parameter list. Operator notation uses the overload according to the operator’s fixed precedence and associativity. At least one operand parameter shall have a non-primitive type; an overload shall not replace a built-in operation solely between primitive operands. The operator inventory and restrictions are subject to the open item in \S\ref{sec:expression-grammar}.
+An operator overload is declared with \code{fn operator} followed by the operator spelling and an ordinary parameter list. Operator notation uses the overload according to the operator’s fixed precedence and associativity. At least one operand parameter shall have a non-primitive type; an overload shall not replace a built-in operation solely between primitive operands. A conversion operator is declared with \code{fn operator} followed by its target type and an empty parameter list; it is a member of the class whose object it converts. Detailed conversion-operator viability, explicitness, and ranking rules remain to be specified. The operator inventory and restrictions are subject to the open item in \S\ref{sec:expression-grammar}.
 
 \begin{example}
 \begin{cbcode}
-op +(Foo lhs, i32 rhs) -> Foo;
+fn operator +(Foo lhs, i32 rhs) -> Foo;
+fn operator=(mut this, Foo& other) -> Foo&;
+fn operator std::error();
 \end{cbcode}
-The declaration overloads \code{+} for an expression with a \code{Foo} operand. A declaration with only primitive operand types is ill-formed.
+The first declaration overloads \code{+} for an expression with a \code{Foo} operand. The second declares assignment, and the third declares conversion to \code{std::error}. A declaration with only primitive operand types is ill-formed.
 \end{example}
 
 
@@ -200,16 +206,23 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
 
 \begin{grammarcode}
-class declaration = [template head], [requires clause], "class", identifier, (";" | "{", class body, "}");
+class declaration = [template head], [requires clause], "class", identifier,
+    (";" | [base clause], "{", class body, "}");
+base clause = ":", base specifier, {",", base specifier};
+base specifier = [access specifier], type name;
+access specifier = "public" | "protected" | "private";
 type alias declaration = [template head], [requires clause], "using", identifier, "=", type, ";";
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
 unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
 scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
-class body = {access section, {class member}};
-access section = ("public" | "private" | "protected"), ":", {class member};
+class body = {access section | class member};
+access section = ("public" | "private" | "protected"), ":";
 class member = [requires clause], data member declaration |
-    function declaration | constructor declaration | destructor declaration | operator declaration;
+    function declaration | constructor declaration | destructor declaration | operator declaration |
+    base using declaration;
+base using declaration = "using", type name, "::", inherited member name, ";";
+inherited member name = identifier, [template argument list] | operator function name;
 data member declaration = ["static"], type, init declarator, ";";
 untagged union body = ? incomplete ? (* <???> *);
 tagged union body = ? incomplete ? (* <???> *);
@@ -218,13 +231,34 @@ scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-Every class member shall follow an explicit \code{public}, \code{private}, or \code{protected} access label. There is no default access. A label applies to following members until another access label is encountered. In this language version, \code{protected} contributes to the private declaration space and has the same lookup effect; inheritance is not supported. A non-static data member is a subobject of each containing class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
+Class members are public by default. An access label changes the visibility of following members until another access label is encountered. A \code{protected} member is accessible in its declaring class and in member functions of classes derived from it, subject to the access rules in this subclause. A non-static data member is a subobject of each containing class object. A base class subobject is also a subobject of its derived-class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
 
 \provision
-Ordinary identifier-named data members and member functions belong to the public or private declaration space designated by their access label. Repeated labels of the same access contribute to the same space. The declaration space is part of member declaration identity: declarations in different spaces may share an identifier, and ordinary redeclaration and overload rules apply within each space.
+A class may name one or more direct base classes. Each base type shall resolve to a complete, non-union class type distinct from the derived class. After alias resolution and template substitution, a direct base type shall not be repeated in one base clause, and the inheritance graph shall contain no cycle. Indirect repetition of a base type is permitted; each non-virtual inheritance path creates a distinct base-class subobject. Base-class access defaults to \code{private} when omitted. This language version supports non-virtual inheritance only: the \code{virtual} base specifier and virtual member functions are not supported.
 
 \provision
-Without an access qualifier, identifier-named member lookup within the declaring class or a definition of one of its members searches private first, using public only when private has no declaration of the identifier. Elsewhere it searches public only. An explicit qualifier selects one space, subject to ordinary scope and import visibility. This permits explicit private access outside the class. Locals and parameters retain lexical precedence in unqualified lookup. Failed use checks, including callability and overload resolution, never cause lookup in the other space.
+An object of a derived class contains one base-class subobject for each inheritance path from the derived class to a base class. Each base subobject is a subobject of the complete derived object and contributes the base class's non-static members and member functions to lookup. Static members remain members of their declaring class and do not become subobjects. Inherited member functions use static binding in this language version. A declaration in a derived class hides base-class declarations of the same name unless a base using-declaration brings those declarations into lookup. If lookup finds declarations through more than one base subobject, the use is ambiguous unless the derived class declares or brings in the name in a way that resolves the ambiguity.
+
+\provision
+A base subobject is accessible from a context when the inheritance path permits access in that context. A class may access its direct bases regardless of the access specifier on those base specifiers. A class derived from that class may access its protected base paths but not its private base paths. Outside those class contexts, only an all-public inheritance path is accessible, provided the base type itself is accessible. An inaccessible or ambiguous base subobject cannot be selected by a derived-to-base conversion. A derived-to-base conversion preserves the identity and lifetime of the existing base subobject; it does not construct or copy a base object.
+
+\provision
+Public inheritance preserves the public and protected accessibility of inherited members. Protected inheritance makes inherited public and protected members protected in the derived class. Private inheritance makes those inherited members private in the derived class. A base class's private members remain inaccessible to its derived classes. A protected non-static member may be accessed in a derived-class member function only through an object whose type is that derived class or a class derived from it. These rules apply through each inheritance step in a path.
+
+\provision
+The destructor of each direct base subobject is invoked during destruction of the derived object, after destruction of its data members and in reverse base-clause order. The base destructor shall be accessible from the derived class's destruction context.
+
+\provision
+Implicit derived-to-base conversions are provided only for pointers and references when the selected base subobject is accessible and unambiguous from the conversion context. Such a conversion designates the existing base subobject and does not create an object. Conversion of a derived object to a base-class value, which would slice the derived object, is not supported in this language version. This conversion rule does not authorize relocation of a base subobject.
+
+\provision
+Ordinary identifier-named data members and member functions belong to the public, protected, or private declaration space designated by their access label. Repeated labels of the same access contribute to the same space. The declaration space is part of member declaration identity: declarations in different spaces may share an identifier, and ordinary redeclaration and overload rules apply within each space.
+
+\provision
+Without an access qualifier, identifier-named member lookup within a class or a definition of one of its members searches that class's private, protected, then public declaration spaces. If no declaration is found in the class, lookup searches its base classes according to the inheritance lookup rules. A declaration in the derived class hides base-class declarations of the same name. Declarations found in distinct base subobjects are ambiguous unless a declaration in the derived class declares that name. Accessibility is checked after lookup and does not cause lookup to retry in a base class or declaration space. Locals and parameters retain lexical precedence in unqualified lookup. Outside the class, unqualified member lookup searches public members only. An explicit qualifier selects an access space, subject to ordinary scope and import visibility and the applicable access rules. This permits explicit private access outside the class for members of that class; it does not bypass access restrictions imposed by an inheritance path.
+
+\provision
+A base using-declaration shall name an accessible, unambiguous base class and a member found by lookup in that base. It makes the named base declarations available in the derived class's lookup under the access label where the using-declaration appears. A using-declaration may make an inherited overload set available alongside declarations of the same name in the derived class. It does not declare a new function or change the identity of the base declarations. Constructor inheritance by a declaration such as \code{using Base::Base} is not supported in this language version.
 
 \begin{example}
 \begin{cbcode}
@@ -256,12 +290,56 @@ Within \code{size}, \code{this.size} selects the private data member. \code{publ
 \provision
 A constructor member initializer resolves its target using these member lookup rules. An explicit access qualifier on the target selects the corresponding declaration space. The selected declaration shall be a non-static data member of the class being constructed; selecting a function or static member is ill-formed and does not cause lookup to retry in the other space. Members are still initialized in declaration order.
 
+\provision
+A base initializer shall name a direct base class of the class being constructed, and each direct base may be named at most once in the initializer list. It initializes that base subobject by direct initialization using its argument list. The selected base constructor is subject to ordinary candidate selection and access control. A direct base omitted from the list is default-initialized. An indirect base is initialized by the constructor of the direct base subobject that contains it. Base subobjects are initialized in base-clause order, before non-static data members, regardless of the textual order of the initializer list. A base initializer cannot select a base subobject for explicit relocation. In a user-declared move constructor of class \(D\), an initializer of the form \code{B(source)} for a direct base \(B\) selects move construction from the corresponding \(B\) subobject of the \(D$\) move source. The selected move constructor receives a nonbearing temporary-reference view of that base subobject. Copy construction is not a fallback if move construction is unavailable. This move-construction step is part of construction of the complete \(D\) destination and does not yield an independent relocation result.
+
+\begin{example}
+\begin{cbcode}
+class Base {
+public:
+    i32 value;
+
+    fn Base(mut this, i32 initial) : this.value = initial {
+    }
+}
+
+class Derived : public Base {
+public:
+    i32 extra;
+
+    fn Derived(mut this, i32 initial)
+        : Base(initial), this.extra = initial {
+    }
+}
+\end{cbcode}
+The \code{Base} subobject is initialized before \code{extra}. Its constructor is selected by the \code{Base(initial)} initializer.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+class Base {
+public:
+    fn Base(mut this, Base$ source) {
+        // move the base state
+    }
+}
+
+class Derived : public Base {
+public:
+    fn Derived(mut this, Derived$ source)
+        : Base(source) {
+    }
+}
+\end{cbcode}
+The base initializer selects move construction from the source object's corresponding \code{Base} subobject. It is part of construction of the complete \code{Derived} destination and does not produce a separately relocatable base object.
+\end{example}
+
 \begin{openitem}
 The initialization and definition requirements for static data members, the syntax of union and enumeration bodies, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
 \end{openitem}
 
 \begin{openitem}
-The syntax and lookup rules for named member scopes remain to be specified, including scope-name and member-name conflicts, access-space selection and qualifier placement, how lookup carries an object receiver through a scope qualifier, and how constructor member initializers and member-relocation paths designate the final data member. A named member scope, if supported, has no object identity, storage, alignment, or lifetime and acts only as a lookup qualifier. Named member scopes are independent of public/private identifier collisions.
+The remaining syntax and lookup rules for named member scopes remain to be specified, including scope-name and member-name conflicts, access-space selection and qualifier placement, how lookup carries an object receiver through a scope qualifier, and how constructor member initializers and member-relocation paths designate the final data member. A named member scope, if supported, has no object identity, storage, alignment, or lifetime and acts only as a lookup qualifier. Named member scopes are independent of public/private identifier collisions.
 \end{openitem}
 
 \begin{openitem}

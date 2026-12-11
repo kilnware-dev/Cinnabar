@@ -44,7 +44,7 @@ postfix operand = ordinary postfix expression | mutable member call |
     access-qualified class member expression;
 ordinary postfix expression = primary expression, {postfix suffix};
 mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
-access qualifier = "public" | "private";
+access qualifier = "public" | "protected" | "private";
 access-qualified member expression = access qualifier, primary expression,
     named member access suffix, {postfix suffix};
 access-qualified mutable member call = access qualifier, "@", primary expression,
@@ -62,8 +62,11 @@ call suffix = "(", [call argument list], ")";
 subscript suffix = "[", expression, "]";
 member access suffix = ("." | "->"), member name;
 named member access suffix = ("." | "->"), identifier, [template argument list];
-member name = identifier, [template argument list] | operator function name | destructor member name;
-operator function name = "op", operator spelling;
+member name = identifier, [template argument list] | operator function name | destructor member name |
+    base-qualified member name;
+base-qualified member name = type name, "::", identifier, [template argument list] |
+    type name, "::", operator function name | type name, "::", destructor member name;
+operator function name = "operator", operator spelling | "operator", type;
 destructor member name = "~", type name;
 postfix increment or decrement = "++" | "--";
 literal = integer literal | floating literal | character literal | string literal | boolean literal;
@@ -84,6 +87,9 @@ Access qualification applies only to the first named member access in its expres
 
 \provision
 Class-qualified access selects a static member in the named class's chosen declaration space. Instance members use object access, as in \code{public this.size()}. When a class type name could also begin an object path, class qualification takes precedence: \code{public C::shared.field} selects \code{shared}, then looks up \code{field} normally; \code{public (C::shared).field} selects \code{field} on that object.
+
+\provision
+A base-qualified member access of the form \code{object.Base::member} performs member lookup in the named base class and bypasses declarations that hide that name in the derived class. The named class shall be an accessible, unambiguous base class of the object's static type. The selected member remains subject to its ordinary access and call rules. A base-qualified access designates the selected member of the existing base subobject; it does not create a base object or permit relocation of the base subobject itself.
 
 \provision
 An access qualifier selects lookup space without changing receiver evaluation, type, value category, mutability, or lifetime; ordinary operation checks still apply. These forms select identifier-named data members and functions and add no access-qualified operator or destructor names.
@@ -200,7 +206,7 @@ The receiver and argument expressions of a function call shall be evaluated in t
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
 
 \provision
-In an explicit function call, \code{@} before an argument requests mutable access to the designated object and makes that access visible at the call site. For a member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. The marker shall match the corresponding parameter's mutable-access requirement as specified for candidate viability. Constructor arguments follow the constructor-specific rules in \S\ref{sec:declarations}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.op++()}, is an ordinary function call and follows the argument and receiver marker rules above.
+In an explicit function call, \code{@} before an argument requests mutable access to the designated object and makes that access visible at the call site. For a member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. The marker shall match the corresponding parameter's mutable-access requirement as specified for candidate viability. Constructor arguments follow the constructor-specific rules in \S\ref{sec:declarations}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.operator++()}, is an ordinary function call and follows the argument and receiver marker rules above.
 
 \provision
 The receiver is supplied implicitly as the explicit object parameter. A constructor's \code{mut this} destination is supplied by construction and is not marked; constructor arguments follow the rules in \S\ref{sec:declarations}. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
@@ -308,14 +314,14 @@ A conversion between a pointer type and an integer type shall be explicit. The m
 Neither a pointer conversion nor an integer round trip creates an object, extends its lifetime or storage duration, or permits access contrary to the applicable alignment and object access requirements.
 
 \begin{openitem}
-The detailed qualification rules, implicit and explicit pointer conversions, pointer/integer round trips, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be confirmed or specified.
+Except for derived-to-base conversions specified in \S\ref{sec:declarations}, the detailed qualification rules, implicit and explicit pointer conversions, pointer/integer round trips, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be confirmed or specified.
 \end{openitem}
 
 
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision
-The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor other than a copy or move constructor, callable with one source argument, provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
+The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. A constructor other than a copy or move constructor, callable with one source argument, provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision
 For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For a member-function call, the marker before the receiver shall be present exactly when the object parameter is declared \code{mut}. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
@@ -332,7 +338,7 @@ A candidate rejected because its explicit constraint is unsatisfied is a specula
 For a function template candidate, deduction under \S\ref{sec:templates} occurs before implicit conversions are considered. A deduction failure makes the candidate nonviable; a conversion sequence shall not repair a failed deduction.
 
 \begin{openitem}
-The conversion rules applied after deduction, the numeric promotion and conversion rules, declaration syntax for conversion functions, and reference-binding rankings remain to be confirmed or specified.
+The conversion rules applied after deduction, the numeric promotion and conversion rules, conversion-function semantics, and reference-binding rankings remain to be confirmed or specified.
 \end{openitem}
 
 
@@ -344,6 +350,9 @@ relocation expression = "$", unary expression;
 
 \provision
 An operand of relocation shall designate an object within its lifetime or produce a value that is materialized as a complete object within its lifetime. An operand that designates a subobject is subject to the following rules.
+
+\provision
+A base-class subobject shall not be the object designated by a relocation operand. This prohibition applies whether the base subobject is designated directly or through a pointer or reference. A complete derived object remains eligible for relocation under the ordinary rules. This prohibition does not prevent a generated move constructor from moving its base subobjects as part of moving the complete derived object; those subobject steps do not yield independent relocation results.
 
 \provision
 A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall permit default initialization and both physical-relocation operations specified below; otherwise the member relocation is ill-formed.
