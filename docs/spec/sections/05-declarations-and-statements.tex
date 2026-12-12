@@ -212,10 +212,17 @@ base clause = ":", base specifier, {",", base specifier};
 base specifier = [access specifier], type name;
 access specifier = "public" | "protected" | "private";
 type alias declaration = [template head], [requires clause], "using", identifier, "=", type, ";";
+type extension declaration = "extend", (primitive type keyword | type name), "{",
+    {function declaration}, "}";
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
 unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
 scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
+anonymous class type = [template head], [requires clause], "class", [base clause], "{", class body, "}";
+anonymous union type = "union", "{", untagged union body, "}" |
+    "union", "class", "{", tagged union body, "}";
+anonymous enumeration type = "enum", "{", unscoped enumeration body, "}" |
+    "enum", "class", "{", scoped enumeration body, "}";
 class body = {access section | class member};
 access section = ("public" | "private" | "protected"), ":";
 class member = [requires clause], data member declaration |
@@ -229,6 +236,26 @@ tagged union body = ? incomplete ? (* <???> *);
 unscoped enumeration body = ? incomplete ? (* <???> *);
 scoped enumeration body = ? incomplete ? (* <???> *);
 \end{grammarcode}
+
+\provision
+A type extension declaration shall occur at namespace scope. Its target shall denote an object type after alias resolution. Each function declaration in the extension shall have no explicit object parameter; the extension therefore declares only type-associated static functions. An extension function has no implicit receiver and its definition has no access to the target class's private or protected members. An extension declaration does not change the target type's identity, layout, inheritance, or destruction, and its functions are not class members.
+
+\provision
+The containing namespace, the target's semantic type after alias resolution, and the declared function identity determine the identity of a type-associated static function declaration. Ordinary function redeclaration, overload, and definition rules apply to extension functions. The extension block is visible in its declaring source file. When the block is exported, its associated functions are made available to importers under \S\ref{sec:source-files-and-modules}.
+
+\begin{example}
+\begin{cbcode}
+namespace std {
+    export extend usize {
+        fn to_string(usize value) -> string;
+    }
+}
+\end{cbcode}
+The extension declares a type-associated static function for \code{usize}. In a source file where this exported extension is visible, \code{usize::to_string(value)} uses type-qualified lookup. It does not add a member to the primitive type or make \code{to_string(value)} an unqualified candidate.
+\end{example}
+
+\provision
+An anonymous class, union, or enumeration type is a definition used directly as a type specifier in a variable declaration. It omits the type name and is followed by the ordinary declarator, as in \code{class \{ i32 value; \} item;}. The declaration introduces \code{item} whose type is the newly defined type; the type has no name and cannot be referred to independently by a type name. The enclosing variable declaration supplies the terminating semicolon; no semicolon follows the closing brace of the inline type definition. Anonymous class types may have base clauses and template heads only where the corresponding surrounding declaration context permits them. An anonymous enumeration follows the scoped or unscoped rules of its corresponding named form. An anonymous type definition declares no type name and cannot be forward-declared or separately redeclared.
 
 \provision
 Class members are public by default. An access label changes the visibility of following members until another access label is encountered. A \code{protected} member is accessible in its declaring class and in member functions of classes derived from it, subject to the access rules in this subclause. A non-static data member is a subobject of each containing class object. A base class subobject is also a subobject of its derived-class object. A static data member belongs to the class itself, has static storage duration, is not a subobject, and has one object shared by all instances of that class. A static member may be named as \code{Class::member} or through an object of that class.
@@ -256,6 +283,12 @@ Ordinary identifier-named data members and member functions belong to the public
 
 \provision
 Without an access qualifier, identifier-named member lookup within a class or a definition of one of its members searches that class's private, protected, then public declaration spaces. If no declaration is found in the class, lookup searches its base classes according to the inheritance lookup rules. A declaration in the derived class hides base-class declarations of the same name. Declarations found in distinct base subobjects are ambiguous unless a declaration in the derived class declares that name. Accessibility is checked after lookup and does not cause lookup to retry in a base class or declaration space. Locals and parameters retain lexical precedence in unqualified lookup. Outside the class, unqualified member lookup searches public members only. An explicit qualifier selects an access space, subject to ordinary scope and import visibility and the applicable access rules. This permits explicit private access outside the class for members of that class; it does not bypass access restrictions imposed by an inheritance path.
+
+\provision
+For type-qualified lookup, visible type-associated static functions contribute to the public lookup space as separate associated declarations; this contribution does not add declarations to the target type. Where existing class lookup searches private, protected, then public spaces, extension functions are considered only in the public space; a declaration selected in an earlier private or protected space hides them. Where existing lookup searches only public declarations, default type-qualified lookup may select visible extensions. A primitive type has no class declaration spaces, so its type-qualified lookup uses the public extension contribution. An explicit \code{public} qualifier selects the public space and may select visible extension functions; explicit \code{private} and \code{protected} qualifiers do not. In the public space, a selected function overload set combines with visible extensions, while a selected non-function declaration controls lookup as specified below.
+
+\provision
+An extension function participates only when its declaration is visible in the lookup environment and its target type after alias resolution matches the type qualifier exactly. For the selected declaration space, if ordinary lookup finds a non-function declaration of the requested name, that declaration controls lookup and type-associated functions do not make the name callable. If ordinary lookup finds function declarations or no declaration, visible type-associated static functions join the function candidate set and ordinary overload resolution applies. Type-associated functions are not inherited and do not participate in simple-name, namespace-qualified, or object-member lookup.
 
 \provision
 A base using-declaration shall name an accessible, unambiguous base class and a member found by lookup in that base. It makes the named base declarations available in the derived class's lookup under the access label where the using-declaration appears. A using-declaration may make an inherited overload set available alongside declarations of the same name in the derived class. It does not declare a new function or change the identity of the base declarations. Constructor inheritance by a declaration such as \code{using Base::Base} is not supported in this language version.
@@ -381,7 +414,7 @@ declaration statement = variable declaration;
 \end{grammarcode}
 
 \provision
-A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) after removing any enclosing parentheses, an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, assignment, or compound assignment may have a non-\code{void} type, or (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}. In either exception, the expression result is discarded as if by an explicit \code{discard} statement. This permission does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. An assignment or marked call nested inside a larger expression does not grant permission to discard that larger expression.
+A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) after removing any enclosing parentheses, an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, assignment, or compound assignment may have a non-\code{void} type; (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}; or (3) after removing any enclosing parentheses, the expression is a direct new-expression. In each exception, the expression result is discarded as if by an explicit \code{discard} statement. Discarding a new-expression result does not end the constructed object's lifetime or release its supplied storage. The permission for a discard-marked function does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. An assignment, marked call, or new-expression nested inside a larger expression does not grant permission to discard that larger expression.
 
 \begin{example}
 If the corresponding operation is well-formed for \code{i}, each of \code{++i;}, \code{i++;}, \texttt{-\kern0pt-i;}, and \texttt{i-\kern0pt-;} is permitted even if the operation produces a value.
@@ -571,6 +604,23 @@ The payload is initialized as an object of its selected type under the ordinary 
 
 \provision
 An established constructor failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Exact-type automatic propagation establishes the payload object as the matching function result object or active object-valued alternative. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
+
+\begin{example}
+\begin{cbcode}
+fn append() -> void | allocation_failure | overflow;
+
+class string_builder {
+    fn string_builder(mut this) ! allocation_failure | overflow {
+        append() ?? {
+            case void: yield;
+            case allocation_failure failure: raise $failure;
+            case overflow failure: raise $failure;
+        };
+    }
+}
+\end{cbcode}
+Assume \code{allocation_failure} and \code{overflow} are visible object types. The bindings designate alternatives of the ordinary function result. Relocation of either binding transfers the tagged-union payload's destruction responsibility to a temporary reference; \code{raise} then move-initializes the constructor-failure payload from that reference. This follows the tagged-union payload relocation and temporary-reference raise rules. It is distinct from moving a constructor-failure payload out of a borrowed failure-dispatch binding, which remains open.
+\end{example}
 
 \begin{example}
 \begin{cbcode}

@@ -41,7 +41,7 @@ cast expression = "(", type, ")", unary expression;
 postfix expression = postfix operand | result dispatch expression;
 postfix operand = ordinary postfix expression | mutable member call |
     access-qualified member expression | access-qualified mutable member call |
-    access-qualified class member expression;
+    access-qualified type member expression;
 ordinary postfix expression = primary expression, {postfix suffix};
 mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
 access qualifier = "public" | "protected" | "private";
@@ -49,9 +49,12 @@ access-qualified member expression = access qualifier, primary expression,
     named member access suffix, {postfix suffix};
 access-qualified mutable member call = access qualifier, "@", primary expression,
     named member access suffix, call suffix, {postfix suffix};
-access-qualified class member expression = access qualifier, type name, "::",
+access-qualified type member expression = access qualifier, type qualifier, "::",
     identifier, [template argument list], {postfix suffix};
-primary expression = "this" | integer primitive meta value | template-id | name | literal | parenthesized expression;
+type-qualified member expression = type qualifier, "::", identifier, [template argument list];
+type qualifier = primitive type keyword | type name;
+primary expression = "this" | integer primitive meta value | type-qualified member expression |
+    template-id | name | literal | parenthesized expression;
 integer primitive meta value = integer type keyword, "::", ("min" | "max");
 template-id = name, template argument list;
 name = ["::"], identifier, {"::", identifier};
@@ -74,7 +77,7 @@ boolean literal = "true" | "false";
 \end{grammarcode}
 
 \provision
-The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} name the built-in compile-time limit values specified in \S\ref{sec:primitive-types}. In a qualified expression, if the qualifier denotes an integer primitive type after alias resolution and template argument substitution, and the final name is \code{min} or \code{max}, the expression denotes the corresponding built-in value. All other qualified names follow ordinary qualified lookup. The spellings \code{min} and \code{max} remain ordinary identifiers outside these forms.
+The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} name the built-in compile-time limit values specified in \S\ref{sec:primitive-types}. In a qualified expression, if the qualifier denotes an integer primitive type after alias resolution and template argument substitution, and the final name is \code{min} or \code{max}, the expression denotes the corresponding built-in value. These built-in values take precedence over type-associated function lookup, and a type extension for an integer primitive type shall not declare a function named \code{min} or \code{max}. The spellings \code{min} and \code{max} remain ordinary identifiers outside these forms.
 
 \provision
 In a function that declares an explicit object parameter, \code{this} denotes that parameter and is a primary expression. In other contexts, \code{this} is not an expression.
@@ -86,7 +89,10 @@ In the mutable member-call form, the receiver shall be a primary expression; any
 Access qualification applies only to the first named member access in its expression; later member accesses use ordinary lookup. \code{private obj.a.b} selects private \code{a}; \code{private (obj.a).b} selects private \code{b}. The access-qualified \code{@} form selects its named member in the same way and remains subject to mutable-receiver rules.
 
 \provision
-Class-qualified access selects a static member in the named class's chosen declaration space. Instance members use object access, as in \code{public this.size()}. When a class type name could also begin an object path, class qualification takes precedence: \code{public C::shared.field} selects \code{shared}, then looks up \code{field} normally; \code{public (C::shared).field} selects \code{field} on that object.
+Type-qualified access selects a static member in the named type's chosen declaration space and, under \S\ref{sec:declarations}, may also select visible type-associated static functions. Instance members use object access, as in \code{public this.size()}; type-associated static functions are available only through type-qualified lookup. When a type name could also begin an object path, type qualification takes precedence: \code{public C::shared.field} selects \code{shared}, then looks up \code{field} normally; \code{public (C::shared).field} selects \code{field} on that object.
+
+\provision
+A type-qualified member expression's qualifier shall denote an object type after alias resolution. The primitive type keywords and type names provide type qualifiers; a type name that resolves to a type takes precedence over interpreting the same spelling as an object path.
 
 \provision
 A base-qualified member access of the form \code{object.Base::member} performs member lookup in the named base class and bypasses declarations that hide that name in the derived class. The named class shall be an accessible, unambiguous base class of the object's static type. The selected member remains subject to its ordinary access and call rules. A base-qualified access designates the selected member of the existing base subobject; it does not create a base object or permit relocation of the base subobject itself.
@@ -451,12 +457,15 @@ If construction completes normally, the expression yields an ordinary reference 
 \provision
 A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \(T\). It shall not schedule automatic destruction of the constructed object.
 
+\provision
+A direct new-expression may be used where \S\ref{sec:statements} permits a discardable expression. Discarding its result discards only the ordinary reference produced by the new-expression; it does not end the constructed object's lifetime or release the supplied storage.
+
 \begin{example}
 
 \begin{cbcode}
-discard new Foo(get_value()) @ get_storage();
+new Foo(get_value()) @ get_storage();
 \end{cbcode}
-Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}.
+Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}. The expression statement discards the resulting ordinary reference; the constructed object remains within its lifetime in the supplied storage.
 \end{example}
 
 \begin{example}
@@ -472,10 +481,11 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 
 \begin{grammarcode}
 result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
-result dispatch suffix = "??", (abbreviated dispatch type | result dispatch body);
+result dispatch suffix = "??", (abbreviated dispatch type |
+    ["(", type, ")"], result dispatch body);
 abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
-result dispatch branch = result dispatch label, compound statement;
+result dispatch branch = result dispatch label, statement;
 result dispatch label = ("default" | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
@@ -483,10 +493,10 @@ result dispatch label = ("default" | ("case", type, [identifier])), ":";
 A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For construction, the compound form handles a selected constructor failure as specified in \S\ref{sec:constructor-failures}.
 
 \provision
-For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type. Each reachable \code{yield} in a failure-handling branch shall establish that same result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
+For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type, unless the form supplies an explicit result type. Each reachable \code{yield} in a failure-handling branch shall establish the dispatch expression's result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
 
 \provision
-A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in this form shall be parenthesized, as in \code{value ?? (T*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? T * *p} parses as \code{(f() ?? T) * (*p)}; a pointer alternative is written \code{f() ?? (T*)}. A compound dispatch branch consists of its label followed by one compound statement. The compound statement is the branch body and establishes its scope. Labels in that body are statements of the body and are not labels of the enclosing result dispatch.
+A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in an abbreviated dispatch shall be parenthesized, as in \code{value ?? (T*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? T * *p} parses as \code{(f() ?? T) * (*p)}; a pointer alternative is written \code{f() ?? (T*)}. In compound dispatch, an optional parenthesized type before the branch body is an explicit result type, not an alternative selector. It may be any complete type specifier, including qualified pointer and reference types. A compound dispatch branch consists of its label followed by one statement; a compound statement establishes the branch scope. Labels within that statement are statements of the statement and are not labels of the enclosing result dispatch.
 
 \provision
 For compound dispatch on a function result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \(T\) contributes \(T\); an ordinary designation of an object of type \(T\) contributes \(T\) and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \(T\) contributes \(T\) and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit cast. The type shall not be inferred from unresolved overload candidates.
@@ -495,6 +505,19 @@ When no expected type is supplied, if reachable \code{yield} statements exist an
 
 \provision
 An object result of a compound dispatch is initialized directly in a destination supplied by its use when that destination has exactly the dispatch's established result type. If the surrounding destination has a different type, the dispatch first establishes its own result and the surrounding initialization applies its ordinary conversion rules. An ordinary-reference result is established by binding, not by object construction. A \code{yield} does not require an intermediate object solely to move an object result again. A reachable normal branch end without a result is ill-formed; a path that diverges or transfers control out of the dispatch does not need to yield.
+
+When a compound dispatch supplies an explicit result type \(T\), that type determines the dispatch expression's type. If the left operand completes normally with a value, that value initializes the result of type \(T\) under the ordinary initialization rules, as if yielded by the dispatch. The handler branches run only for the handled alternative or failure; any reachable \code{yield} in a branch shall initialize \(T\). A branch that returns or otherwise transfers control out of the enclosing function does not need to yield. Without an explicit result type, the existing result type determination rules apply.
+
+\begin{example}
+\begin{cbcode}
+mut char_t* storage = (mut char_t*)(
+    malloc(bytes, alignment) ?? (mut void*) {
+        case allocation_failure failure: return alloc_err(bytes, alignment) + failure;
+    }
+);
+\end{cbcode}
+The explicit result type makes the dispatch expression produce \code{mut void*}. When \code{malloc} succeeds, its value initializes that result automatically. On allocation failure, the selected branch returns from the enclosing function, so it does not yield a dispatch result. The enclosing cast converts the successful result to \code{mut char_t*}.
+\end{example}
 
 \subsubsection{Abbreviated Form}
 

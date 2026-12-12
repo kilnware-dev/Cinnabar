@@ -135,6 +135,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item unscoped enumeration declarations (\code{enum});
   \item scoped enumeration declarations (\code{enum class});
   \item function declarations (\code{fn}), including function templates;
+  \item type extension declarations (\code{extend});
   \item concept declarations (\code{concept});
   \item type alias declarations (\code{using}), including template aliases;
   \item variable declarations; and
@@ -176,6 +177,9 @@ Name lookup in a source file considers declarations in that file and declaration
 
 \provision
 The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting source file's interface. Ordinary file imports are not transitive unless re-exported. Re-export and module-aggregation cycles are evaluated as the least fixed point of the union of explicitly imported declaration identities. Cycles do not create declarations on their own or cause unbounded processing.
+
+\provision
+An exported type extension makes its associated function declarations available to importers of the declaring source file. An unexported type extension is available only in its declaring source file. Module aggregation includes exported type extension declarations under the same rules as other exported declarations.
 
 \provision
 A module declaration establishes a named, target-global aggregate import interface. A module is not a namespace, a translation unit, a declaration owner, or a source-membership rule. It does not change declaration identity or automatically grant visibility among source files. A module body may contain source-registration directives and module-body import declarations, which do not have the \code{export} prefix. A registration directive inside a module registers the identified source or library with the target but does not contribute its declarations to the module interface. An import declaration inside a module contributes the imported interface's declaration identities to the module aggregate; it does not change the ordinary import environment of the source file containing the module declaration. Module meaning is independent of parsing and registration order.
@@ -295,6 +299,9 @@ namespace A {
 
 \provision
 Candidate formation for a function call or overloaded operator expression shall use only declarations found in the applicable lexical, class, and namespace scopes, together with declarations made available to that lookup environment by the applicable import rules. It shall not add candidates by searching namespaces associated with argument types (argument-dependent lookup). A declaration in another source file shall not be a candidate solely because that file belongs to the same module or target; it is a candidate only if the applicable import rules make it visible.
+
+\provision
+Type-associated static function declarations participate only in type-qualified lookup, as specified in \S\ref{sec:declarations}. They do not participate in simple-name, namespace-qualified, or object-member lookup, and they do not add candidates through argument-dependent lookup.
 
 \subsubsection{Class Scope}
 

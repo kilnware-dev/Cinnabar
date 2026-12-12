@@ -299,22 +299,26 @@ A concept declares structural operation requirements over one or more template p
 \begin{grammarcode}
 concept declaration = template head, "concept", identifier,
     "{", {operation requirement}, "}";
+inline concept requirement = "concept", "{", {operation requirement}, "}";
 operation requirement = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
 \provision
-An operation requirement describes an operation through its declaration. A qualified operation requirement identifies an operation belonging to the designated type or namespace. A member operation requirement dependent on a type parameter shall qualify the operation name with that type parameter. Such a requirement describes an operation to be found; it is distinct from an ordinary member declaration and does not introduce a member or an object parameter.
+An inline concept requirement is an anonymous concept definition used at the point where a constraint is written. It has no name and is evaluated as a constraint at that point; template parameters in the enclosing declaration are visible to its operation requirements. It may be used directly in a requires clause, for example \code{requires concept \{ fn type_t::to_string(this) -> string; \}}. Unlike a named concept declaration, it cannot be referenced elsewhere or explicitly supplied as a concept predicate. It imposes the same satisfaction rules as a named concept with the same requirements.
+
+\provision
+An operation requirement describes an operation through its declaration. A qualified operation requirement identifies an operation belonging to the designated type or namespace. A member operation requirement dependent on a type parameter shall qualify the operation name with that type parameter. Such a requirement describes an operation to be found; it is distinct from an ordinary member declaration and does not introduce a member or an object parameter. Its explicit object parameter, if any, describes the required receiver in the same way as for an ordinary function declaration.
 
 \begin{example}
 \begin{cbcode}
 template<typename type_t>
 concept stringifiable {
-    fn type_t::to_string() -> string;
+    fn type_t::to_string(this) -> string;
 }
 
 template<typename type_t>
 concept hashable {
-    fn type_t::hash() -> usize;
+    fn type_t::hash(this) -> usize;
 }
 
 template<typename lhs_t, typename rhs_t, typename result_t>
@@ -332,22 +336,22 @@ A type need not name a concept it satisfies. An operation requirement may be sat
 After substituting the concept arguments, a declared operation satisfies a requirement only if it is accessible in the applicable lookup environment and its parameter types and return form match those specified by the requirement. Matching compares semantic types. For a member function requirement, compare ordinary parameters separately from the receiver; the explicit object parameter is checked by the receiver rule below. A parameter's mutable-access requirement shall also match. Concept matching does not perform implicit conversions. A built-in operation may satisfy a requirement only when its specified operand and result types match the requirement.
 
 \provision
-A function requirement qualified by a type parameter, such as \code{fn type_t::f()}, requires an instance member of the substituted type. The matching declaration shall have an explicit object parameter. If the requirement has no receiver-mutability marker, the instance member shall be usable without mutable receiver access; a declaration with \code{mut this} does not satisfy it. A generic operation candidate is deduced from the required parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
+A function requirement whose qualified name designates a type-qualified operation shall specify whether it requires a static or instance function through the presence or absence of an explicit object parameter. Without an explicit object parameter, the matching declaration shall be a static member function or a visible type-associated static function targeted at the substituted type, and shall not declare an explicit object parameter. With \code{this}, it shall be an instance member function whose receiver does not require mutable access. With \code{mut this}, it shall be an instance member function whose receiver requires mutable access. A type-associated static function cannot satisfy either instance requirement. The explicit object parameter shall precede all ordinary parameters and is checked separately from them; ordinary parameter types, return form, and mutable-access requirements shall match exactly under the preceding rules. This applies uniformly to concrete and dependent type qualifiers; substitution does not introduce an implicit receiver. A requirement qualified by a namespace, or an unqualified free-function requirement, shall not declare an explicit object parameter. A generic operation candidate is deduced from the required ordinary parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
 
 \provision
 Lookup of a concept name in a \code{requires} clause follows ordinary lookup at the clause's point of declaration. For satisfaction of an explicit constraint, the declarations available to the constrained declaration in its definition-scope lookup environment shall be used under the source-file, import, export, and namespace rules of this specification. Declarations that become visible only at the call site or are merely registered elsewhere in the target shall not be added to that environment.
 
 \provision
-For a qualified operation requirement, lookup follows ordinary qualified lookup in the designated substituted class or namespace and the applicable source-file and import visibility rules. For other declared function and operator requirements, candidate lookup uses the constrained declaration's definition-scope lookup environment and does not add candidates from argument-associated namespaces or the call site. Built-in operations may satisfy a requirement under the rules for that operation. Satisfying a requirement does not introduce a name binding or make an operation available to expressions in the constrained declaration.
+For a qualified operation requirement, lookup follows ordinary qualified lookup in the designated substituted class, type, or namespace and the applicable source-file and import visibility rules. For a type qualifier, this lookup includes visible type-associated static functions in the public lookup space under \S\ref{sec:declarations}. For other declared function and operator requirements, candidate lookup uses the constrained declaration's definition-scope lookup environment and does not add candidates from argument-associated namespaces or the call site. Built-in operations may satisfy a requirement under the rules for that operation. Satisfying a requirement does not introduce a name binding or make an operation available to expressions in the constrained declaration.
 
 \provision
-For a qualified operation requirement on a class, select its member declaration space under \S\ref{sec:declarations} using the constrained declaration's definition-scope lookup context.
+For a qualified operation requirement on a class, select its member declaration space under \S\ref{sec:declarations} using the constrained declaration's definition-scope lookup context. Type-associated static functions contribute only when that lookup selects the public declaration space. A primitive type has no class declaration spaces, so its qualified operation requirements use the public lookup space for visible type-associated static functions.
 
 \provision
 Calls in a generic function body, including dependent calls, remain subject to ordinary lookup in that function's definition scope. The caller's lookup environment does not add candidates to that of the called function. Consequently, a free operation visible only at the call site cannot make a type satisfy a concept required by an imported generic function. Namespace qualification shall be respected.
 
 \begin{openitem}
-The complete grammar of operation requirements remains to be specified. The syntax for requiring a mutable instance receiver or a static member remains open. Satisfying an operation requirement does not guarantee that a later ordinary expression call resolves to the same declaration.
+The complete grammar of operation requirements remains to be specified. Satisfying an operation requirement does not guarantee that a later ordinary expression call resolves to the same declaration.
 \end{openitem}
 
 \subsection{Explicit Constraint Clauses}
@@ -360,7 +364,8 @@ requires clause = "requires", constraint expression;
 constraint expression = constraint disjunction;
 constraint disjunction = constraint conjunction, {"||", constraint conjunction};
 constraint conjunction = constraint primary, {"&&", constraint primary};
-constraint primary = concept predicate | "(", constraint expression, ")";
+constraint primary = concept predicate | inline concept requirement |
+    "(", constraint expression, ")";
 concept predicate = qualified identifier, [template argument list];
 qualified identifier = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
@@ -523,4 +528,7 @@ Constraint normalization and its interaction with template argument deduction; d
 \subsection{Conformance Requirements for Templates and Concepts}
 
 \provision
-The preceding rules require the following observable outcomes: a template head may parameterize a function, class, or type alias; a value template parameter has no runtime object or storage; resolved semantic arguments determine specialization identity; an alias template denotes its substituted type; packs preserve argument order and have compile-time cardinality and indexing; function-template deduction structurally matches supported type patterns before conversions, rejects conflicting type deductions, and applies defaults afterward; the expected result type and current constraint satisfaction do not supply deductions; function-template parameter-pattern specificity does not order tied candidates; a non-template is preferred to a template specialization only when their conversion sequences and constraints tie; a concept may be satisfied structurally without type opt-in; a function requirement qualified by a type parameter uses the designated type's member lookup and matches an accessible instance-operation signature without implicit conversions; a selected deleted operation does not satisfy a concept requirement and does not trigger fallback; caller-only declarations do not satisfy requirements in a constrained declaration's definition scope; an unsatisfied explicit function constraint makes its candidate ineligible; an unsatisfied member function constraint does not by itself invalidate its class specialization; constraint composition orders function overloads by logical implication rather than operation overlap or current satisfaction; incomparable candidates may be ambiguous; failure of a selected function body does not trigger enclosing-overload fallback; and a recursive check with the same concept declaration, semantic arguments, and lookup environment is satisfied without further evaluation.
+The preceding rules require the following observable outcomes: a template head may parameterize a function, class, or type alias; a value template parameter has no runtime object or storage; resolved semantic arguments determine specialization identity; an alias template denotes its substituted type; packs preserve argument order and have compile-time cardinality and indexing; function-template deduction structurally matches supported type patterns before conversions, rejects conflicting type deductions, and applies defaults afterward; the expected result type and current constraint satisfaction do not supply deductions; function-template parameter-pattern specificity does not order tied candidates; a non-template is preferred to a template specialization only when their conversion sequences and constraints tie; a concept may be satisfied structurally without type opt-in; a function requirement qualified by a type uses its qualified lookup, including visible type-associated static functions in the public lookup space, and matches an accessible signature without implicit conversions; omission of an explicit object parameter matches only a static member or visible type-associated static function, \code{this} matches only a non-mutable instance member, and \code{mut this} matches only a mutable instance member; type-parameter substitution does not introduce a receiver; free-function requirements cannot declare an explicit object parameter and static member requirements do not match unrelated free functions; ordinary parameter types are matched independently of the explicit object parameter; a selected deleted operation does not satisfy a concept requirement and does not trigger fallback; caller-only declarations do not satisfy requirements in a constrained declaration's definition scope; an unsatisfied explicit function constraint makes its candidate ineligible; an unsatisfied member function constraint does not by itself invalidate its class specialization; constraint composition orders function overloads by logical implication rather than operation overlap or current satisfaction; incomparable candidates may be ambiguous; failure of a selected function body does not trigger enclosing-overload fallback; and a recursive check with the same concept declaration, semantic arguments, and lookup environment is satisfied without further evaluation.
+
+\provision
+For otherwise matching and accessible declarations, a requirement with no explicit object parameter is satisfied by a static member or visible type-associated static function targeted at the substituted type; a requirement with \code{this} is satisfied by a non-mutable instance member only; and a requirement with \code{mut this} is satisfied by a mutable instance member only. A type-associated static function does not satisfy either instance requirement. Substitution of a type parameter does not change this result. A static member requirement does not match an unrelated free function, an instance requirement does not match a static member, and an explicit object parameter is not permitted in a free-function or namespace-qualified requirement. The explicit object parameter is matched independently of ordinary parameter types. Concept satisfaction does not introduce a name binding or change ordinary expression lookup.
