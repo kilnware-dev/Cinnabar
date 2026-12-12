@@ -16,3 +16,11 @@ Integer and floating-point literals may have a distinct compile-time type, tenta
 \subsection{User-Defined Numeric Literal Suffixes}
 
 An overloadable suffix for numeric literals is a possible addition. Its declaration spelling, suffix tokenization, interaction with built-in literal forms, overload selection, and interaction with the proposed \code{number literal} type remain undecided. No suffix syntax or underscore policy is specified by this proposal.
+
+\subsection{Raised Values and Error Contracts}
+
+This proposal distinguishes ordinary result alternatives from raised values. Selecting an ordinary result alternative completes the call normally. Raising a value interrupts normal evaluation and is intended to propagate through callers unless handled. A type has no intrinsic error status and may be used as an ordinary result type or a raised payload type, subject to type restrictions that remain to be specified.
+
+As a possible extension, ordinary functions and operator functions may declare raised payload types in their interfaces using \code{!}, and their bodies may use \code{raise}. For example, \code{fn read() -> Value ! ReadError;} illustrates the proposed notation only; it does not extend the function grammar or specify function-type identity or overload resolution.
+
+The proposal intends a raised value to propagate through a call unless it is handled, with the receiving function's declared raised types forming part of its contract. It does not yet specify whether propagation requires an exact type match or permits conversion, or whether the existing \code{??} forms handle raised outcomes or another handling form is needed. The current constructor-failure cleanup and propagation rules remain in force; their interaction with raised values from ordinary functions and operators remains to be specified.
