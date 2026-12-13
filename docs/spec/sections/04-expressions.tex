@@ -54,7 +54,8 @@ access-qualified type member expression = access qualifier, type qualifier, "::"
 type-qualified member expression = type qualifier, "::", identifier, [template argument list];
 type qualifier = primitive type keyword | type name;
 primary expression = "this" | integer primitive meta value | type-qualified member expression |
-    template-id | name | literal | parenthesized expression;
+    default construction expression | template-id | name | literal | parenthesized expression;
+default construction expression = type, "(", ")";
 integer primitive meta value = integer type keyword, "::", ("min" | "max");
 template-id = name, template argument list;
 name = ["::"], identifier, {"::", identifier};
@@ -75,6 +76,9 @@ postfix increment or decrement = "++" | "--";
 literal = integer literal | floating literal | character literal | string literal | boolean literal;
 boolean literal = "true" | "false";
 \end{grammarcode}
+
+\provision
+When a type is followed by empty parentheses in an expression, the form performs default construction of that type. The type shall be an object type. It performs the same default initialization as an object definition without an initializer; there is no separate value-initialization behavior. Thus \code{char()} produces the default value of \code{char}, and \code{T()} produces a value of type \code{T} by default construction. A class type uses its zero-argument constructor; other types follow the default-construction rules in \S\ref{sec:construction}. Any object materialized to represent the result is default-constructed. A type name in this form is parsed as a type, not as a function name.
 
 \provision
 The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} name the built-in compile-time limit values specified in \S\ref{sec:primitive-types}. In a qualified expression, if the qualifier denotes an integer primitive type after alias resolution and template argument substitution, and the final name is \code{min} or \code{max}, the expression denotes the corresponding built-in value. These built-in values take precedence over type-associated function lookup, and a type extension for an integer primitive type shall not declare a function named \code{min} or \code{max}. The spellings \code{min} and \code{max} remain ordinary identifiers outside these forms.
