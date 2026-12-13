@@ -18,13 +18,22 @@ explicit object parameter = ["mut"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form];
 function declaration = [template head], [requires clause], function declarator, (";" | function body);
+exported function declaration = "export", [template head], [requires clause],
+    function declarator, (";" | function body);
+qualified function definition = [template head], [requires clause], qualified function declarator, function body;
 function body = compound statement;
+qualified function declarator = "fn", qualified function name, "(", parameter list, ")",
+    ["->", ["discard"], return form];
+qualified function name = namespace name, "::", identifier | type name, "::", identifier;
+namespace name = ["::"], identifier, {"::", identifier};
 constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration];
 constructor declaration = [requires clause],
     (constructor declarator, (";" | [constructor initializer list], function body) |
-     deleted special member declaration);
+     deleted special member declaration | defaulted special member declaration);
 deleted special member declaration = ["implicit"], "fn", type name,
     "(", parameter list, ")", "=", "delete", ";";
+defaulted special member declaration = ["implicit"], "fn", type name,
+    "(", parameter list, ")", "=", "default", ";";
 constructor initializer list = ":", member initializer, {",", member initializer};
 member initializer = base initializer | data member initializer;
 base initializer = type name, "(", [call argument list], ")";
@@ -55,8 +64,66 @@ call argument = ["@"], assignment expression;
 An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a positive integer. This rule permits dependent array bounds such as \code{element_t data[count]} in a class template.
 
 \begin{openitem}
-Function-type declarators, namespace declaration grammar, and qualified function names remain to be specified.
+Function-type declarators, the full namespace declaration grammar, qualified declaration-only function names, and qualified constructor, destructor, and operator definitions remain to be specified.
 \end{openitem}
+
+\subsubsection{Qualified Function Definitions}\label{sec:qualified-function-definitions}
+
+\provision
+A qualified function definition shall occur at namespace scope and shall name a function in an established namespace or class scope. A namespace is established in the current target when it is declared by a Cinnabar source registered with that target. A class qualifier shall resolve, after alias resolution and template substitution, to a complete Cinnabar class whose primary complete definition belongs to the target's registered Cinnabar source set. A class whose only definition comes from a foreign frontend or library interface does not satisfy this requirement. Visibility through a same-target import does not disqualify a class whose primary definition belongs to the target's registered source set. A dependent class-template qualifier is checked after substitution. A qualified function definition shall have a body; it does not declare a separate prototype-only form.
+
+\provision
+A qualified function definition introduces a declaration and definition in the named scope when no matching function declaration exists there. If a matching function declaration exists, the qualified definition defines that function under the ordinary identity, overload, and redeclaration rules. No prior declaration is required. The canonical namespace or class identity and the function signature determine the function's identity across the target. Declarations and definitions in different registered sources remain subject to the target-wide one-definition rule.
+
+\provision
+A new function qualified by a class type is a member of that class. It is public by default; when the qualified definition matches an existing member declaration, that declaration's access remains in force. The body of a class member function has the ordinary member access to private and protected members of its class. Public access controls which callers may use the member; it does not restrict access from the member body.
+
+\provision
+A qualified definition that introduces a new class member has no \code{export} form and does not add the member to an exported interface. Its visibility follows the ordinary source-file and import rules. A definition matching an existing exported declaration does not change that declaration's export status. Public access and source visibility are independent.
+
+\provision
+For a class-qualified definition, omission of an explicit object parameter makes the function static. An explicit \code{this} or \code{mut this} parameter makes it an instance member and determines its receiver's mutability under the ordinary member-function rules. A namespace-qualified function shall not declare an explicit object parameter. A class-qualified instance function may be called on a derived-class object when its receiver binds through the existing accessible, unambiguous derived-to-base conversion. The definition adds a member only to its named class; it creates no member in a derived class, override relationship, virtual dispatch, or object-layout change.
+
+\provision
+A template head on a qualified function definition follows the rules in \S\ref{sec:templates}. For a non-template class or namespace qualifier, it parameterizes the function. For a dependent class-template qualifier, the head shall declare the primary class template's parameters in matching order and kind; substitution identifies the class specialization whose scope receives the member. A definition that also introduces a member-function template of a class template would require nested template heads and remains to be specified. Explicit or partial class and function specializations, and qualified constructor, destructor, and operator definitions, also remain to be specified.
+
+\begin{example}
+\begin{cbcode}
+class Counter {
+private:
+    i32 value;
+}
+
+fn Counter::get(this) -> i32 {
+    return this.value;
+}
+
+fn Counter::reset(mut this) {
+    this.value = 0;
+}
+
+fn Counter::make() -> Counter {
+    return Counter();
+}
+\end{cbcode}
+The definitions introduce public members without prior declarations inside \code{Counter}. The instance functions can access its private data; \code{make} is static because it has no explicit object parameter.
+\end{example}
+
+\begin{example}
+\begin{cbcode}
+template<typename value_t>
+class Cell {
+public:
+    value_t value;
+}
+
+template<typename value_t>
+fn Cell<value_t>::get(this) -> value_t {
+    return this.value;
+}
+\end{cbcode}
+The template head supplies the primary class template's parameter. The definition adds \code{get} as a member of each corresponding \code{Cell} specialization; \code{get} is not a member-function template.
+\end{example}
 
 \provision
 An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Parenthesized direct initialization uses call-argument syntax, including optional \code{@} markers subject to the constructor and candidate-viability rules. Braces without \code{=} are not an initializer form. For a class object, list initialization may select a constructor taking an initializer-list parameter; any constructor selected by list initialization shall be declared \code{implicit}. A declarator with no initializer performs default initialization under \S\ref{sec:construction}.
@@ -69,6 +136,9 @@ A deleted special member declaration shall declare only a copy constructor or mo
 
 \provision
 All declarations of the same copy or move constructor shall agree on whether the constructor is deleted. A deleted declaration shall not be redeclared by a declaration with a body or by a non-deleted declaration.
+
+\provision
+A defaulted special-member declaration shall declare only a zero-argument constructor, copy constructor, or move constructor with the corresponding signature in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. It replaces the implicitly declared operation and requests the generated behavior for that operation. If that generated operation is unavailable, the defaulted operation is deleted. The defaulted declaration defines the operation and shall not be redeclared.
 
 \begin{example}
 \begin{cbcode}
@@ -115,7 +185,7 @@ The explicit object parameter, when present, shall be the first parameter and sh
 A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \provision
-A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration. The generated default constructor default-initializes each direct base class in base-clause order, then each non-static data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization and a zero-argument constructor invocation, as in \code{Foo()}, select this same constructor under the applicable construction rules.
+A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration; when it is declared \code{= default}, it requests the same generated initialization. The generated default constructor default-initializes each direct base class in base-clause order, then each non-static data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization and a zero-argument constructor invocation, as in \code{Foo()}, select this same constructor under the applicable construction rules.
 
 \provision
 When a constructor is selected, each argument corresponding to a parameter after \code{this} declared \code{mut} shall be prefixed with \code{@}; an argument corresponding to any other parameter shall not be prefixed with \code{@}. The \code{mut this} destination is supplied by construction and is never marked. This rule applies to constructor-call expressions, parenthesized direct initialization, and new-expression construction arguments wherever the construction operand uses a supported constructor-call form. Copy initialization and braced/list initialization do not provide marked constructor-argument slots, so they cannot select a constructor requiring mutable access to an argument. An explicit ordinary function call nested in a constructor argument follows the ordinary function-call rules.
@@ -206,13 +276,13 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
 
 \begin{grammarcode}
-class declaration = [template head], [requires clause], "class", identifier,
+class declaration = ["export"], [template head], [requires clause], "class", identifier,
     (";" | [base clause], "{", class body, "}");
 base clause = ":", base specifier, {",", base specifier};
 base specifier = [access specifier], type name;
 access specifier = "public" | "protected" | "private";
-type alias declaration = [template head], [requires clause], "using", identifier, "=", type, ";";
-type extension declaration = "extend", (primitive type keyword | type name), "{",
+type alias declaration = ["export"], [template head], [requires clause], "using", identifier, "=", type, ";";
+type extension declaration = ["export"], "extend", (primitive type keyword | type name), "{",
     {function declaration}, "}";
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
@@ -324,7 +394,7 @@ Within \code{size}, \code{this.size} selects the private data member. \code{publ
 A constructor member initializer resolves its target using these member lookup rules. An explicit access qualifier on the target selects the corresponding declaration space. The selected declaration shall be a non-static data member of the class being constructed; selecting a function or static member is ill-formed and does not cause lookup to retry in the other space. Members are still initialized in declaration order.
 
 \provision
-A base initializer shall name a direct base class of the class being constructed, and each direct base may be named at most once in the initializer list. It initializes that base subobject by direct initialization using its argument list. The selected base constructor is subject to ordinary candidate selection and access control. A direct base omitted from the list is default-initialized. An indirect base is initialized by the constructor of the direct base subobject that contains it. Base subobjects are initialized in base-clause order, before non-static data members, regardless of the textual order of the initializer list. A base initializer cannot select a base subobject for explicit relocation. In a user-declared move constructor of class \(D\), an initializer of the form \code{B(source)} for a direct base \(B\) selects move construction from the corresponding \(B\) subobject of the \(D$\) move source. The selected move constructor receives a nonbearing temporary-reference view of that base subobject. Copy construction is not a fallback if move construction is unavailable. This move-construction step is part of construction of the complete \(D\) destination and does not yield an independent relocation result.
+A base initializer shall name a direct base class of the class being constructed, and each direct base may be named at most once in the initializer list. It initializes that base subobject by direct initialization using its argument list. The selected base constructor is subject to ordinary candidate selection and access control. A direct base omitted from the list is default-initialized. An indirect base is initialized by the constructor of the direct base subobject that contains it. Base subobjects are initialized in base-clause order, before non-static data members, regardless of the textual order of the initializer list. A base initializer cannot select a base subobject for explicit relocation. In a user-declared move constructor of class \(D\), an initializer of the form \code{B(source)} for a direct base \(B\) selects move construction from the corresponding \(B\) subobject of the \(D\$\) move source. The selected move constructor receives a nonbearing temporary-reference view of that base subobject. Copy construction is not a fallback if move construction is unavailable. This move-construction step is part of construction of the complete \(D\) destination and does not yield an independent relocation result.
 
 \begin{example}
 \begin{cbcode}

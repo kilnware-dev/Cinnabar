@@ -3,7 +3,10 @@
 \subsection{Template Declarations}
 
 \provision
-A template declaration introduces a parameterized declaration. Its template parameters are declared in a template head preceding the declaration to which they apply.
+A qualified function definition may be preceded by a template head. The qualified function definition rules in \S\ref{sec:qualified-function-definitions} determine whether the head parameterizes the function or the class-template qualifier.
+
+\provision
+A template declaration introduces a parameterized declaration. Its template parameters are declared in a template head preceding the declaration to which they apply. Any permitted leading declaration specifier, including \code{export}, precedes the template head; a \code{requires} clause follows the head.
 
 \begin{grammarcode}
 template head = "template", "<", template parameter list, ">";
@@ -297,7 +300,7 @@ using default_vector = vector<element_t, allocator<element_t> >;
 A concept declares structural operation requirements over one or more template parameters. A concept is not a type, runtime object, or implementation of an operation. Satisfaction does not require explicit association between a type and the concept.
 
 \begin{grammarcode}
-concept declaration = template head, "concept", identifier,
+concept declaration = ["export"], template head, "concept", identifier,
     "{", {operation requirement}, "}";
 inline concept requirement = "concept", "{", {operation requirement}, "}";
 operation requirement = ? incomplete ? (* <???> *);
@@ -514,7 +517,7 @@ Deduction for value template parameters and packs, deduction when a class templa
 \end{openitem}
 
 \begin{openitem}
-The remaining pack-expansion grammar, parameter-pack placement and defaults, function parameter packs, and simultaneous expansion rules remain open. Explicit and partial specialization declarations, variable templates, and template heads on constructor and operator declarations remain to be specified.
+The remaining pack-expansion grammar, parameter-pack placement and defaults, function parameter packs, and simultaneous expansion rules remain open. Explicit and partial specialization declarations, variable templates, and template heads on constructor and operator declarations remain to be specified. Where such declarations permit a specifier such as \code{implicit}, that specifier precedes the template head.
 \end{openitem}
 
 \begin{openitem}
