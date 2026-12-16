@@ -814,7 +814,8 @@ For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes 
 \begin{grammarcode}
 additional type form = function type | type with qualifiers | additional type composition;
 function type = ? incomplete ? (* <???> *);
-type with qualifiers = ("mut" | "const"), type;
+type with qualifiers = ("mut" | "const" | deduced mutability qualifier), type;
+deduced mutability qualifier = "auto", ["(", (identifier | "this"), ")"];
 additional type composition = ? incomplete ? (* <???> *);
 generic type arguments = template argument list;
 \end{grammarcode}
@@ -825,6 +826,21 @@ Syntax and composition rules for function types remain to be specified. Generic 
 
 \provision
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
+
+\provision
+In a function declaration, \code{auto this} or a parameter of ordinary-reference type with the qualifier \code{auto} introduces an independently deduced mutability parameter. Deduction uses the mutability of the designation supplied by the caller before qualification conversions. A dependent qualifier \code{auto(a)} names a parameter of that function introducing deduced mutability (or \code{this} for a deduced receiver). It may qualify an ordinary-reference parameter or result. A dependent parameter does not independently deduce mutability. After deduction, ordinary binding rules apply: a mutable designation may bind to an immutable reference, but not conversely. No qualifier may grant mutable access to an immutable designation.
+
+\provision
+Each combination of deduced mutabilities determines a distinct function specialization. Its body and result alternatives are checked with the substituted qualifiers. A dependent result qualifier does not participate in deduction. A bare deduced qualifier in a result, a reference to an unknown or non-deducing parameter, and a deduced qualifier outside these function declaration contexts are ill-formed. Ordinary lifetime and access requirements remain in force. Existing argument-marker requirements are not changed by this deduction.
+
+\begin{example}
+\begin{cbcode}
+fn select(auto T& a, auto(a) T& b) -> auto(a) T& {
+    return b;
+}
+\end{cbcode}
+If the first argument is immutable, either a mutable or immutable second argument can bind. If the first argument is mutable, the second shall permit mutable access.
+\end{example}
 
 \begin{openitem}
 In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. The role and binding level of \code{mut} in composed types, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified.

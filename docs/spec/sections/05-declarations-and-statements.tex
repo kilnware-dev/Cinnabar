@@ -14,16 +14,16 @@ parameter = ["mut"], type, identifier, [array parameter suffix], {array declarat
 constant expression = integer literal | character literal | integer primitive meta value | qualified name;
 array bound = constant expression | identifier;
 array parameter suffix = "[", [array bound], "]";
-explicit object parameter = ["mut"], "this";
+explicit object parameter = ["mut" | "auto"], "this";
 parameter list = [parameter, {",", parameter}];
-function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form];
+function declarator = "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration];
 function declaration = [template head], [requires clause], function declarator, (";" | function body);
 exported function declaration = "export", [template head], [requires clause],
     function declarator, (";" | function body);
 qualified function definition = [template head], [requires clause], qualified function declarator, function body;
 function body = compound statement;
 qualified function declarator = "fn", qualified function name, "(", parameter list, ")",
-    ["->", ["discard"], return form];
+    ["->", ["discard"], return form], [failure declaration];
 qualified function name = namespace name, "::", identifier | type name, "::", identifier;
 namespace name = ["::"], identifier, {"::", identifier};
 constructor declarator = ["implicit"], "fn", type name, "(", parameter list, ")", [constructor failure declaration];
@@ -39,10 +39,11 @@ member initializer = base initializer | data member initializer;
 base initializer = type name, "(", [call argument list], ")";
 data member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
 constructor failure declaration = "!", type, {"|", type};
+failure declaration = "!", type, {"|", type};
 destructor declarator = "fn", "~", type name, "(", explicit object parameter, ")";
 operator declarator = ["implicit"], "fn", "operator", operator spelling,
-    "(", parameter list, ")", ["->", ["discard"], return form] |
-    "fn", "operator", type, "(", ")";
+    "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration] |
+    "fn", "operator", type, "(", ")", [failure declaration];
 operator spelling = one operator token listed in the expression grammar;
 operator declaration = [requires clause], operator declarator, (";" | function body);
 destructor declaration = destructor declarator, (";" | function body);
@@ -182,7 +183,10 @@ Every non-static member function declares its object parameter explicitly as \co
 The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. A constructor’s explicit object parameter shall be \code{mut this}. A destructor’s explicit object parameter shall be \code{this}. A member function declared in a base class may be called on a derived-class object when the receiver can bind to the function's object parameter through an accessible, unambiguous derived-to-base conversion.
 
 \provision
-A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Ordinary functions do not declare constructor failures. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+A constructor is declared as \code{fn} followed by the class name and has no return type. It declares \code{mut this}, which designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. Failures propagated from subobject construction contribute automatically to the constructor’s effective failure set and need not be repeated in its annotation. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through \code{mut this}; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+
+\provision
+An ordinary function or operator function may declare one or more distinct raised payload types after \code{!}, separated by \code{|}. Each declared type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. Repeating a type is ill-formed. The failure declaration is part of the function's interface and shall agree across redeclarations; it participates in function identity and overload resolution. An omitted failure declaration denotes an empty direct failure set. Failures propagated from called functions are included in the function's effective failure set and need not be repeated in its annotation. A move constructor remains prohibited from raising or propagating failures.
 
 \provision
 A zero-argument constructor has no parameters other than \code{mut this}. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration; when it is declared \code{= default}, it requests the same generated initialization. The generated default constructor default-initializes each direct base class in base-clause order, then each non-static data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization of a class and empty-parentheses construction, as in \code{Foo()}, use this same constructor; empty-parentheses construction of other object types follows the default-construction rules in \S\ref{sec:construction}.
@@ -254,7 +258,7 @@ If a function declarator omits the return form, its return type is \code{void}. 
 The types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
 
 \provision
-The type of a returned value selects the matching tagged-union alternative. When the operand is a temporary reference, its designated object type selects the object-valued alternative, and that alternative is initialized from the designated object under the ordinary move-construction rules. A constructor failure is specified separately (\S\ref{sec:raise-statements}).
+The type of a returned value selects the matching tagged-union alternative. When the operand is a temporary reference, its designated object type selects the object-valued alternative, and that alternative is initialized from the designated object under the ordinary move-construction rules. Raised failures are separate from ordinary return alternatives and are specified in \S\ref{sec:raise-statements}.
 
 \begin{example}
 In \code{A | err_alloc}, the function may return a value of type \code{A} or \code{err_alloc}. The type of the returned value selects the alternative.
@@ -667,13 +671,13 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in the body of a constructor that is not a move constructor. Each declared failure payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the constructor's declared direct failure list; no conversion chooses a different payload type. A constructor may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
+A raise statement shall occur in a constructor that is not a move constructor or in an ordinary function body. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the enclosing function's declared direct failure list; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
 The payload is initialized as an object of its selected type under the ordinary object-initialization rules before cleanup that would invalidate its source. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}; if the program intends to move from it, it shall write a relocation expression such as \code{raise $error;}. When the operand is a temporary reference, move construction initializes the payload and consumes that reference. When the operand produces a value, the payload is initialized directly where ordinary initialization permits. A constructor failure while initializing the payload is handled or propagated from the payload-initialization construction site; the original failure is not established, and no partial payload escapes.
 
 \provision
-An established constructor failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Exact-type automatic propagation establishes the payload object as the matching function result object or active object-valued alternative. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
+An established raised failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. For a constructor failure, exact-type propagation may establish the payload object as the matching function result object or active object-valued alternative. For an ordinary function failure, propagation delivers the same raised outcome to the caller. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
 
 \begin{example}
 \begin{cbcode}
@@ -710,10 +714,10 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation to a matching function result follows \S\ref{sec:constructor-failures}.
 
 \provision
-A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate while evaluating initializers of its members and array elements. A type handled by compound dispatch at its construction site does not propagate from that site. Repeated occurrences of the same type in the set identify one failure type.
+A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate while evaluating its initializers or body. An ordinary function's effective failure set comprises its declared direct payload types and failure types propagated from calls or constructions in its body. A type handled by compound dispatch at its call or construction site does not propagate from that site. Repeated occurrences of the same type in a set identify one failure type. If a function's effective set contains a type not listed in its direct declaration, that type is nevertheless part of its interface contract and shall be available to callers.
 
 \begin{openitem}
-The representation of effective constructor failure sets in interfaces imported from other targets remains to be specified. Explicitly moving a constructor-failure payload out of a borrowed case binding remains to be specified; an ordinary object-valued use of that binding follows the ordinary initialization rules.
+The representation of effective failure sets in interfaces imported from other targets remains to be specified. Explicitly moving a failure payload out of a borrowed case binding remains to be specified; an ordinary object-valued use of that binding follows the ordinary initialization rules.
 \end{openitem}
 
 

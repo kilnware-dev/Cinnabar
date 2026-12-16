@@ -44,6 +44,7 @@ A target is a compilation and artifact-production boundary. It comprises registe
 \provision
 The standardized target types initially include executables, static libraries, and shared libraries. A compiler shall report its supported target types and platform and profile identifiers through \S\ref{sec:compiler-interface}. Reporting a type and a platform separately does not imply support for every combination; an unsupported combination shall be diagnosed. Additional target kinds require a later project-format or protocol extension and are not selectable through version 1 configuration or protocol.
 
+
 \provision
 Unrelated targets do not implicitly inherit source files, import environments, dependency bindings, search paths, or build actions from one another. A project client selects a target and resolved variant; the compiler owns the authoritative interpretation of its source registration, semantic dependencies, and build graph.
 

@@ -98,6 +98,17 @@ pack expansion = template parameter pack name, "...";
 \end{grammarcode}
 
 \provision
+While parsing a template argument list, a \code{>} token that is not nested within an argument closes the list rather than acting as a relational operator. A \code{>>} token in that position is interpreted as two consecutive \code{>} tokens. The first closes the current template argument list; the second may close an enclosing list or be used by the surrounding construct. A \code{>>} within a parenthesized argument remains a shift operator. Outside this closing-delimiter context, \code{>>} retains its ordinary operator meaning.
+
+\begin{example}
+\begin{cbcode}
+vector<vector<i32>> values;
+buffer<(8 >> 1)> small_buffer;
+\end{cbcode}
+The first declaration closes two nested template argument lists. In the second, the parentheses make the shift part of the template argument.
+\end{example}
+
+\provision
 Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion.
 
 \provision
@@ -513,7 +524,11 @@ The keyword \code{meta} is intended to introduce compile-time evaluation constru
 \subsection{Open Template Items}
 
 \begin{openitem}
-Deduction for value template parameters and packs, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified. The timing of template-body validation and instantiation, and the visibility required to instantiate a template declared in another source file, also remain open.
+For each target, the initial instantiation worklist contains every defined non-template function and complete non-template class. These requests use empty template-argument lists. Processing a function instance discovers the concrete function and class specializations required by its resolved body; processing a class specialization discovers the concrete specializations required by its bases, fields, and members. Newly discovered requests are appended to the same worklist. Each request is identified by its declaration and canonical semantic template arguments, including an empty argument list for non-template declarations. An existing in-progress request is reused to support recursion; a completed request is reused without repeating instantiation. Processing continues until no requests remain. Template bodies are validated when their concrete specialization is processed.
+
+At a use, overload and template candidate lookup considers only declarations visible at that source position. Deduction and explicit-constraint checking determine candidate eligibility before selection; explicit constraints are evaluated in the lookup environment of the constrained declaration. The selected declaration and its canonical arguments identify the instance request. Its body is then resolved in the declaration's definition lookup environment, which also governs further requests discovered while processing that body. A failure while validating the selected instance is diagnosed for that instance and does not cause overload resolution to select a different candidate. A candidate that is not visible at the use site cannot be selected or instantiated.
+
+Deduction for value template parameters and packs, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified.
 \end{openitem}
 
 \begin{openitem}
@@ -521,7 +536,7 @@ The remaining pack-expansion grammar, parameter-pack placement and defaults, fun
 \end{openitem}
 
 \begin{openitem}
-Parsing explicit template argument lists in expressions, including their disambiguation from relational expressions and the tokenization of nested closing angle brackets versus the \code{>>} operator, remains to be specified. The constraint-expression evaluation order, short-circuit behavior, negation, arbitrary compile-time predicates, and constraint expansion over packs also remain open.
+Disambiguation of explicit template argument lists from relational expressions remains to be specified. The constraint-expression evaluation order, short-circuit behavior, negation, arbitrary compile-time predicates, and constraint expansion over packs also remain open.
 \end{openitem}
 
 \begin{openitem}

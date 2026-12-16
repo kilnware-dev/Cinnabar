@@ -7,6 +7,16 @@
 This clause records proposals only. Proposals here are not part of the specified language; unresolved requirements are recorded in open items at the clauses where they apply.
 \end{informative}
 
+\subsection{Reactive Toolchain Architecture}
+
+A workspace-scoped coordinator is a proposed implementation architecture, not a new conformance requirement. Interactive clients would select targets to maintain continuously, while the coordinator observes inputs, schedules compilation and assembles products. Compiler workers may retain target-wide semantic analysis initially; scheduling granularity need not coincide with language semantic granularity.
+
+A single authoritative graph would represent source analysis, foreign compilation, generated inputs, linking and product assembly. Actions would declare their inputs and outputs. A change to a product-only input would not require unrelated semantic analysis. Results from superseded snapshots would not become current.
+
+Interactive execution would select an already published successful product without triggering compilation. This is distinct from the version 1 \code{artifact} operation, which ensures availability and may perform work. Explicit selection of an older successful generation, persistent subscriptions, cancellation, and a shared daemon transport are proposed extensions; their protocol schemas and lifetime rules remain undecided. The required version 1 process binding is unchanged.
+
+The bootstrap may continue to use CMake for its C++ implementation while these facilities are developed. This does not imply that CMake is part of the Cinnabar project model.
+
 \section{Proposed Additions}\label{sec:proposed-additions}
 
 \subsection{Compile-Time Number Literals}
@@ -19,8 +29,8 @@ An overloadable suffix for numeric literals is a possible addition. Its declarat
 
 \subsection{Raised Values and Error Contracts}
 
-This proposal distinguishes ordinary result alternatives from raised values. Selecting an ordinary result alternative completes the call normally. Raising a value interrupts normal evaluation and is intended to propagate through callers unless handled. A type has no intrinsic error status and may be used as an ordinary result type or a raised payload type, subject to type restrictions that remain to be specified.
+Ordinary result alternatives and raised values are distinct outcomes. Selecting an ordinary result alternative completes the call normally. Raising a value interrupts normal evaluation and propagates through callers unless handled. A type has no intrinsic error status and may be used as an ordinary result type or a raised payload type, subject to the restrictions in \S\ref{sec:declarations}.
 
-As a possible extension, ordinary functions and operator functions may declare raised payload types in their interfaces using \code{!}, and their bodies may use \code{raise}. For example, \code{fn read() -> Value ! ReadError;} illustrates the proposed notation only; it does not extend the function grammar or specify function-type identity or overload resolution.
+Ordinary functions and operator functions declare raised payload types in their interfaces using \code{!}, and their bodies may use \code{raise}. For example, \code{fn read() -> Value ! ReadError;} declares a function that can either return a \code{Value} or raise a \code{ReadError}.
 
-The proposal intends a raised value to propagate through a call unless it is handled, with the receiving function's declared raised types forming part of its contract. It does not yet specify whether propagation requires an exact type match or permits conversion, or whether the existing \code{??} forms handle raised outcomes or another handling form is needed. The current constructor-failure cleanup and propagation rules remain in force; their interaction with raised values from ordinary functions and operators remains to be specified.
+Raised values propagate through calls when the receiving function's effective failure set contains the exact payload type. Compound \code{??} dispatch can handle raised failures from ordinary calls and construction. Operators use the same function declaration, propagation, and handling rules, which permits bounds-sensitive operators to raise an out-of-bounds payload.

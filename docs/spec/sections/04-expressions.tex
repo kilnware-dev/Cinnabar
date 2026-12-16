@@ -108,7 +108,7 @@ An access qualifier selects lookup space without changing receiver evaluation, t
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
-The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions and the tokenization of nested closing angle brackets remain open there.
+The form \code{(T) e} is syntactically recognized as a cast when the sequence inside the parentheses denotes a type and the following sequence is a unary expression. Otherwise, parentheses around an expression form a parenthesized expression. This recognition rule does not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions remains open there.
 
 \provision
 The ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
@@ -490,11 +490,11 @@ result dispatch suffix = "??", (abbreviated dispatch type |
 abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
 result dispatch branch = result dispatch label, statement;
-result dispatch label = ("default" | ("case", type, [identifier])), ":";
+result dispatch label = (("default", [identifier]) | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
 \provision
-A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For construction, the compound form handles a selected constructor failure as specified in \S\ref{sec:constructor-failures}.
+A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For a raised failure from a function call or construction, the compound form handles the failure as specified in \S\ref{sec:constructor-failures}.
 
 \provision
 For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type, unless the form supplies an explicit result type. Each reachable \code{yield} in a failure-handling branch shall establish the dispatch expression's result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
@@ -558,10 +558,20 @@ Only an alternative of the same type is propagated by the rule stated here. Conv
 \provision
 In compound dispatch on a function result represented by a tagged union, a case label identifies an alternative by its type. A default label applies when the active alternative has no matching case label. When exactly one label applies, execution begins at the corresponding branch.
 
-Each case label in a function-result dispatch shall name an alternative of the function’s declared result type. Each case label in a constructor-failure dispatch shall name a payload type in the selected constructor’s effective failure set. Every such alternative or payload type shall match exactly one case label or, when no case label names it, the default label. Thus compound dispatch shall be exhaustive. Two case labels shall not name the same semantic type, and at most one default label may occur.
+Each case label in a function-result dispatch shall name an alternative of the function’s declared result type. Each case label in a failure dispatch shall name a payload type in the called function's effective failure set. Every such alternative or payload type shall match exactly one case label or, when no case label names it, the default label. Thus compound dispatch shall be exhaustive. Two case labels shall not name the same semantic type, and at most one default label may occur.
 
 \provision
-In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch does not introduce a payload binding.
+In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type not named by an explicit case. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
+
+\begin{example}
+\begin{cbcode}
+operation() ?? {
+    case void: yield;
+    default err: return err;
+};
+\end{cbcode}
+Each remaining payload type independently initializes the enclosing function result under the ordinary return rules.
+\end{example}
 
 \provision
 A \code{yield} statement completes evaluation of its target dispatch expression as specified in \S\ref{sec:yield-statements}. A \code{return} statement returns from the enclosing function as specified in \S\ref{sec:return-statements}.
@@ -586,16 +596,16 @@ Initialization from a relocated payload follows \S\ref{sec:relocation-expression
 \subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
 
 \provision
-A constructor failure propagates automatically when the next enclosing construction or function result can carry its payload and no compound dispatch handles it at the construction site. An unhandled failure shall not propagate out of a move constructor; such a move constructor is ill-formed under \S\ref{sec:relocation-from-temporary-reference}. A failure raised while evaluating a member or array-element initializer propagates through an enclosing constructor other than a move constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A failure from another construction in a constructor body propagates when its payload type is in that constructor's effective failure set; a non-move constructor is canceled and required cleanup follows \S\ref{sec:construction}. In an ordinary function, a failure propagates as the function result when its payload type exactly matches the function's ordinary return type or one of its alternative return types. The payload establishes that result before ordinary scope-exit cleanup. No conversion is performed to choose a propagation destination. If any payload type in a construction's effective failure set cannot propagate to the next enclosing context, an exhaustive compound dispatch over the full effective failure set at the construction site is required. A compound dispatch at the construction site handles the failure there instead of propagating it.
+A raised failure propagates automatically from a function call unless compound dispatch handles it at that call site. A raised failure from an ordinary function propagates through each enclosing ordinary function whose effective failure set contains that exact payload type; it becomes the caller's raised outcome and does not select an ordinary return alternative. A raised failure from a call in a non-move constructor cancels that constructor and propagates when its payload type is in the constructor's effective failure set. A failure from a member or array-element initializer propagates through an enclosing constructor other than a move constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. An unhandled failure shall not propagate out of a move constructor; such a move constructor is ill-formed under \S\ref{sec:relocation-from-temporary-reference}. A constructor failure from construction within an ordinary function propagates when its payload type is in the function's effective failure set. A failure type absent from the enclosing context's effective failure set requires an exhaustive compound dispatch at the call or construction site. The payload and its destruction responsibility propagate without conversion or reinitialization. A handled failure does not propagate from that site.
 
 \provision
 Fallible default initialization required by member relocation is permitted. A failure from this initialization is a failure of the member-relocation expression and propagates or is handled under the rules above. If compound dispatch handles it at that expression, the member-relocation expression shall be parenthesized, as in \code{($object.member) ??} \texttt{\{ ... \}}.
 
 \provision
-The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.
+The compound form may be applied at a function-call or construction site. If the call or construction completes normally, evaluation proceeds with its ordinary result without executing a failure-dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.
 
 \provision
-If construction fails, the applicable branch is selected after construction-failure cleanup. A case label identifies a failure by a payload type in the selected constructor’s effective failure set (\S\ref{sec:raise-statements}). A default label applies if no case label matches the selected failure. The branch binding rule in the compound form above applies to a failure’s associated value.
+If the call raises or construction fails, the applicable branch is selected after the callee's scope-exit cleanup or construction-failure cleanup, respectively. A case label identifies a failure by a payload type in the called function's effective failure set (\S\ref{sec:raise-statements}); a default label applies if no case label matches. The branch binding rule in the compound form above applies to a failure's associated value.
 
 \provision
 A branch may recover by executing a \code{yield} statement that establishes a result for the dispatch expression, or exit the enclosing function by executing a \code{return} statement. The returned value’s type implicitly selects the matching alternative of that function (\S\ref{sec:return-statements}).
@@ -611,8 +621,29 @@ The branch supplies a replacement result for a failure with payload type \code{u
 \end{example}
 
 \provision
-An unhandled constructor failure may propagate as a function result only under the exact-type rule above. A function result that normally selects an alternative of a tagged union is not a constructor failure and remains governed by \S\ref{sec:result-dispatch}.
+An unhandled raised failure propagates from the call site under the effective failure-set rules above. For ordinary function calls, it remains a raised outcome and does not select an alternative of the function's ordinary result. A function result that normally selects an alternative of a tagged union remains governed by \S\ref{sec:result-dispatch}.
+
+\begin{example}
+\begin{cbcode}
+class out_of_bounds {};
+
+class array_view {
+    fn operator[](usize index) -> i32 ! out_of_bounds;
+};
+
+fn read(array_view view) -> i32 ! out_of_bounds {
+    return view[4];
+}
+
+fn safe_read(array_view view) -> i32 {
+    return view[4] ?? {
+        case out_of_bounds: { yield -1; }
+    };
+}
+\end{cbcode}
+The overloaded subscript may raise \code{out_of_bounds}. The failure propagates through \code{read}, whose effective failure set includes that type, and \code{safe_read} handles it at the operator call site.
+\end{example}
 
 \begin{openitem}
-On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules. The abbreviated form for constructor failures also remains to be specified.
+On construction failure, no object is established and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. For a failed ordinary function call, its ordinary result is not established. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules. Abbreviated dispatch for raised failures remains to be specified.
 \end{openitem}
