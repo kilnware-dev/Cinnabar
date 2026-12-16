@@ -210,6 +210,9 @@ The contexts that materialize temporary objects, and expression-specific boundar
 \subsection{Function Calls}\label{sec:function-calls}
 
 \provision
+A function pointer may be used as the callee of a function call. The parameter and result types and calling convention are those of its designated function type. Calling through a null pointer or a pointer that does not designate a callable function of that type has undefined behavior.
+
+\provision
 The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision

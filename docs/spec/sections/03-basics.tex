@@ -789,7 +789,8 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 \begin{grammarcode}
 type = established type form | additional type form;
 established type form = type atom, {pointer type suffix}, [reference type suffix];
-type atom = primitive type keyword | type name | pack index;
+type atom = primitive type keyword | type name | pack index |
+    "(", function type, ")";
 primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
     "char" | "wchar" | "wwchar";
 integer type keyword = "i08" | "i16" | "i32" | "i64" | "i128" | "ptrdiff" |
@@ -813,7 +814,10 @@ For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes 
 
 \begin{grammarcode}
 additional type form = function type | type with qualifiers | additional type composition;
-function type = ? incomplete ? (* <???> *);
+function type = [foreign ABI], "fn", "(", [function parameter types], ")",
+    "->", type;
+function parameter types = type, {",", type};
+foreign ABI = "extern", string literal;
 type with qualifiers = ("mut" | "const" | deduced mutability qualifier), type;
 deduced mutability qualifier = "auto", ["(", (identifier | "this"), ")"];
 additional type composition = ? incomplete ? (* <???> *);
@@ -821,7 +825,26 @@ generic type arguments = template argument list;
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for function types remain to be specified. Generic type arguments are specified in \S\ref{sec:templates}. Explicit pointer or reference type compositions that designate an array type remain to be specified; the only array-derived type composition defined here is the pointer to the remaining element type produced by array-parameter adjustment. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+Generic type arguments are specified in \S\ref{sec:templates}. Explicit pointer or reference type compositions that designate an array type remain to be specified; the only array-derived type composition defined here is the pointer to the remaining element type produced by array-parameter adjustment. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+\end{openitem}
+
+\provision
+A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, result type, and calling convention. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
+
+\provision
+A function type may be named by a type alias. A pointer to a function type is an object type and may be formed through that alias or by applying a pointer suffix to a parenthesized function type. Function pointers are nullable and default-initialize to null. Function pointer arithmetic is ill-formed. Implicit conversions between pointers to distinct function types are not permitted. A function type itself shall not be used as an object type.
+
+\begin{example}
+\begin{cbcode}
+using Function = fn(i32, i32) -> i32;
+using Callback = Function*;
+using Direct = (fn(i32, i32) -> i32)*;
+using Native = (extern "system" fn(i32) -> i32)*;
+\end{cbcode}
+\end{example}
+
+\begin{openitem}
+Function references, function address formation, variadic and multiple-result function types, and the complete syntax for foreign ABI function definitions remain to be specified.
 \end{openitem}
 
 \provision
