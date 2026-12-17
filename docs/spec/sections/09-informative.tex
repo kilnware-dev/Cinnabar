@@ -13,7 +13,7 @@ A workspace-scoped coordinator is a proposed implementation architecture, not a 
 
 A single authoritative graph would represent source analysis, foreign compilation, generated inputs, linking and product assembly. Actions would declare their inputs and outputs. A change to a product-only input would not require unrelated semantic analysis. Results from superseded snapshots would not become current.
 
-Interactive execution would select an already published successful product without triggering compilation. This is distinct from the version 1 \code{artifact} operation, which ensures availability and may perform work. Explicit selection of an older successful generation, persistent subscriptions, cancellation, and a shared daemon transport are proposed extensions; their protocol schemas and lifetime rules remain undecided. The required version 1 process binding is unchanged.
+Interactive execution would select an already published successful product without triggering compilation. This is distinct from an operation that ensures artifact availability and may perform compilation. Explicit selection of an older successful generation, persistent subscriptions, cancellation, and a shared daemon transport are proposed extensions; their protocol schemas and lifetime rules remain undecided. The portable compiler-client binding remains open.
 
 The bootstrap may continue to use CMake for its C++ implementation while these facilities are developed. This does not imply that CMake is part of the Cinnabar project model.
 
