@@ -30,10 +30,10 @@ multiplicative expression = pointer-to-member expression,
     {("*" | "/" | "%"), pointer-to-member expression};
 pointer-to-member expression = unary expression, {(".*" | "->*"), unary expression};
 unary expression = postfix expression | relocation expression | new expression | cast expression |
-    prefix expression | "sizeof", unary expression | "sizeof", "(", type, ")" |
-    "alignof", "(", type, ")" | "typeid", "(", expression, ")" |
+    prefix expression | "#sizeof", "(", type, ")" |
+    "#alignof", "(", type, ")" | "typeid", "(", expression, ")" |
     "noexcept", "(", expression, ")" | delete expression | "co_await", unary expression |
-    "countof", "(", template parameter pack name, ")";
+    "#countof", "(", template parameter pack name, ")";
 delete expression = "delete", ["[", "]"], cast expression;
 prefix expression = prefix operator, unary expression;
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
@@ -126,7 +126,7 @@ The precedence and associativity of expression forms and operators are as follow
 Scope resolution & \code{::} & Left to right. \\
 Postfix & \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
 Result dispatch & \code{??} & Left to right. \\
-Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \code{sizeof}; \code{alignof}; \code{typeid}; \code{noexcept}; \code{delete}; \code{co_await}; \code{countof} & Right to left. \\
+Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \code{#sizeof}; \code{#alignof}; \code{typeid}; \code{noexcept}; \code{delete}; \code{co_await}; \code{#countof} & Right to left. \\
 Relocation and construction & \code{$}; \code{new} construction form & Unary forms; operands are grouped by their productions. \\
 Pointer-to-member & \code{.*}, \code{->*} & Left to right. \\
 Multiplicative & \code{*}, \code{/}, \texttt{\%} & Left to right. \\
@@ -177,10 +177,10 @@ A full expression is an expression that is not a subexpression of another expres
 A program is ill-formed if a non-\code{void} expression result is discarded, except when the expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or is the complete expression of an expression statement, \code{for} initializer, or \code{for} iteration expression whose form is permitted to discard a non-\code{void} result by \S\ref{sec:statement-grammar}.
 
 \provision
-A temporary value is abstract. A temporary object is an object materialized to represent a temporary value. Unless an operation ends its lifetime earlier or another rule expressly establishes a different lifetime, a temporary object created during evaluation remains within its lifetime until completion of the full expression that contains its creation. A temporary reference created during evaluation expires at that same boundary unless its lifetime is ended earlier by relocation or by the end of a function call that uses it as an argument.
+A temporary object is an object materialized to represent a temporary value (\S\ref{sec:terms}). Materialization establishes an unnamed temporary reference bearing its destruction responsibility, whose lifetime ends at completion of the full expression unless consumed earlier or another rule establishes a different lifetime.
 
 \provision
-At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references in reverse order of their creation. When expiration destroys an object, that destruction occurs at that reference’s expiration point. Temporary objects not destroyed by reference expiration and whose destruction responsibility remains due at this boundary shall be destroyed in reverse order of successful construction. This ordering is determined by the lifetime of the responsibility-bearing entity, not by the construction order of the designated objects. An object whose responsibility was transferred to a bearer with a later lifetime is not destroyed at this boundary solely because it was created during the expression. Such transfer does not extend storage duration.
+At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references in reverse order of their creation. Destruction occurs at reference expiration under \S\ref{sec:temporary-reference-lifetime}; there is no independent temporary-object cleanup. Transfer of responsibility does not extend storage duration.
 
 \provision
 If evaluation ends by return, raise, yield, or another control transfer, each full expression whose evaluation is exited shall be cleaned up before control continues at the destination. A transfer within an enclosing expression does not complete that enclosing expression. The return value, failure payload, or yielded result shall be established before cleanup invalidates an operand needed to establish it (\S\ref{sec:scope-exit}).
@@ -213,7 +213,7 @@ The contexts that materialize temporary objects, and expression-specific boundar
 A function pointer may be used as the callee of a function call. The parameter and result types and calling convention are those of its designated function type. Calling through a null pointer or a pointer that does not designate a callable function of that type has undefined behavior.
 
 \provision
-The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and consume their corresponding arguments and assume their destruction responsibility. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
@@ -289,8 +289,31 @@ For signed arithmetic, the result is the mathematical result if it is representa
 \begin{quote}\small\textit{Note.} Two’s complement (\S\ref{sec:primitive-types}) specifies the representation of each representable integer. The arithmetic rules specify the effect of an out-of-range result.\end{quote}
 
 \begin{openitem}
-The integer arithmetic rules above are draft policy pending confirmation, including signed overflow, unsigned wrapping, division and remainder edge cases, and the set of operations covered. Rules for mixed operations involving \code{usize} or \code{ptrdiff}, context-dependent numeric literals, comparisons, bitwise operations, and shifts remain to be specified.
+The integer arithmetic rules above are draft policy pending confirmation, including signed overflow, unsigned wrapping, division and remainder edge cases, and the set of operations covered. Rules for mixed operations involving \code{usize} or \code{ptrdiff}, context-dependent numeric literals, and comparisons remain to be specified.
 \end{openitem}
+
+
+\subsection{Logical and Bitwise Operators}
+
+\provision
+An integer converts implicitly to \code{bool}: zero becomes \code{false}, and every other value becomes \code{true}. A pointer converts implicitly to \code{bool}: a null pointer becomes \code{false}, and every other pointer becomes \code{true}. A class may provide an implicit conversion function to \code{bool}. A Boolean value promotes to \code{i32}, with values zero and one respectively.
+
+\provision
+The built-in operators \code{!}, \code{&&}, and \code{||} convert their operands implicitly to \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. Overloaded logical operators follow ordinary operator-call rules and do not provide short-circuit evaluation.
+
+\provision
+The built-in bitwise operators \code{&}, \code{|}, and \code{^} apply the integer promotions and common-type rules of integer arithmetic and operate on the corresponding bits of their converted operands. The unary operator \code{~} complements every bit of its promoted integer operand. Unscoped enumeration operands participate through integral promotion; scoped enumeration operands do not participate in built-in bitwise operations.
+
+\provision
+Shift operators promote each operand independently and produce the promoted left operand's type. A negative shift count or a count greater than or equal to the width of the promoted left operand has undefined behavior. Left shift produces the residue of the shifted value modulo the width's power of two. Right shift of a signed integer is arithmetic; right shift of an unsigned integer is logical.
+
+\provision
+A built-in compound assignment applies its corresponding binary operator and converts the result to the left operand's type before storing it. The left designation is evaluated only once.
+
+\subsection{Enumeration Conversions}
+
+\provision
+An explicit cast may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct cast between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly promote to integers; scoped enumerations do not implicitly convert to integers or Boolean values. Integer-to-enumeration conversion requires an explicit cast.
 
 
 \subsection{Pointer Differences}\label{sec:pointer-differences}
@@ -321,13 +344,13 @@ A pointer to an object type may implicitly convert to \code{void*}, subject to t
 A null \code{void*} converts explicitly to a null pointer of the target object pointer type. A non-null \code{void*} cast to a pointer to an object type retains its storage address if that address satisfies the target type’s alignment requirement. Object access through the result is subject to \S\ref{sec:lifetime-and-access} and \S\ref{sec:object-alignment}.
 
 \provision
-A conversion between a pointer type and an integer type shall be explicit. The mapping is implementation-defined. If a pointer value is converted to a sufficiently wide integer type and the resulting integer is converted back to the original pointer type, the original pointer value shall be recovered. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.
+A conversion between a pointer type and an integer type shall be explicit. The numerical address mapping is implementation-defined. Conversion of a valid pointer to an integer produces a value independent of the designated object’s lifetime. Conversion of an integer to a pointer does not by itself establish object provenance, even if a live object occupies the corresponding address. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.
 
 \provision
 Neither a pointer conversion nor an integer round trip creates an object, extends its lifetime or storage duration, or permits access contrary to the applicable alignment and object access requirements.
 
 \begin{openitem}
-Except for derived-to-base conversions specified in \S\ref{sec:declarations}, the detailed qualification rules, implicit and explicit pointer conversions, pointer/integer round trips, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be confirmed or specified.
+Except for derived-to-base conversions specified in \S\ref{sec:declarations}, the detailed qualification rules, implicit and explicit pointer conversions, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be confirmed or specified.
 \end{openitem}
 
 
@@ -371,31 +394,25 @@ A base-class subobject shall not be the object designated by a relocation operan
 A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall support physical relocation under \S\ref{sec:relocation-from-temporary-reference}; otherwise the member relocation is ill-formed.
 
 \provision
-Evaluation physically relocates the selected member into independent result storage, ending its lifetime and occupancy at the original member storage. The independent result storage shall not overlap storage occupied by the selected member or any enclosing object. The member-relocation expression yields a temporary reference to the relocated object and bears its destruction responsibility. The member is left unoccupied; no replacement object is implicitly constructed.
+Evaluation physically relocates the selected member into independent result storage, ending its lifetime and occupancy at the original member storage. The independent result storage shall not overlap storage occupied by the selected member or any enclosing object. The member-relocation expression yields a temporary reference to the relocated object that bears its destruction responsibility. The member is left unoccupied; no replacement object is implicitly constructed.
 
 \provision
-The member-relocation evaluation supplies its responsibility-bearing source reference to the move-construction mechanism under \S\ref{sec:relocation-from-temporary-reference}. When that mechanism selects a user-defined move constructor, it supplies the constructor's source parameter with a separate nonbearing temporary-reference argument. The parameter bears no destruction responsibility and cannot destroy the source on parameter expiration. The selected move operation shall complete normally, shall have an empty effective failure set, and shall not invoke the source destructor. A type whose selected move operation cannot meet these requirements does not support physical relocation, and member relocation of its member is ill-formed.
+Member relocation establishes an independent source temporary reference for the selected member and supplies it to the ordinary move-construction mechanism (\S\ref{sec:relocation-from-temporary-reference}). The selected move operation shall complete normally and have an empty effective failure set. The source member’s occupancy shall have ended when member relocation completes; violation of this execution requirement has undefined behavior.
 
 \provision
-On successful relocation, the source lifetime and occupancy end, and the extracted object's destruction responsibility is borne by the temporary reference yielded by the member-relocation expression. Relocation does not invoke the source destructor. The enclosing object retains its lifetime and destruction responsibility, but the relocated member is not automatically destroyed as a subobject while it remains unoccupied.
-
-\provision
-Until the enclosing object ends its lifetime, the unoccupied member shall be initialized with a new object of the member's type before destruction of the enclosing object begins. Otherwise, destruction of the enclosing object has undefined behavior. While the member is unoccupied, an execution shall not use an independent designation to read or modify that member or one of its subobjects. These are execution requirements and apply also to reentrant code and aliases to the enclosing object. They do not prohibit access to unrelated live sibling members.
-
-\provision
-The relocation expression yields a temporary reference designating the extracted object in independent result storage and bearing its destruction responsibility. Every enclosing object retains its lifetime and destruction responsibility, and the root identity is not marked as relocated. No enclosing object or sibling member is implicitly destroyed. Once reinitialized, the member is subject to ordinary automatic destruction. Member relocation adds no relocation-operator overload and has no fallback that relocates an enclosing object.
+Every enclosing object retains its lifetime and destruction responsibility, and the root identity is not marked as relocated. No enclosing object or sibling member is implicitly destroyed. Once reinitialized, the member is subject to ordinary automatic destruction. Member relocation adds no relocation-operator overload and has no fallback that relocates an enclosing object.
 
 \provision
 A relocation may also designate the active object-valued member of a temporary tagged union through a payload binding established by compound result dispatch (\S\ref{sec:result-dispatch}). The union and its active member shall be within their lifetimes, and the active member shall have no independent bearer of destruction responsibility. It marks that payload binding as relocated, ends the union’s lifetime and occupancy without invoking its destructor, and discharges the union’s destruction responsibility. The resulting temporary reference designates the member and acquires destruction responsibility for it. A payload binding is subject to the use and control-flow join rules for a relocated identity in \S\ref{sec:relocated-identities}.
 
 \provision
-In other cases, a subobject may be relocated only after every enclosing object has ended its lifetime and the subobject is no longer subject to automatic destruction by an enclosing object. A program that directly designates a subobject of a statically known live enclosing object in those cases is ill-formed. Apart from that static rule, the lifetime and automatic-destruction conditions are execution requirements.
+In other cases, a subobject may be relocated only if it is within its lifetime and is no longer subject to automatic destruction by an enclosing object. A program that directly designates a subobject of a statically known live enclosing object in those cases is ill-formed. Apart from that static rule, the lifetime and automatic-destruction conditions are execution requirements.
 
 \provision
 A direct relocation of an identity yields a temporary reference and transfers that identity's destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. Direct identity relocation, relocation through a reference or pointer, and tagged-union payload relocation yield a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}). A member relocation instead yields the extracted object in the independent result storage specified above.
 
 \provision
-When a relocation operand produces a temporary value that is materialized as a complete object, the resulting temporary reference assumes the pending full-expression destruction responsibility for that object. The full-expression cleanup shall not separately destroy the object. If the temporary reference still bears responsibility at its expiration, destruction occurs at that expiration under \S\ref{sec:temporary-reference-lifetime}.
+When a relocation operand produces a temporary value materialized as a complete object, relocation consumes the materialization reference and transfers its destruction responsibility to the resulting reference.
 
 \begin{example}
 
@@ -415,7 +432,7 @@ Foo x = Foo();
 Bar member = $x.member;
 x.inspect();
 \end{cbcode}
-The member relocation extracts the member, leaving its storage unoccupied. The call may use the still-live enclosing object, subject to the prohibition on accessing the unoccupied member. Before \code{x} is destroyed, the program must initialize a new \code{Bar} in the member's storage; otherwise destruction of \code{x} has undefined behavior.
+The member relocation extracts the member, leaving its storage unoccupied. The call may use the still-live enclosing object, subject to the prohibition on accessing the unoccupied member. If ordinary destruction attempts to destroy the unoccupied member, the behavior is undefined. The member may be reconstructed before that step, or the enclosing object may be abandoned.
 \end{example}
 
 \begin{openitem}
@@ -425,7 +442,7 @@ The materialization rules for value operands remain to be specified.
 \subsubsection{Relocated Identities}\label{sec:relocated-identities}
 
 \provision
-A relocation designates its operand directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.
+A relocation designates an object directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.
 
 \provision
 At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every incoming path reachable under \S\ref{sec:static-reachability}. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
@@ -564,7 +581,7 @@ In compound dispatch on a function result represented by a tagged union, a case 
 Each case label in a function-result dispatch shall name an alternative of the function’s declared result type. Each case label in a failure dispatch shall name a payload type in the called function's effective failure set. Every such alternative or payload type shall match exactly one case label or, when no case label names it, the default label. Thus compound dispatch shall be exhaustive. Two case labels shall not name the same semantic type, and at most one default label may occur.
 
 \provision
-In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type not named by an explicit case. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
+In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A raised failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type not named by an explicit case. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
 
 \begin{example}
 \begin{cbcode}
@@ -596,13 +613,10 @@ The yielded result is established before \code{local} is destroyed on exit from 
 Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
 \end{openitem}
 
-\subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
+\subsubsection{Handling Raised Failures}\label{sec:constructor-failures}
 
 \provision
 A raised failure propagates automatically from a function call unless compound dispatch handles it at that call site. A raised failure from an ordinary function propagates through each enclosing ordinary function whose effective failure set contains that exact payload type; it becomes the caller's raised outcome and does not select an ordinary return alternative. A raised failure from a call in a non-move constructor cancels that constructor and propagates when its payload type is in the constructor's effective failure set. A failure from a member or array-element initializer propagates through an enclosing constructor other than a move constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. An unhandled failure shall not propagate out of a move constructor; such a move constructor is ill-formed under \S\ref{sec:relocation-from-temporary-reference}. A constructor failure from construction within an ordinary function propagates when its payload type is in the function's effective failure set. A failure type absent from the enclosing context's effective failure set requires an exhaustive compound dispatch at the call or construction site. The payload and its destruction responsibility propagate without conversion or reinitialization. A handled failure does not propagate from that site.
-
-\provision
-Fallible default initialization required by member relocation is permitted. A failure from this initialization is a failure of the member-relocation expression and propagates or is handled under the rules above. If compound dispatch handles it at that expression, the member-relocation expression shall be parenthesized, as in \code{($object.member) ??} \texttt{\{ ... \}}.
 
 \provision
 The compound form may be applied at a function-call or construction site. If the call or construction completes normally, evaluation proceeds with its ordinary result without executing a failure-dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.

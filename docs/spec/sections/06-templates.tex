@@ -17,7 +17,7 @@ value parameter = type, ["..."], identifier, ["=", assignment expression];
 \end{grammarcode}
 \provision
 
-A template head may precede a function declaration, class declaration, or type alias declaration. A concept declaration also begins with a template head. A variable template is not specified in this language version. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
+A template head may precede a function declaration, class declaration, or type alias declaration. A concept declaration may also begin with a template head. A variable template is not specified in this language version. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
 
 \provision
 A function without free template parameters has a fixed signature and does not acquire template parameters through call conversions. Fixed and generic functions use the same argument matching, conversion-ranking, overload-selection, and function-body validity rules. Template argument deduction does not alter the implicit conversion rules.
@@ -66,7 +66,7 @@ A value parameter is introduced by a type followed by an identifier, with an opt
 template<typename element_t, usize count>
 class array {
 public:
-    element_t data[count];
+    element_t[count] data;
 }
 
 template<typename value_type_t, value_type_t value>
@@ -224,7 +224,7 @@ public:
 \subsubsection{Pack Cardinality}
 
 \provision
-The keyword \code{countof} is an intrinsic that, when applied to a template parameter pack, yields the number of its elements as a compile-time value of type \code{usize}. The cardinality of an empty pack is zero.
+The intrinsic \code{#countof} is an intrinsic that, when applied to a template parameter pack, yields the number of its elements as a compile-time value of type \code{usize}. The cardinality of an empty pack is zero.
 
 \begin{grammarcode}
 template parameter pack name = identifier;
@@ -234,7 +234,7 @@ template parameter pack name = identifier;
 \begin{cbcode}
 template<typename... types_t>
 fn count() -> usize {
-    return countof(types_t);
+    return #countof(types_t);
 }
 
 count<i32, f32, bool>(); // 3
@@ -308,12 +308,14 @@ using default_vector = vector<element_t, allocator<element_t> >;
 \subsection{Concept Declarations}
 
 \provision
-A concept declares structural operation requirements over one or more template parameters. A concept is not a type, runtime object, or implementation of an operation. Satisfaction does not require explicit association between a type and the concept.
+A concept declares semantic requirements, optionally over template parameters. A concept is not a type, runtime object, or implementation of an operation. Satisfaction does not require explicit association between a type and the concept.
 
 \begin{grammarcode}
-concept declaration = ["export"], template head, "concept", identifier,
-    "{", {operation requirement}, "}";
-inline concept requirement = "concept", "{", {operation requirement}, "}";
+concept declaration = ["export"], [template head], "concept", identifier,
+    "{", {concept requirement}, "}";
+inline concept requirement = "concept", "{", {concept requirement}, "}";
+concept requirement = operation requirement | type requirement;
+type requirement = "typename", type, ";";
 operation requirement = ? incomplete ? (* <???> *);
 \end{grammarcode}
 
@@ -377,7 +379,8 @@ An explicit constraint clause is introduced by the keyword \code{requires} follo
 requires clause = "requires", constraint expression;
 constraint expression = constraint disjunction;
 constraint disjunction = constraint conjunction, {"||", constraint conjunction};
-constraint conjunction = constraint primary, {"&&", constraint primary};
+constraint conjunction = constraint unary, {"&&", constraint unary};
+constraint unary = "!", constraint unary | constraint primary;
 constraint primary = concept predicate | inline concept requirement |
     "(", constraint expression, ")";
 concept predicate = qualified identifier, [template argument list];
@@ -388,7 +391,7 @@ qualified identifier = ["::"], identifier, {"::", identifier};
 A concept predicate consists of a concept name and its applicable template arguments. The name shall denote a visible concept declaration, and the arguments shall satisfy its template parameters. A declaration without a \code{requires} clause has an always-satisfied constraint. A constraint clause is a property of the declaration and does not form part of a function type.
 
 \provision
-Conjunction has higher precedence than disjunction. Parentheses establish explicit grouping. A conjunction is satisfied if both operands are satisfied. A disjunction is satisfied if at least one operand is satisfied. Constraint composition participates in constraint implication, overload ordering, and declaration identity as specified below.
+Negation has higher precedence than conjunction, which has higher precedence than disjunction. Negation reverses satisfaction. Conjunction and disjunction evaluate left to right and short-circuit. Parentheses establish explicit grouping. A conjunction is satisfied if both operands are satisfied. A disjunction is satisfied if at least one operand is satisfied. Constraint composition participates in constraint implication, overload ordering, and declaration identity as specified below.
 
 \begin{example}
 \begin{cbcode}
@@ -506,7 +509,7 @@ The precise constraint normalization rules and the corresponding-parameter mappi
 Concept evaluation is coinductive. An active concept evaluation is identified by the concept declaration, its resolved semantic template arguments, and the lookup environment of the constrained declaration being checked. The arguments include type arguments, value arguments, and the ordered elements of each pack. Type arguments that denote the same semantic types identify the same substitution, regardless of alias spelling.
 
 \provision
-If evaluation recursively reaches the same active evaluation, that recursive occurrence shall be considered satisfied without further evaluation, even if the cycle has no independent evidence of satisfaction. Such recursion may occur when an operation requirement is matched by a constrained generic operation whose explicit constraint recursively requires the same concept. The remaining operation requirements shall still be evaluated and may cause the concept not to be satisfied. If evaluation reaches the same concept declaration and lookup environment with different template arguments, it is a distinct evaluation and its requirements shall be evaluated.
+A recursive evaluation through a negated predicate is ill-formed. If evaluation recursively reaches the same active evaluation, that recursive occurrence shall be considered satisfied without further evaluation, even if the cycle has no independent evidence of satisfaction. Such recursion may occur when an operation requirement is matched by a constrained generic operation whose explicit constraint recursively requires the same concept. The remaining operation requirements shall still be evaluated and may cause the concept not to be satisfied. If evaluation reaches the same concept declaration and lookup environment with different template arguments, it is a distinct evaluation and its requirements shall be evaluated.
 
 \provision
 A program whose template instantiation or concept evaluation does not terminate is ill-formed. Ordinary legal function recursion alone is not non-terminating template instantiation or concept evaluation. An implementation may reuse completed concept and instantiation results when doing so preserves the specified behavior.
@@ -517,8 +520,31 @@ Semantic equivalence for value template arguments, the detection and diagnosis o
 
 \subsection{Compile-Time Evaluation}
 
+\provision
+A type requirement is satisfied when its operand denotes an accessible type after substitution and lookup. Completeness is not required. Failed lookup or substitution within the requirement makes it unsatisfied; malformed syntax remains an error. A requirement introduces no declaration. A concept without a template head takes no template arguments.
+
+\begin{grammarcode}
+meta conditional = "meta", "if", "(", meta condition, ")", meta body,
+    ["else", (meta conditional tail | meta body)];
+meta conditional tail = "if", "(", meta condition, ")", meta body,
+    ["else", (meta conditional tail | meta body)];
+meta condition = constraint expression | expression;
+meta iteration = "meta", "for", "(", "typename", identifier, ":",
+    identifier, ")", meta body;
+meta body = "{", { ? construct permitted at the enclosing position ? }, "}";
+\end{grammarcode}
+
+\provision
+A meta conditional selects exactly one body, or none if no condition succeeds and no else body exists. A condition shall be a satisfied constraint or a compile-time boolean expression. Both bodies shall be syntactically valid; only the selected body participates in lookup, instantiation, source registration and code generation. At source scope, unconditional dependencies and target declarations shall be available before evaluating conditional dependencies. A dependency condition shall not depend on declarations introduced by its own selection, directly or indirectly. Such cycles are ill-formed.
+
+\provision
+A meta iteration over a type parameter pack expands its body once per element in pack order. Each expansion binds the identifier to the corresponding semantic type, with no runtime storage. An empty pack produces no expansion. Each expansion has its own local bindings; declarations introduced into an enclosing declaration space obey ordinary collision rules. Meta constructs do not introduce runtime control flow.
+
+\provision
+Compiler intrinsics are reserved operations written with an adjacent \code{#} prefix. They are parsed as language constructs, cannot be user-defined, and do not substitute source text. The initial operations are \code{#sizeof}, \code{#alignof}, and \code{#countof}. Layout queries yield compile-time \code{usize} values for complete object types using the compilation target layout. Pack cardinality follows the pack rules above.
+
 \begin{openitem}
-The keyword \code{meta} is intended to introduce compile-time evaluation constructs. Its declaration forms, statement forms, evaluation semantics, permitted operations, and interaction with template instantiation remain to be specified. The compile-time operations and evaluation order permitted in value template arguments and constraint expressions also remain open.
+General meta sequences, reflection intrinsics, value iteration, the standardized target declaration namespace, and disambiguation of overlapping constraint and expression forms remain to be specified.
 \end{openitem}
 
 \subsection{Open Template Items}
@@ -536,7 +562,7 @@ The remaining pack-expansion grammar, parameter-pack placement and defaults, fun
 \end{openitem}
 
 \begin{openitem}
-Disambiguation of explicit template argument lists from relational expressions remains to be specified. The constraint-expression evaluation order, short-circuit behavior, negation, arbitrary compile-time predicates, and constraint expansion over packs also remain open.
+Disambiguation of explicit template argument lists from relational expressions remains to be specified. Arbitrary compile-time predicates and constraint expansion over packs remain open.
 \end{openitem}
 
 \begin{openitem}

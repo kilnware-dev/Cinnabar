@@ -11,10 +11,9 @@
 A declarator is the part of a declaration that specifies the declared name and its associated type information. The following productions describe ordinary function declarators.
 
 \begin{grammarcode}
-parameter = ["mut"], type, identifier, [array parameter suffix], {array declarator suffix} | explicit object parameter;
+parameter = ["mut"], type, identifier | explicit object parameter;
 constant expression = integer literal | character literal | integer primitive meta value | qualified name;
 array bound = constant expression | identifier;
-array parameter suffix = "[", [array bound], "]";
 explicit object parameter = ["mut" | "auto"], "this";
 parameter list = [parameter, {",", parameter}];
 function declarator = ["virtual"], "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["override"], ["final"];
@@ -51,8 +50,7 @@ operator declaration = [requires clause], operator declarator, (";" | function b
 destructor declaration = destructor declarator, (";" | function body);
 variable declaration = typed variable declaration | inferred variable declaration;
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
-init declarator = identifier, {array declarator suffix}, [initializer];
-array declarator suffix = "[", array bound, "]";
+init declarator = identifier, [initializer];
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
 initializer = "=", assignment expression | "=", braced initializer |
     "(", [call argument list], ")";
@@ -64,7 +62,7 @@ call argument = ["@"], assignment expression;
 \end{grammarcode}
 
 \provision
-An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a positive integer. This rule permits dependent array bounds such as \code{element_t data[count]} in a class template.
+An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a positive integer. This rule permits dependent array bounds such as \code{element_t[count] data} in a class template.
 
 \begin{openitem}
 Function-type declarators, the full namespace declaration grammar, qualified declaration-only function names, and qualified constructor, destructor, and operator definitions remain to be specified.
@@ -181,7 +179,7 @@ The deleted declarations make copying and moving an \code{immovable} object ill-
 When list initialization of a class selects a constructor, it shall select a declared initializer-list constructor marked \code{implicit}. List initialization does not provide an implicit aggregate or memberwise copy operation.
 
 \provision
-Each array declarator suffix gives a positive constant element count. In a parameter declaration, only the first array bound may be omitted. An array parameter’s outermost array layer is adjusted to a pointer to its element type; following array dimensions remain part of that element type. This adjustment may yield a pointer to a nested array type even though no standalone syntax for that type is specified. Array parameters are therefore passed through the adjusted pointer type, and array types cannot be function return types in this language version.
+Each array type suffix gives a positive constant element count. An omitted bound is permitted only for the outermost array layer of a parameter type. An array parameter’s outermost array layer is adjusted to a pointer to its element type; following array dimensions remain part of that element type. This adjustment may yield a pointer to a nested array type. Array parameters are therefore passed through the adjusted pointer type, and array types cannot be function return types in this language version.
 
 \begin{openitem}
 The detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including initializer-list construction and element conversion.
@@ -195,7 +193,7 @@ A \code{var} declaration infers the declared type from its required initializer.
 i32 count;
 Foo value(3);
 i32 copy = 7;
-Foo foo[3] = { 1, 2, 3 };
+Foo[3] foo = { 1, 2, 3 };
 var inferred = count;
 const var fixed = inferred;
 \end{cbcode}
@@ -430,7 +428,7 @@ Within \code{size}, \code{this.size} selects the private data member. \code{publ
 A constructor member initializer resolves its target using these member lookup rules. An explicit access qualifier on the target selects the corresponding declaration space. The selected declaration shall be a non-static data member of the class being constructed; selecting a function or static member is ill-formed and does not cause lookup to retry in the other space. Members are still initialized in declaration order.
 
 \provision
-A base initializer shall name a non-virtual direct base or a virtual base of the class being constructed, and each such subobject may be named at most once. If a name denotes both a non-virtual direct base and a distinct virtual base, the initializer is ambiguous. The initializer selects direct initialization using its argument list. Omitted bases for which the constructor is responsible are default-initialized. An indirect non-virtual base is initialized by its containing base constructor. Initialization follows the virtual-base and non-virtual-base order specified above, regardless of textual initializer order. A base initializer cannot select a base subobject for explicit relocation. In a user-declared move constructor of class \(D\), an initializer of the form \code{B(source)} for an eligible base selects move construction from the corresponding \(B\) subobject of the \(D\$\) move source, using a nonbearing temporary-reference view. Copy construction is not a fallback. This step does not yield an independent relocation result.
+A base initializer shall name a non-virtual direct base or a virtual base of the class being constructed, and each such subobject may be named at most once. If a name denotes both a non-virtual direct base and a distinct virtual base, the initializer is ambiguous. The initializer selects direct initialization using its argument list. Omitted bases for which the constructor is responsible are default-initialized. An indirect non-virtual base is initialized by its containing base constructor. Initialization follows the virtual-base and non-virtual-base order specified above, regardless of textual initializer order. A base initializer cannot select a base subobject for explicit relocation. In a user-declared move constructor of class \(D\), an initializer of the form \code{B(source)} for an eligible base selects move construction from the corresponding \(B\) subobject of the \(D\$\) move source, using an independent responsibility-bearing temporary reference for that base subobject. Copy construction is not a fallback. This step does not yield an independent relocation result.
 
 \begin{example}
 \begin{cbcode}
@@ -637,7 +635,7 @@ A switch selector is known if it consists of an integer or character literal, an
 An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.
 
 \provision
-Within each scope being exited, objects subject to automatic destruction at that exit shall be destroyed in reverse order of their successful initialization. Only an identity or temporary reference that still bears destruction responsibility at the point of destruction may cause that destruction. Transfer of responsibility does not initialize the object anew. Required destruction shall complete before execution continues at the destination of the transfer.
+Within each scope being exited, automatic destruction shall occur in reverse order of establishment of the bindings that currently bear destruction responsibility, irrespective of the construction order of their designated objects. A binding whose responsibility has been transferred or discharged does not cause destruction. Required destruction shall complete before execution continues at the destination of the transfer.
 
 \provision
 A transfer that delivers a result, including return, raise, or yield, shall evaluate its operand and establish the result or failure value before the applicable scope-exit cleanup. This ordering also applies to temporaries whose scope ends with the transfer. Destruction and responsibility are governed by \S\ref{sec:destruction} and \S\ref{sec:destruction-responsibility}.
@@ -650,7 +648,7 @@ discard statement = "discard", expression, ";";
 \end{grammarcode}
 
 \provision
-A discard statement evaluates its operand, explicitly discards any result value, and completes without a value. It does not relocate a temporary reference, invoke a destructor, or itself end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
+A discard statement evaluates its operand, explicitly discards any result value, and completes without a value. Discarding the result does not itself relocate a temporary reference, invoke a destructor, or end the designated object’s lifetime. A temporary reference produced by the operand expires at completion of the full expression. If it still bears destruction responsibility then, the designated object is destroyed during cleanup; invocation of its destructor ends the object’s lifetime (\S\ref{sec:temporary-reference-lifetime}).
 
 \begin{example}
 \begin{cbcode}
@@ -674,10 +672,10 @@ abandon statement = "abandon", expression, ";";
 An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.
 
 \provision
-The statement consumes the reference, discharges its destruction responsibility for the designated object as a whole, and ends that object’s lifetime and occupancy without invoking its destructor. Abandonment does not end the lifetimes or occupancy of the object’s live subobjects and does not invoke their destructors. Such subobjects retain their subobject classification and any responsibility they already bear; abandonment does not assign them new responsibility. After every enclosing object has ended its lifetime, a surviving subobject may be designated and managed independently. It may be relocated as a complete object, acquiring responsibility if it has no bearer, or destroyed explicitly. Relocation of a surviving subobject is governed by \S\ref{sec:relocation-expressions}. Any identity relocated during evaluation of the operand remains relocated.
+The statement consumes the reference and discharges its destruction responsibility. It ends the lifetime and occupancy of the designated object and recursively of its remaining live subobjects without invoking any destructor or clearing their storage. Subobjects whose lifetimes have already ended are not ended again. Independently constructed complete objects nested by storage provision are not subobjects and are unaffected.
 
 \provision
-Abandonment does not release storage or extend its duration. Storage occupied by surviving subobjects remains occupied and cannot be reused until those subobjects cease to occupy it. Construction and reuse remain subject to the storage-availability requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}. A designation of a surviving subobject obtained before abandonment remains a designation of that same subobject while it remains within its lifetime; obtaining designations after abandonment follows the pointer rules in \S\ref{sec:storage-reuse}.
+Abandonment does not release storage or extend its duration. Construction and reuse remain subject to the storage-availability requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}. Pointers and ordinary references to objects whose lifetimes end are invalidated.
 
 \begin{example}
 
@@ -690,14 +688,13 @@ Evaluation of \code{$foo} transfers destruction responsibility and relocates \co
 
 \begin{example}
 \begin{cbcode}
-Foo items[2];
+Foo[2] items;
 Foo* first = &items[0];
 Foo* second = &items[1];
 abandon $items;
-discard $*first;
-discard $*second;
+// first and second are now invalid.
 \end{cbcode}
-Abandonment ends the array object’s lifetime without destroying its live elements. The pointers are formed before abandonment and continue to designate those surviving elements. Each element can then acquire destruction responsibility through relocation and be destroyed independently.
+Abandonment ends the lifetimes and occupancy of the array and its elements without invoking any destructor. The pointers to the former elements are invalidated.
 \end{example}
 
 
@@ -769,13 +766,13 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-A raise statement shall occur in a constructor that is not a move constructor or in an ordinary function body. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the enclosing function's declared direct failure list; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}). A move constructor shall not declare direct failure types or execute a \code{raise} statement, as specified in \S\ref{sec:relocation-from-temporary-reference}.
+A raise statement shall occur in a constructor that is not a move constructor or in an ordinary function body. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the enclosing function's declared direct failure list; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
 
 \provision
 The payload is initialized as an object of its selected type under the ordinary object-initialization rules before cleanup that would invalidate its source. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}; if the program intends to move from it, it shall write a relocation expression such as \code{raise $error;}. When the operand is a temporary reference, move construction initializes the payload and consumes that reference. When the operand produces a value, the payload is initialized directly where ordinary initialization permits. A constructor failure while initializing the payload is handled or propagated from the payload-initialization construction site; the original failure is not established, and no partial payload escapes.
 
 \provision
-An established raised failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. For a constructor failure, exact-type propagation may establish the payload object as the matching function result object or active object-valued alternative. For an ordinary function failure, propagation delivers the same raised outcome to the caller. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
+An established raised failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Propagation is governed by \S\ref{sec:constructor-failures}. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If a handler completes without transferring the payload, its internal reference expires under the full-expression cleanup rules.
 
 \begin{example}
 \begin{cbcode}
@@ -809,7 +806,7 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 \end{example}
 
 \provision
-After establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation to a matching function result follows \S\ref{sec:constructor-failures}.
+In a constructor, after establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation follows \S\ref{sec:constructor-failures}.
 
 \provision
 A constructor’s effective failure set comprises its declared direct payload types and the failure types that propagate while evaluating its initializers or body. An ordinary function's effective failure set comprises its declared direct payload types and failure types propagated from calls or constructions in its body. A type handled by compound dispatch at its call or construction site does not propagate from that site. Repeated occurrences of the same type in a set identify one failure type. If a function's effective set contains a type not listed in its direct declaration, that type is nevertheless part of its interface contract and shall be available to callers.
