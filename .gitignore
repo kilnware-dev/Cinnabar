@@ -6,6 +6,9 @@ build/
 .out/
 out/
 
+# Generated Specification PDF
+/docs/spec/main.pdf
+
 # Editor
 .vs/
 .obsidian/

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The classic VSIX project flavor supports both VS 2022 and VS 2026.
+       Do not pin VisualStudioVersion: use the instance hosting MSBuild. -->
+  <PropertyGroup>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" />
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <ProjectGuid>{4B522021-4CA4-4B5D-B8C8-809C7A759879}</ProjectGuid>
+    <ProjectTypeGuids>{82b43b9b-a64c-4715-b499-d71e9ca2bd60};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Cinnabar</RootNamespace>
+    <AssemblyName>Cinnabar</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <RuntimeIdentifiers>win</RuntimeIdentifiers>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <WarningLevel>4</WarningLevel>
+
+    <!-- Register the command package alongside the MEF language client. -->
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <CreateVsixContainer>true</CreateVsixContainer>
+    <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
+    <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
+    <CopyOutputSymbolsToOutputDirectory>true</CopyOutputSymbolsToOutputDirectory>
+    <ExperimentalHive>Exp</ExperimentalHive>
+    <StartAction>Program</StartAction>
+    <StartProgram Condition="'$(DevEnvDir)' != ''">$(DevEnvDir)devenv.exe</StartProgram>
+    <StartArguments>/RootSuffix Exp</StartArguments>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <IncludeDebugSymbolsInLocalVSIXDeployment>true</IncludeDebugSymbolsInLocalVSIXDeployment>
+    <DeployExtension>true</DeployExtension>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <DefineConstants>TRACE</DefineConstants>
+    <DeployExtension>false</DeployExtension>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Design" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="17.14.2120" PrivateAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.VisualStudio.LanguageServer.Client" Version="17.14.60" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VisualStudio.Workspace.VSIntegration" Version="17.12.19" ExcludeAssets="runtime" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Drawing" />
+    <Compile Include="LanguageClient.cs" />
+    <Compile Include="WorkspaceSession.cs" />
+    <Compile Include="CrucibleOutput.cs" />
+    <Compile Include="BuildCommands.cs" />
+    <Compile Include="SemanticClassifier.cs" />
+    <Compile Include="OutliningTagger.cs" />
+    <Compile Include="EditorBehavior.cs" />
+    <Compile Include="DefinitionCommand.cs" />
+    <VSCTCompile Include="Cinnabar.vsct">
+      <ResourceName>Menus.ctmenu</ResourceName>
+    </VSCTCompile>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <None Include="source.extension.vsixmanifest">
+      <SubType>Designer</SubType>
+    </None>
+  </ItemGroup>
+
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Resolve VSSDK targets after the NuGet and C# imports. Use the standard
+       VS tools location, falling back to the restored BuildTools package.
+       Exactly one VSSDK target file is imported. -->
+  <PropertyGroup>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+    <_CinnabarVssdkTargets Condition="Exists('$(VSToolsPath)\VSSDK\Microsoft.VsSDK.targets')">$(VSToolsPath)\VSSDK\Microsoft.VsSDK.targets</_CinnabarVssdkTargets>
+    <_CinnabarVssdkTargets Condition="'$(_CinnabarVssdkTargets)' == '' and '$(PkgMicrosoft_VSSDK_BuildTools)' != '' and Exists('$(PkgMicrosoft_VSSDK_BuildTools)\tools\vssdk\Microsoft.VsSDK.targets')">$(PkgMicrosoft_VSSDK_BuildTools)\tools\vssdk\Microsoft.VsSDK.targets</_CinnabarVssdkTargets>
+  </PropertyGroup>
+  <Import Project="$(_CinnabarVssdkTargets)" Condition="'$(_CinnabarVssdkTargets)' != ''" />
+
+  <!-- Allow initial NuGet restore even if the package is not present yet,
+       but never let a normal build silently succeed as a DLL-only build. -->
+  <Target Name="CinnabarRequireVssdk" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(_CinnabarVssdkTargets)' == ''"
+           Text="VSSDK build targets were not found. Install the Visual Studio extension development workload and restore NuGet packages using the Visual Studio Developer Command Prompt (MSBuild /restore)." />
+  </Target>
+  <Target Name="CinnabarVerifyVsix" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(CreateVsixContainer)' == 'true'">
+    <Error Condition="'$(TargetVsixContainer)' == '' or !Exists('$(TargetVsixContainer)')"
+           Text="VSIX packaging did not produce the expected container '$(TargetVsixContainer)'. Check the VSSDK imports and build log." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Verify-Vsix.ps1&quot; -Vsix &quot;$(TargetVsixContainer)&quot;" />
+    <Message Importance="high" Text="Cinnabar VSIX: $(TargetVsixContainer)" />
+  </Target>
+</Project>

@@ -1,0 +1,138 @@
+\section{Standard Library}\label{sec:standard-library}
+
+\provision
+A standard library facility is subject to the ordinary language rules for name visibility, object construction and destruction, mutability, and failure handling. A facility does not acquire special language semantics merely because its declarations are associated with the standard library.
+
+\subsection{Contiguous Views}\label{sec:contiguous-views}
+
+\provision
+The types \code{std::span<value_t>} and \code{std::string_view} are non-owning, dynamically sized views of contiguous sequences of objects. Their declarations are exposed through \code{std::span} and \code{std::string_view} modules respectively, and the aggregate \code{std} module. A default-constructed view is empty. A view stores a designation of the start of its range and a count. An empty view may have a null designation; its begin and end pointers compare equal. Zero-length arrays have no elements to designate; the detailed construction rules from array references remain open. No operation on a view allocates or releases storage, and a view does not acquire destruction responsibility for any referenced object.
+
+\provision
+For a nonempty view of count \(N\), the designated storage shall contain \(N\) live contiguous objects of the element type accessible with the access qualification of the view. A count-based construction shall satisfy this execution requirement. A view does not extend the lifetime or storage duration of the objects. Access through a view after invalidation of the stored designation, including following physical relocation or destruction of the designated objects, is governed by \S\ref{sec:storage-reuse}. Relocation or copying of a view copies its designation and count without relocating or copying any designated object; it does not affect the lifetime of those objects.
+
+\subsubsection{Span}
+
+\provision
+A span is constructed from a pointer designating mutable objects of the element type and an element count, or from a mutable \code{std::vector<value_t>} designation. Vector construction observes the vector's current storage and size. An ordinary reference to a span grants element access according to the receiver's mutability: a read-only receiver provides read-only references and pointers and a mutable receiver provides mutable references and pointers. This follows the mutability-deduction convention of the ordinary container interface.
+
+\provision
+\code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} and \code{begin()} return the start designation; \code{end()} returns the designation of the past-the-end position. These operations have constant complexity.
+
+\provision
+\code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. Subscript notation, \code{front()}, and \code{back()} access the corresponding elements and raise \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
+
+\provision
+\code{subspan(offset, count)} on a mutable receiver returns another span designating the indicated subrange. The single-argument form selects the remainder beginning at the offset. If the offset exceeds the size or the requested count exceeds the remaining size, the operation returns \code{std::out_of_range}. An offset equal to the size is valid for an empty subrange. No referenced object is constructed, destroyed or relocated. Subspan construction has constant complexity.
+
+\begin{openitem}
+Representations of spans whose elements are intrinsically non-mutable, construction from array references with deduced extent, and statically sized spans remain to be specified.
+\end{openitem}
+
+\subsubsection{String View}
+
+\provision
+A string view designates a sequence of \code{char} objects through read-only access. It can be constructed from a pointer and a count, from a pointer to a null-terminated character sequence (scanning until the first zero code unit, excluding that unit), or from a reference to \code{std::string}. The count-based and string-reference forms have constant complexity; null-terminated construction is linear in the sequence length. A string view is not required to designate a null-terminated sequence.
+
+\provision
+\code{size()}, \code{length()}, \code{empty()}, \code{data()}, \code{begin()}, \code{end()}, \code{at()}, subscript notation, \code{front()}, and \code{back()} have the corresponding semantics of the span operations, with read-only character access. \code{substr(offset, count)} returns a view beginning at the offset with the lesser of the given count and the remaining number of characters. The single-argument form selects the remainder. An offset greater than the size returns \code{std::out_of_range}. Substring construction has constant complexity.
+
+\provision
+\code{compare(other)} compares the sequences lexicographically by their nonnegative character code-unit values, returning a negative value, zero, or a positive value for less, equal, or greater respectively. It examines at most the length of the shorter sequence. \code{equals(other)} is true exactly when compare returns zero. \code{starts_with(prefix)} and \code{ends_with(suffix)} test for the designated prefix or suffix; the empty sequence satisfies either test. These operations have linear complexity in the number of characters compared.
+
+\provision
+\code{npos} equals \code{usize::max}. \code{find(needle, position)} returns the least index not less than position at which the entire needle occurs, or npos if there is no such index. The starting position defaults to zero through the single-argument overload. An empty needle occurs at every position up to and including the size. The character overload searches for one character. Character search is linear in the examined range; sequence search has worst-case complexity proportional to the product of the examined range length and needle length.
+
+
+\subsection{Construction Concept}\label{sec:standard-constructible}
+
+\provision
+The \code{std::constructible<value_t, argument_t...>} concept is exposed by the \code{std::concepts} and aggregate \code{std} modules. It uses an ordinary constructor operation requirement, with the supplied argument types expanded in order. Satisfaction follows the language rules for accessible, viable and available constructor selection; the concept name has no special compiler meaning.
+
+\subsection{Optional}\label{sec:standard-optional}
+
+\provision
+The \code{std::optional<value_t>} type is exposed by the \code{std::optional} and aggregate \code{std} modules. Its payload storage is an ordinary tagged union \code{value_t | void}. Default construction selects the void alternative, and payload construction initializes the value alternative. A disengaged instance has no live payload; an engaged instance has exactly one. The duplicate alternative rule excludes \code{std::optional<void>}. Ordinary tagged-union lifetime rules govern destruction, copying and relocation.
+
+\provision
+\code{has_value()} tests whether the payload alternative is active. \code{value()} returns an ordinary reference with the receiver's mutability or reports \code{std::out_of_range} if disengaged. \code{value_or(fallback)} returns a value copied from the payload if engaged or from the fallback otherwise. \code{reset()} selects the void alternative. The value-taking form of \code{emplace(value)} replaces the current alternative with the supplied value. \code{take()} transfers the payload to the result and leaves the instance disengaged, or reports \code{std::out_of_range} when empty. \code{swap(other)} exchanges alternatives and does nothing for self-swap. These operations have constant overhead in addition to the required payload operations.
+
+\begin{openitem}
+Generalized emplacement uses ordinary constructor requirements and argument pack expansion. Dereference and assignment facilities, and the final failure contract remain to be established.
+\end{openitem}
+
+\subsection{Unique Ownership}\label{sec:standard-unique}
+
+\provision
+The \code{std::unique<value_t, deleter_t>} type is exposed by the \code{std::memory} and aggregate \code{std} modules. The default deleter policy is \code{std::default_deleter<value_t>}. A default-constructed owner is empty. An owner constructed from a pointer assumes responsibility for the designated object; a supplied deleter may determine how that responsibility is discharged. Ownership cannot be copied and transfers by relocation. Destruction of a nonempty owner invokes its deleter. A null pointer does not designate an owned object.
+
+\provision
+\code{get()} returns the stored pointer without releasing ownership. \code{get_deleter()} returns a reference to the policy with the receiver's mutability. \code{release()} relinquishes ownership and returns the pointer, leaving the owner empty. \code{reset()} discharges current ownership and leaves the owner empty; the pointer-taking overload then assumes ownership of the supplied pointer, except that resetting to the identical pointer does nothing.
+
+\provision
+The type-associated default-policy factory \code{std::unique<value_t>::make(arguments...)} is constrained by \code{std::constructible}. It obtains suitable storage and directly constructs the object there, returning an owner or \code{std::allocation_failure} if storage cannot be obtained. The current factory interface covers infallible payload construction.
+
+\begin{openitem}
+General argument forwarding and constructor failure propagation for the factory, additional ownership policies and associated factory overloads remain to be established. No universal heap-origin requirement follows from the ownership abstraction.
+\end{openitem}
+
+\subsection{Atomic Operations}\label{sec:standard-atomics}
+
+\provision
+The \code{std::atomic} module exposes operations on ordinary integer objects; no atomic object wrapper or type qualifier is introduced. The supported representations are signed and unsigned 8-, 16-, 32-, and 64-bit integer objects. Each operation requires a live object at its natural alignment. All potentially concurrent accesses to the same object shall use atomic operations unless otherwise ordered so that no conflicting access overlaps. The operation arguments are ordinary read-only or mutable references. Intrinsic linkage implements the operations without privileged overload resolution.
+
+\provision
+The scoped enumeration \code{std::atomic::order : u08} has the consecutive values \code{relaxed}, \code{acquire}, \code{release}, \code{acq_rel}, and \code{seq_cst}, starting at zero. An omitted order selects \code{seq_cst}. Runtime-selected orders are permitted. Loads permit relaxed, acquire and sequentially consistent order; stores permit relaxed, release and sequentially consistent order. Read-modify-write operations permit all five orders. A fence permits acquire, release, acquire-release and sequentially consistent order. Invalid orders cause execution to terminate, rather than silently selecting a different order.
+
+\provision
+\code{load(object)} obtains the current value, while \code{store(@object, value)} replaces it. \code{exchange(@object, value)} atomically replaces the value and returns its predecessor. The \code{fetch_add}, \code{fetch_sub}, \code{fetch_and}, \code{fetch_or}, and \code{fetch_xor} operations atomically apply the named operation and return the predecessor; integer arithmetic in these operations wraps at the object width. \code{compare_exchange(@object, @expected, desired, success, failure)} is a strong compare-exchange. It returns true on successful replacement and otherwise writes the observed value to the expected object and returns false. The expected object is distinct from the atomic object and is not concurrently accessed without appropriate synchronization. Failure order shall be relaxed, acquire, or sequentially consistent, and shall not be stronger than permitted by the success order. The overload omitting both selects sequentially consistent order for both.
+
+\provision
+\code{wait(object, old, ordering)} repeatedly loads the value and blocks while it equals the supplied old value. Spurious wakeups do not cause the operation to return while its observed value remains equal. Changes away from and back to the old value need not be observed. \code{notify_one(object)} wakes a waiter when present, and \code{notify_all(object)} wakes all waiters. Notification itself does not change the object or replace the ordering of its atomic operations. The waited-on object shall remain live at the same address for the duration of waiting.
+
+\begin{openitem}
+Additional representations, lock-free guarantees on each target, timed and cancellable waits, and the final formal memory model remain to be specified.
+\end{openitem}
+
+\subsection{Integer Clocks}\label{sec:standard-chrono}
+
+\provision
+The \code{std::chrono} module exposes \code{std::duration}, \code{std::timepoint}, \code{std::timestamp}, and \code{std::timespan}. Duration stores a signed 128-bit nanosecond count. Timepoint stores a monotonic-clock count; timestamp denotes UTC nanoseconds relative to the Unix epoch. These domains are distinct. Timespan stores two monotonic endpoints; \code{elapsed()} subtracts the starting count from the ending count to obtain a duration. The \code{nanoseconds()} member on the first three types exposes the underlying integer count.
+
+\provision
+\code{std::monotonic_now()} returns the monotonic timepoint, converting the target counter and frequency using widened integer arithmetic and truncating fractional nanoseconds toward zero. \code{std::utc_now()} returns the UTC timestamp. The Windows implementation uses the performance counter and precise system time respectively. Native counter failure terminates execution. UTC is subject to clock adjustment and is not a monotonic time source.
+
+\begin{openitem}
+Additional duration units and conversion arithmetic, checked overflow policies, and timed synchronization integration remain to be specified.
+\end{openitem}
+
+\subsection{Cooperative Cancellation and Threads}\label{sec:standard-threading}
+
+\provision
+The \code{std::thread} and \code{std::stop_token} modules expose the shared cancellation facilities \code{std::stop_source}, \code{std::stop_token}, and \code{std::stop_callback<callback_t>}. A stop source owns a reference to a cancellation state; a token shares its lifetime without acquiring the right to request cancellation. An empty token cannot be stopped. A source may be copied; a token may be copied; each copy independently retains the state. Relocation transfers the reference. The first successful \code{request_stop()} marks the shared state as requested and invokes registered callbacks; it returns true. Subsequent requests return false. \code{stop_requested()} observes this permanent state. A token's \code{stop_possible()} is true if a request has occurred or a source remains.
+
+\provision
+A stop callback registers a callable against a token and unregisters at destruction. Registration after a stop request invokes the callback synchronously. A registered callback is invoked at most once. Deregistration synchronizes with an already executing callback on a different thread; deregistration from the executing callback itself shall not wait for that callback. The callback's storage remains live during execution. Callback order is not guaranteed. Callbacks run without retaining the shared-state list lock, so they may issue reentrant stop requests. Cancellation never forcibly terminates a thread.
+
+\provision
+A default-constructed \code{std::thread} has no associated native thread. Constructing with a callable starts a thread and supplies a stop token to the callable. Ownership is noncopyable and transferable by relocation. \code{joinable()}, \code{get_id()}, and \code{native_handle()} observe the association; \code{get_stop_token()}, \code{get_stop_source()}, and \code{request_stop()} expose cancellation. Destruction of a joinable owner requests stop, waits for completion and releases the native handle. Explicit \code{join()} waits and releases the handle without requesting cancellation. Explicit \code{detach()} releases the handle without waiting or requesting cancellation; the running thread independently retains its callable and token. After joining or detaching, the owner is no longer joinable. Self-join and invalid native thread operations terminate execution.
+
+\provision
+\code{hardware_concurrency()} provides the available processor count. \code{std::current_thread_id()}, \code{std::yield_thread()}, and \code{std::sleep_for(duration)} expose current-thread identity, yielding, and sleeping. Nonpositive sleep durations return immediately, and positive Windows sleeps round upward to whole milliseconds. Actual scheduling may delay the return. Concurrent mutation of the same thread owner requires external synchronization; different owners, tokens, sources, and callback registrations may use the synchronized shared state.
+
+\begin{openitem}
+The current callable construction forms always inject a stop token; general argument-pack storage and selection of callables without a token remain to be established. Recoverable construction, native thread operation and callback failure reporting, and complete native integration verification remain outstanding. Current unrecoverable allocation and native operation failures terminate execution.
+\end{openitem}
+
+\subsection{Integer Limits}\label{sec:standard-integer-limits}
+
+\provision
+The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary qualified constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
+
+\begin{example}
+\begin{cbcode}
+const meta i32 i32::min = -2147483648;
+const meta i32 i32::max = 2147483647;
+\end{cbcode}
+These declarations illustrate the ordinary mechanism; the literal typing and compile-time evaluation rules remain subject to their open items.
+\end{example}

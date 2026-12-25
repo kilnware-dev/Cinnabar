@@ -1,0 +1,357 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using StreamJsonRpc;
+
+namespace Cinnabar.Tools
+{
+    // One session per opened workspace, owned by the extension rather than
+    // the editor's document-triggered language client.
+    internal static class WorkspaceSession
+    {
+        private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+        private static readonly object StartupLock = new object();
+        private static CancellationTokenSource commandStartup;
+        private static int editorWaiters;
+        private static Process process;
+        private static string manifest;
+        private static NamedPipeClientStream editorPipe;
+        private static JsonRpc commandRpc;
+        private static FileSystemWatcher watcher;
+        private static volatile bool shuttingDown;
+        private static volatile string requestedManifest;
+        internal static string CurrentManifest => Volatile.Read(ref manifest);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct StartupInfo
+        {
+            public uint cb;
+            public string lpReserved, lpDesktop, lpTitle;
+            public uint dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public ushort wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ProcessInformation
+        {
+            public IntPtr hProcess, hThread;
+            public uint dwProcessId, dwThreadId;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        private static extern bool CreateProcessW(string application, StringBuilder commandLine,
+            IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags,
+            IntPtr environment, string currentDirectory, ref StartupInfo startup, out ProcessInformation information);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint pid);
+
+        internal static Process StartConsole(string executable, string arguments, string directory)
+        {
+            const uint createNewConsole = 0x00000010;
+            var startup = new StartupInfo { cb = (uint)Marshal.SizeOf(typeof(StartupInfo)) };
+            var command = new StringBuilder("\"" + executable + "\" " + arguments);
+            if (!CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, false,
+                    createNewConsole, IntPtr.Zero, directory, ref startup, out var information))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            try { return Process.GetProcessById((int)information.dwProcessId); }
+            finally { CloseHandle(information.hThread); CloseHandle(information.hProcess); }
+        }
+
+        private static void StartLocked(string path)
+        {
+            if (shuttingDown) throw new OperationCanceledException();
+            if (process != null && !process.HasExited &&
+                string.Equals(manifest, path, StringComparison.OrdinalIgnoreCase)) return;
+            StopLocked();
+            var executable = LanguageClient.TrustedExecutable;
+            manifest = path;
+            LanguageClient.Log("Starting Crucible console: " + executable + " \"" + manifest + "\"");
+            var child = StartConsole(executable, "\"" + manifest + "\"", Path.GetDirectoryName(manifest));
+            process = child;
+            if (shuttingDown)
+            {
+                Terminate(Interlocked.Exchange(ref process, null));
+                throw new OperationCanceledException();
+            }
+            child.Exited += (_, __) =>
+            {
+                if (ReferenceEquals(process, child))
+                    LanguageClient.Log("Crucible console exited with code " + child.ExitCode +
+                        " (0x" + child.ExitCode.ToString("X8") + "). Use Reconnect to LSP to start a new session.");
+            };
+            child.EnableRaisingEvents = true;
+            LanguageClient.Log("Crucible PID " + child.Id + "; waiting for its private LSP endpoint.");
+
+            watcher = new FileSystemWatcher(Path.GetDirectoryName(manifest), Path.GetFileName(manifest));
+            watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName;
+            watcher.Changed += (_, __) => RefreshManifest();
+            watcher.Created += (_, __) => RefreshManifest();
+            watcher.Renamed += (_, __) => RefreshManifest();
+            watcher.Deleted += (_, __) => RefreshManifest();
+            watcher.EnableRaisingEvents = true;
+        }
+
+        private static void RefreshManifest()
+        {
+            _ = Task.Run(async () =>
+            {
+                try { await BuildCommands.RefreshAsync(); }
+                catch (Exception ex) { LanguageClient.Log("Manifest refresh: " + ex.Message); }
+            });
+        }
+
+        private static async Task<NamedPipeClientStream> ConnectAsync(CancellationToken token)
+        {
+            var owner = process;
+            var waiting = Stopwatch.StartNew();
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (owner == null || owner.HasExited)
+                    throw new InvalidOperationException("Crucible exited before exposing its workspace endpoint.");
+                var pipe = new NamedPipeClientStream(".", "Crucible.Lsp." + owner.Id, PipeDirection.InOut,
+                    PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+                try
+                {
+                    await Task.Run(() => pipe.Connect(250), token);
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid) || pid != (uint)owner.Id)
+                        throw new InvalidOperationException("The pipe does not belong to the newly started Crucible process.");
+                    token.ThrowIfCancellationRequested();
+                    return pipe;
+                }
+                catch (Exception ex) when (ex is TimeoutException ||
+                    (ex is IOException && ((ex.HResult & 0xffff) == 121 || (ex.HResult & 0xffff) == 231 ||
+                        (ex.HResult & 0xffff) == 233 || (ex.HResult & 0xffff) == 2)))
+                {
+                    pipe.Dispose();
+                    await Task.Delay(250, token);
+                    if (waiting.Elapsed >= TimeSpan.FromSeconds(30))
+                    {
+                        LanguageClient.Log("Still waiting for the running Crucible process to expose its endpoint.");
+                        waiting.Restart();
+                    }
+                }
+                catch { pipe.Dispose(); throw; }
+            }
+        }
+
+        // Until VS needs document services, the toolbar uses a command-only
+        // connection. It is handed off to the real language client, never to
+        // another Crucible process.
+        private static async Task StartCommandsLockedAsync(CancellationToken token)
+        {
+            if (commandRpc != null || editorPipe != null || process == null || process.HasExited) return;
+            var pipe = await ConnectAsync(token);
+            JsonRpc rpc = null;
+            try
+            {
+                rpc = new JsonRpc(pipe, pipe, new SemanticNotifications());
+                commandRpc = rpc;
+                rpc.Disconnected += (_, __) =>
+                {
+                    if (Interlocked.CompareExchange(ref commandRpc, null, rpc) == rpc)
+                        pipe.Dispose();
+                    BuildCommands.Disconnect(rpc);
+                };
+                rpc.StartListening();
+                var initialize = rpc.InvokeWithParameterObjectAsync<JObject>("initialize", new
+                {
+                    processId = Process.GetCurrentProcess().Id,
+                    rootUri = new Uri(Path.GetDirectoryName(manifest) + Path.DirectorySeparatorChar).AbsoluteUri,
+                    capabilities = new { },
+                    initializationOptions = new { cinnabarWorkspaceOnly = true }
+                });
+                await Task.WhenAny(initialize, Task.Delay(Timeout.Infinite, token));
+                token.ThrowIfCancellationRequested();
+                await initialize;
+                using (token.Register(() => rpc.Dispose()))
+                    await rpc.NotifyWithParameterObjectAsync("initialized", new { });
+                token.ThrowIfCancellationRequested();
+                BuildCommands.Connect(rpc);
+                if (!ReferenceEquals(commandRpc, rpc)) BuildCommands.Disconnect(rpc);
+                _ = BuildCommands.RefreshSafelyAsync();
+                LanguageClient.Log("Crucible toolbar connected: " + manifest);
+            }
+            catch
+            {
+                if (rpc != null) { BuildCommands.Disconnect(rpc); rpc.Dispose(); }
+                else pipe.Dispose();
+                commandRpc = null;
+                throw;
+            }
+        }
+
+        private static void StopCommandsLocked()
+        {
+            var rpc = commandRpc;
+            commandRpc = null;
+            if (rpc == null) return;
+            BuildCommands.Disconnect(rpc);
+            rpc.Dispose();
+        }
+
+        private static void CancelCommandStartup()
+        {
+            lock (StartupLock) commandStartup?.Cancel();
+        }
+
+        // Toolbar initialization is optional and must yield to the editor.
+        // The task owns its cancellation source until it releases the gate.
+        private static void QueueCommandsLocked()
+        {
+            if (shuttingDown || Volatile.Read(ref editorWaiters) != 0 ||
+                editorPipe != null || commandRpc != null) return;
+            lock (StartupLock)
+            {
+                if (commandStartup != null && !commandStartup.IsCancellationRequested) return;
+                var startup = new CancellationTokenSource();
+                commandStartup = startup;
+                _ = Task.Run(async () =>
+                {
+                    bool held = false;
+                    try
+                    {
+                        await Gate.WaitAsync(startup.Token);
+                        held = true;
+                        startup.Token.ThrowIfCancellationRequested();
+                        if (!shuttingDown && Volatile.Read(ref editorWaiters) == 0 &&
+                            string.Equals(manifest, requestedManifest, StringComparison.OrdinalIgnoreCase))
+                            await StartCommandsLockedAsync(startup.Token);
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex) { LanguageClient.Log("Crucible command connection: " + ex.Message + ". Use Cinnabar.Reconnect to retry."); }
+                    finally
+                    {
+                        lock (StartupLock)
+                        {
+                            if (ReferenceEquals(commandStartup, startup)) commandStartup = null;
+                            startup.Dispose();
+                        }
+                        if (held) Gate.Release();
+                    }
+                });
+            }
+        }
+
+        internal static async Task SelectAsync(string path, CancellationToken token)
+        {
+            if (!string.Equals(path, requestedManifest, StringComparison.OrdinalIgnoreCase))
+                CancelCommandStartup();
+            requestedManifest = path;
+            await Gate.WaitAsync(token);
+            try
+            {
+                if (!string.Equals(path, requestedManifest, StringComparison.OrdinalIgnoreCase)) return;
+                if (path == null) { StopLocked(); return; }
+                StartLocked(path);
+                QueueCommandsLocked();
+            }
+            finally { Gate.Release(); }
+        }
+
+        internal static async Task RestartAsync(string path, CancellationToken token)
+        {
+            CancelCommandStartup();
+            requestedManifest = path;
+            await Gate.WaitAsync(token);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                StopLocked();
+                StartLocked(path);
+                QueueCommandsLocked();
+            }
+            finally { Gate.Release(); }
+        }
+
+        internal static async Task<NamedPipeClientStream> ConnectEditorAsync(string path, CancellationToken token)
+        {
+            Interlocked.Increment(ref editorWaiters);
+            CancelCommandStartup();
+            bool held = false;
+            try
+            {
+                await Gate.WaitAsync(token);
+                held = true;
+                if (requestedManifest == null) requestedManifest = path;
+                StartLocked(path);
+                // Don't tear down a command connection in the middle of a build.
+                await BuildCommands.WaitForIdleAsync(token);
+                try { StopCommandsLocked(); }
+                finally { BuildCommands.ReleaseIdle(); }
+                if (editorPipe != null) throw new InvalidOperationException("Crucible already has an editor connection.");
+                editorPipe = await ConnectAsync(token);
+                return editorPipe;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref editorWaiters);
+                if (held)
+                {
+                    if (editorPipe == null) QueueCommandsLocked();
+                    Gate.Release();
+                }
+            }
+        }
+
+        internal static async Task ReleaseEditorAsync(NamedPipeClientStream pipe)
+        {
+            if (pipe == null) return;
+            await Gate.WaitAsync();
+            try
+            {
+                if (!ReferenceEquals(editorPipe, pipe)) return;
+                editorPipe = null;
+                pipe.Dispose();
+                if (!shuttingDown && process != null && !process.HasExited &&
+                    string.Equals(manifest, requestedManifest, StringComparison.OrdinalIgnoreCase))
+                    QueueCommandsLocked();
+            }
+            catch (Exception ex) { LanguageClient.Log("Crucible command connection: " + ex.Message); }
+            finally { Gate.Release(); }
+        }
+
+        private static void StopLocked()
+        {
+            watcher?.Dispose(); watcher = null;
+            StopCommandsLocked();
+            editorPipe?.Dispose(); editorPipe = null;
+            manifest = null;
+            Terminate(Interlocked.Exchange(ref process, null));
+        }
+
+        private static void Terminate(Process child)
+        {
+            if (child == null) return;
+            try { if (!child.HasExited) child.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception)
+            { LanguageClient.Log("Crucible console close: " + ex.Message); }
+            finally { child.Dispose(); }
+        }
+
+        internal static async Task ShutdownAsync()
+        {
+            shuttingDown = true;
+            CancelCommandStartup();
+            // Do not depend on the asynchronous package teardown finishing
+            // before devenv exits to stop the console it owns.
+            Terminate(Interlocked.Exchange(ref process, null));
+            await Gate.WaitAsync();
+            try { StopLocked(); }
+            finally { Gate.Release(); }
+        }
+    }
+}

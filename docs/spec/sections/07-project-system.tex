@@ -1,0 +1,150 @@
+\section{Project Specification}\label{sec:project-specification}
+
+\subsection{Project Configuration}
+
+\provision
+The project specification defines portable build-project configuration independently of Cinnabar source grammar. Each standardized project file is a single UTF-8 YAML 1.2.2 document using the Core Schema. A project file shall not use duplicate mapping keys, aliases, custom tags, or merge keys. Mapping keys in the standardized schema are strings. The project format revision is a quoted string of the form \code{YYYY.MM}; it identifies the project-format revision and is not project release metadata.
+
+\provision
+A version 1 root project file shall contain a \code{version} field whose value is the quoted string \code{2026.12} and a \code{compiler} field. A project shall define at least one target, either in the root file or in a registered subfolder. The value \code{2026.12} identifies this version 1 project-format revision; other values are unsupported. The \code{compiler} field is a path to the compiler executable, either absolute or relative to the project file. It is a path, not a shell command, and shall not contain command arguments. The selected executable provides the compiler operations described in \S\ref{sec:compiler-interface}. Selecting an executable in project configuration does not by itself authorize its execution; the project client applies its executable trust policy before launching it.
+
+\provision
+Each key in \code{targets} is a target identifier string and each value is a target mapping. A target mapping shall contain \code{type} and \code{entry}. The value of \code{type} shall be one of \code{executable}, \code{static}, \code{shared}, or \code{library-interface}. The value of \code{entry} is a path to the initial Cinnabar source file for that target. A target mapping may also contain \code{source-paths} and \code{library-paths}, each an ordered sequence of path strings. In version 1, all these paths are relative to the project file unless absolute. The entry source and files registered through its source directives determine the target's actual Cinnabar source membership and library dependencies.
+
+\provision
+A project file may contain a \code{defaults} mapping with optional \code{platform} and \code{profile} string identifiers advertised by the selected compiler. A request that omits either selection uses the corresponding project default when present and otherwise uses the default reported by the selected compiler. A target identifier remains an explicit part of every target-scoped compiler request.
+
+\provision
+Unknown keys in the standardized schema, duplicate mapping keys, invalid field types, and unknown format revisions are configuration errors. The project format does not require project release metadata. Project configuration describes compilation environment and target selection; it shall not duplicate unconditional source membership or source-level dependency registration.
+
+\begin{example}
+\begin{cbcode}
+version: "2026.12"
+compiler: "./tools/cinnabar"
+defaults:
+  platform: host
+  profile: development
+
+targets:
+  app:
+    type: executable
+    entry: src/main.cb
+    source-paths:
+      - src/shared
+    library-paths:
+      - libraries
+\end{cbcode}
+\end{example}
+
+\subsection{Targets and Build Variants}
+
+\provision
+A target is a compilation and artifact-production boundary. It comprises registered Cinnabar source files and other inputs used to produce its artifact. The registered Cinnabar source files form one Cinnabar translation unit; import environments remain local to their respective file or module symbol contexts (\S\ref{sec:source-files-and-modules}). A build variant is a target combined with a resolved platform, profile, and applicable configuration. A source is registered at most once per target and build variant.
+
+\provision
+The standardized target types initially include executables, static libraries, shared libraries, and semantic-interface-only libraries. A compiler shall report its supported target types and platform and profile identifiers through \S\ref{sec:compiler-interface}. Reporting a type and a platform separately does not imply support for every combination; an unsupported combination shall be diagnosed. Additional target kinds require a later project-format or protocol extension and are not selectable through version 1 configuration or protocol.
+
+
+\provision
+Unrelated targets do not implicitly inherit source files, import environments, dependency bindings, search paths, or build actions from one another. A project client selects a target and resolved variant; the compiler owns the authoritative interpretation of its source registration, semantic dependencies, and build graph.
+
+\subsection{Manifest Extensions}\label{sec:manifest-extensions}
+
+\provision
+A project file may contain a \code{subfolders} sequence of immediate child directory names. Each listed directory shall contain a \code{cinnabar.yaml} project file with an \code{extends} field naming the listing parent project file. The path in \code{extends} is relative to the declaring file unless absolute. Registration is explicit; unlisted directories are not discovered. Circular or repeated registrations, references outside the declared child directory and inconsistent parent relationships are configuration errors.
+
+\provision
+A child file extends the parent project rather than starting an independent build configuration. The root supplies the format revision, compiler and project-wide settings, including platform, profile, provider, frontend and output configuration when supported. A child may declare targets, its own default target, project metadata and further subfolders; it shall not redefine project-wide settings. The format revision may be omitted in a child. Paths in target declarations, including source and library search paths, remain relative to the file in which they are declared.
+
+\provision
+A target's project identifier consists of the relative child-directory components followed by its local target name, separated by \code{::}. Root target identifiers remain unchanged. Identifiers of targets within a project shall be unique. For a native or semantic library target, the local target name remains its library identifier; such library identifiers shall be unique among the available project targets. An unqualified target reference searches the declaring manifest's target scope and then each ancestor scope. A qualified reference may select a nested target, with the same scope search. Artifact directories shall use filesystem path components rather than the literal separator.
+
+\provision
+Opening a root project makes the root and all recursively listed targets available. Opening an extension directly makes its ancestors' targets and the targets of the opened extension and its listed descendants available, without registering siblings of its ancestors. Project-wide settings and target identities are unchanged by the opening point. The opened manifest's default target takes precedence; otherwise a target in that manifest or its descendants is preferred to an ancestor target.
+
+\begin{example}
+\begin{cbcode}
+# cinnabar.yaml
+version: "2026.12"
+compiler: crucible
+subfolders:
+  - examples
+targets:
+  runtime:
+    type: static
+    entry: src/runtime.cb
+
+# examples/cinnabar.yaml
+extends: ../cinnabar.yaml
+default_target: triangle
+targets:
+  triangle:
+    type: executable
+    entry: triangle/main.cb
+    link-targets:
+      - runtime
+\end{cbcode}
+The root and the extension both expose the identifier \code{examples::triangle}, which may depend on the root target \code{runtime}. Opening the examples directory directly selects its own default target.
+\end{example}
+
+\subsection{Library Dependencies}
+
+\provision
+The source directive \code{include <library>;} registers a library dependency with the current target. Registration does not introduce declarations into name lookup. A library's declarations become available only through the applicable module or interface import rules in \S\ref{sec:source-files-and-modules}. Library identifiers and module identifiers are independent.
+
+\provision
+A compiler resolves each registered library through applicable explicit target bindings, targets in the current project, available workspace targets, target-specific \code{library-paths}, and configured dependency providers, in that order. Ambiguous candidates at one resolution tier are errors rather than being selected by incidental discovery order. A dependency's own source paths, provider policy, import environments, and compilation boundary are not inherited by a consumer.
+
+\provision
+A cycle of semantic library dependencies is not by itself ill-formed. The compiler shall make declarations of the participating libraries available before resolving definitions that depend on them, subject to the ordinary import and export rules. A class declaration establishes type identity without requiring its object layout. Pointer and reference types do not require the referred-to class layout; a by-value field requires a complete object layout. A cycle of required object layouts is ill-formed. Function template instantiation requires the template definition and the definitions required by the instantiated specialization. Ordinary function calls do not require the called function body to be available for semantic analysis of the call.
+
+For source targets in a semantic dependency cycle, the compiler shall resolve the participating source interfaces without requiring a previously built artifact from another member of the cycle. This does not merge target ownership, change visibility, or permit duplicate native definitions. Native artifact production and linkage remain subject to the native link closure requirements.
+
+Dependency resolution shall respect locked compatible choices. Resolving newly declared dependencies shall add them atomically without silently upgrading an existing locked choice. If a new dependency cannot be resolved while preserving existing locked choices, resolution fails without modifying the lock. Updating dependencies is a separate explicit operation. A compiler shall validate the target's complete link closure before publishing a final artifact.
+
+\subsection{Semantic Interfaces and Native Linkage}
+
+\provision
+A \code{library-interface} target publishes a semantic interface without requiring a native implementation archive. A static or shared target may publish both a semantic interface and a native artifact. The semantic interface preserves the declarations and class definitions exposed by its module interfaces, type identities, virtual dispatch and inheritance semantics, required template definitions, and native linkage identities. Its physical encoding is not specified here.
+
+\provision
+A target mapping may contain \code{link-targets}, an ordered sequence of project target identifiers. Each identifier selects a native implementation dependency in the resolved build variant. The dependency shall be built before its consumer requires its artifacts. Its semantic interface, when present, is available only through ordinary library registration and imports; native linkage does not complete class declarations.
+
+\provision
+Semantic dependency edges and native linkage edges are distinct. An implementation target may consume an interface-only target without linking against itself. The final native link closure shall include the selected implementation artifacts and shall diagnose missing definitions, incompatible ABI choices and conflicting providers. Repeated references to the same resolved artifact do not establish distinct providers. A resolved semantic dependency closure shall not contain competing definitions of the same class identity, even if identical. Alternative providers may export different class definitions in different builds; no common interface is required. The selected semantic interfaces shall be resolved before analysis requiring their definitions.
+
+\begin{example}
+\begin{cbcode}
+targets:
+  std:
+    type: library-interface
+    entry: libs/std/main.cb
+  runtime:
+    type: static
+    entry: libs/runtime/main.cb
+  app:
+    type: executable
+    entry: src/main.cb
+    link-targets:
+      - runtime
+\end{cbcode}
+The runtime and application register the std interface through their source directives. The application selects the runtime as its native implementation provider.
+\end{example}
+
+\subsection{Tests, Installation, Workspaces, and Extensions}
+
+\provision
+Portable test and installation declarations remain to be specified. Implementations may support these operations through implementation-specific configuration.
+
+\provision
+A workspace may coordinate otherwise independent projects and live target dependencies. Workspace membership does not merge project translation units, target namespaces, source-search environments, or dependency bindings. Cross-project dependencies are resolved by the compiler and shall use compatible interfaces and artifacts or an explicitly supported interoperability mechanism.
+
+\provision
+Foreign frontends provide semantic integration under the selected compiler. Frontend mappings may select processing modes by file extension. A frontend determines how its source files are parsed, which declarations and semantic operations it exposes, and how definitions are lowered to artifacts. The compiler shall not assume that a foreign type supports Cinnabar construction, destruction, relocation, or ownership operations merely because its representation is known.
+
+\provision
+Dependency providers, compiler extensions, toolchains, profiles, workspaces, lockfile encodings, extension discovery, and cross-compiler artifact compatibility may extend the project system. Their interfaces and configuration schemas shall be specified before they are treated as portable project fields. Lockfiles shall not contain provider credentials or private authentication tokens. Ordinary compilation shall not silently upgrade existing locked dependencies.
+
+\begin{openitem}
+The version 1 configuration does not define project-level platform and profile declarations, target-specific platform/profile overrides, provider instances and bindings, frontend mappings, dependency feature constraints, workspaces, lockfile format, test entry selection, install components, or extension manifests. The compatibility and semantic ABI for foreign frontends and dependencies remain open. Project clients' executable authorization, provider credentials, and action sandbox policy require further specification.
+\end{openitem}

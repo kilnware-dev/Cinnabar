@@ -7,7 +7,7 @@
 \subsection{Expression Grammar}\label{sec:expression-grammar}
 
 \begin{grammarcode}
-expression = comma expression | other expression;
+expression = comma expression;
 comma expression = assignment expression, {",", assignment expression};
 assignment expression = conditional expression |
     logical-or expression, assignment operator, assignment expression;
@@ -30,27 +30,93 @@ multiplicative expression = pointer-to-member expression,
     {("*" | "/" | "%"), pointer-to-member expression};
 pointer-to-member expression = unary expression, {(".*" | "->*"), unary expression};
 unary expression = postfix expression | relocation expression | new expression | cast expression |
-    prefix expression | "sizeof", unary expression | "sizeof", "(", type, ")" |
-    "alignof", "(", type, ")" | "typeid", "(", expression, ")" |
-    "noexcept", "(", expression, ")" | delete expression |
-    "co_await", unary expression | other unary expression;
-delete expression = "delete", ["[", "]"], cast expression;
+    prefix expression | "#sizeof", "(", type, ")" |
+    "#alignof", "(", type, ")" |
+    "#countof", "(", template parameter pack name, ")";
 prefix expression = prefix operator, unary expression;
-prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&";
 cast expression = "(", type, ")", unary expression;
-postfix expression = postfix base | result dispatch expression;
-postfix base = parenthesized expression | ordinary postfix expression;
+prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&" | "@";
+postfix expression = postfix operand | result dispatch expression;
+postfix operand = ordinary postfix expression | mutable member call |
+    access-qualified member expression | access-qualified mutable member call |
+    access-qualified type member expression;
+ordinary postfix expression = primary expression, {postfix suffix};
+mutable member call = "@", primary expression, member access suffix, call suffix, {postfix suffix};
+access qualifier = "public" | "protected" | "private";
+access-qualified member expression = access qualifier, primary expression,
+    named member access suffix, {postfix suffix};
+access-qualified mutable member call = access qualifier, "@", primary expression,
+    named member access suffix, call suffix, {postfix suffix};
+access-qualified type member expression = access qualifier, type qualifier, "::",
+    identifier, [template argument list], {postfix suffix};
+type-qualified member expression = type qualifier, "::", identifier, [template argument list];
+type qualifier = primitive type keyword | type name;
+primary expression = "this" | integer primitive meta value | type-qualified member expression |
+    construction expression | template-id | name | literal | parenthesized expression;
+construction expression = type, "(", [call argument list], ")";
+integer primitive meta value = integer type keyword, "::", ("min" | "max");
+template-id = name, template argument list;
+name = ["::"], identifier, {"::", identifier};
+qualified name = ["::"], identifier, "::", identifier, {"::", identifier};
 parenthesized expression = "(", expression, ")";
-ordinary postfix expression = ? incomplete ? (* <???> *);
-other unary expression = ? incomplete ? (* <???> *);
-other expression = ? incomplete ? (* <???> *);
+postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+call suffix = "(", [call argument list], ")";
+subscript suffix = "[", expression, "]";
+member access suffix = ("." | "->"), member name;
+named member access suffix = ("." | "->"), identifier, [template argument list];
+member name = identifier, [template argument list] | operator function name | destructor member name |
+    base-qualified member name;
+base-qualified member name = type name, "::", identifier, [template argument list] |
+    type name, "::", operator function name | type name, "::", destructor member name;
+operator function name = "operator", operator spelling | "operator", type;
+destructor member name = "~", type name;
+postfix increment or decrement = "++" | "--";
+literal = integer literal | floating literal | character literal | string literal | boolean literal | null pointer literal;
+boolean literal = "true" | "false";
+null pointer literal = "nullptr";
 \end{grammarcode}
 
 \provision
-The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
+When an expression of the form \code{T(arguments...)} names a type \code{T}, it is a construction expression, not a cast or ordinary function call. Constructor selection and argument matching follow \S\ref{sec:declarations}; the allowed nonempty argument forms for non-class types remain to be specified. When a type is followed by empty parentheses in an expression, the form performs default construction of that type. The type shall be an object type. It performs the same default initialization as an object definition without an initializer; there is no separate value-initialization behavior. Thus \code{char()} produces the default value of \code{char}, and \code{T()} produces a value of type \code{T} by default construction. A class type uses its zero-argument constructor; other types follow the default-construction rules in \S\ref{sec:construction}. Any object materialized to represent the result is default-constructed. A type name in this form is parsed as a type, not as a function name.
 
 \provision
-The ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
+An explicit cast is written as \code{(T) expression}, where \code{T} is the target type. It performs an explicit conversion using the specified built-in conversions or a declared conversion function (\S\ref{sec:conversions}); it does not select a constructor as a conversion function. When its operand is a context-dependent numeric literal, the target type supplies its type context, subject to the applicable literal rules.
+
+\provision
+The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} name the built-in compile-time limit values specified in \S\ref{sec:primitive-types}. In a qualified expression, if the qualifier denotes an integer primitive type after alias resolution and template argument substitution, and the final name is \code{min} or \code{max}, the expression denotes the corresponding built-in value. These built-in values take precedence over type-associated function lookup, and a type extension for an integer primitive type shall not declare a function named \code{min} or \code{max}. The spellings \code{min} and \code{max} remain ordinary identifiers outside these forms.
+
+\provision
+In an ordinary member function that declares an explicit object parameter, \code{this} denotes that reference parameter. In a constructor or destructor, \code{this} denotes the implicit mutable reference to the object being constructed or destroyed (\S\ref{sec:declarations} and \S\ref{sec:destruction}). In each case \code{this} is a reference, not a pointer, and is a primary expression. In other contexts, \code{this} is not an expression.
+
+\provision
+The prefix operator \code{@} explicitly requests mutable access to the designation produced by its operand. It is valid wherever that resulting mutable designation is accepted, including function arguments, return expressions, and member-call receivers. It does not itself require a call. For a mutable member call, the receiver shall be a primary expression; any other receiver shall be parenthesized. Thus \code{@(items[index]).update()} and \code{@(make_foo()).modify()} are well-formed, while \code{@items[index].update()} is not.
+
+\provision
+For member access, \code{.} accesses a value or reference object, and \code{->} accesses an object through a pointer. The operand of \code{->} shall have pointer access (or provide the specified overloaded arrow operation); the operand of \code{.} shall not require pointer indirection. A pointer's member is not accessed with \code{.}; dereference it with \code{*} or use \code{->}.
+
+\provision
+Access qualification applies only to the first named member access in its expression; later member accesses use ordinary lookup. \code{private obj.a.b} selects private \code{a}; \code{private (obj.a).b} selects private \code{b}. The access-qualified \code{@} form selects its named member in the same way and remains subject to mutable-receiver rules.
+
+\provision
+Type-qualified access selects a static member in the named type's chosen declaration space and, under \S\ref{sec:declarations}, may also select visible type-associated static functions. Instance members use object access, as in \code{public this.size()}; type-associated static functions are available only through type-qualified lookup. When a type name could also begin an object path, type qualification takes precedence: \code{public C::value.field} selects \code{value}, then looks up \code{field} normally; \code{public (C::value).field} selects \code{field} on that object.
+
+\provision
+A type-qualified member expression's qualifier shall denote an object type after alias resolution. The primitive type keywords and type names provide type qualifiers; a type name that resolves to a type takes precedence over interpreting the same spelling as an object path.
+
+\provision
+A base-qualified member access of the form \code{object.Base::member} performs member lookup in the named base class and bypasses declarations that hide that name in the derived class. The named class shall be an accessible, unambiguous base class of the object's static type. The selected member remains subject to its ordinary access and call rules. A base-qualified access designates the selected member of the existing base subobject; it does not create a base object or permit relocation of the base subobject itself. A base-qualified member call suppresses virtual dispatch (\S\ref{sec:virtual-functions}).
+
+\provision
+An access qualifier selects lookup space without changing receiver evaluation, type, value category, mutability, or lifetime; ordinary operation checks still apply. These forms select identifier-named data members and functions and add no access-qualified operator or destructor names.
+
+\provision
+The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators and casts associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
+
+\provision
+The form \code{T(...)} is a construction expression when the sequence preceding the argument list denotes a type. Otherwise, an expression followed by an argument list is parsed according to ordinary call syntax. Parentheses enclosing a type and followed by a unary expression form a cast; parentheses enclosing an expression form a parenthesized expression. These recognition rules do not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions remains open there.
+
+\provision
+Construction expressions and ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators, casts, and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
 
 \provision
 The precedence and associativity of an operator do not depend on whether its operation is built in or provided by an overloaded function. An operator used with operator notation follows the level and grouping specified for its spelling. A direct call to that function follows function-call syntax and does not acquire the operator's precedence.
@@ -63,9 +129,9 @@ The precedence and associativity of expression forms and operators are as follow
 \textbf{Level} & \textbf{Operators} & \textbf{Grouping} \\
 \midrule
 Scope resolution & \code{::} & Left to right. \\
-Postfix & \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
+Postfix & construction \code{T(...)}, call \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
 Result dispatch & \code{??} & Left to right. \\
-Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \code{sizeof}; \code{alignof}; \code{typeid}; \code{noexcept}; \code{delete}; \code{co_await} & Right to left. \\
+Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \texttt{\#sizeof}; \texttt{\#alignof}; \texttt{\#countof} & Right to left. \\
 Relocation and construction & \code{$}; \code{new} construction form & Unary forms; operands are grouped by their productions. \\
 Pointer-to-member & \code{.*}, \code{->*} & Left to right. \\
 Multiplicative & \code{*}, \code{/}, \texttt{\%} & Left to right. \\
@@ -86,7 +152,7 @@ Comma & \code{,} & Left to right. \\
 \end{tabularx}
 
 \provision
-The token \code{@} is not a general expression operator and has no precedence level. In a new-expression it separates the construction operand from the storage operand. Its use to request mutable access in an explicit function call is specified in \S\ref{sec:function-calls}.
+The token \code{@} is a prefix operator requesting mutable access to its operand, as well as a separator between the construction and storage operands of a new-expression. It has the precedence of other prefix operators. In a call, the marker is checked against the selected parameter or object parameter; the expression form is not restricted to call syntax.
 
 \provision
 The table specifies the precedence and associativity of every listed operator. These levels do not change when an operator is overloaded. The table also assigns precedence to result dispatch, relocation, and construction forms as specified above.
@@ -103,7 +169,7 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 \end{example}
 
 \begin{openitem}
-The operator inventory in the grammar and table requires design confirmation. This includes member-pointer operators, RTTI and exception-query operators, coroutines, deletion, three-way comparison, comma, conditional expressions, and prefix/postfix increment. Operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking also remain to be specified.
+The operators listed in the grammar and precedence table are syntactically recognized. Only details not already specified remain open, including operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking for assignment operators, member-pointer operators, additional reflection operations, three-way comparison, comma, conditional expressions, and prefix/postfix increment. The specified arithmetic, logical-operator, conversion, and dispatch rules are not reopened by this item.
 \end{openitem}
 
 
@@ -113,10 +179,13 @@ The operator inventory in the grammar and table requires design confirmation. Th
 A full expression is an expression that is not a subexpression of another expression, including a complete expression used as a statement, initializer, condition, return operand, raise payload, or yield operand. An expression evaluated as part of a function call, including an argument or the body of a called function, does not complete the caller’s enclosing full expression merely because that call completes. Full expressions in the called function are evaluated within that function’s execution.
 
 \provision
-A temporary value is abstract. A temporary object is an object materialized to represent a temporary value. Unless an operation ends its lifetime earlier or another rule expressly establishes a different lifetime, a temporary object created during evaluation remains within its lifetime until completion of the full expression that contains its creation. A temporary reference created during evaluation expires at that same boundary unless its lifetime is ended earlier by relocation or by the end of a function call that uses it as an argument.
+A program is ill-formed if a non-\code{void} expression result is discarded, except when the expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or is the complete expression of an expression statement, \code{for} initializer, or \code{for} iteration expression whose form is permitted to discard a non-\code{void} result by \S\ref{sec:statement-grammar}.
 
 \provision
-At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references in reverse order of their creation. When expiration destroys an object, that destruction occurs at that reference’s expiration point. Temporary objects not destroyed by reference expiration and whose destruction responsibility remains due at this boundary shall be destroyed in reverse order of successful construction. This ordering is determined by the lifetime of the responsibility-bearing entity, not by the construction order of the designated objects. An object whose responsibility was transferred to a bearer with a later lifetime is not destroyed at this boundary solely because it was created during the expression. Such transfer does not extend storage duration.
+A temporary object is an object materialized to represent a temporary value (\S\ref{sec:terms}). Materialization establishes an unnamed temporary reference bearing its destruction responsibility, whose lifetime ends at completion of the full expression unless consumed earlier or another rule establishes a different lifetime.
+
+\provision
+At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references in reverse order of their creation. Destruction occurs at reference expiration under \S\ref{sec:temporary-reference-lifetime}; there is no independent temporary-object cleanup. Transfer of responsibility does not extend storage duration.
 
 \provision
 If evaluation ends by return, raise, yield, or another control transfer, each full expression whose evaluation is exited shall be cleaned up before control continues at the destination. A transfer within an enclosing expression does not complete that enclosing expression. The return value, failure payload, or yielded result shall be established before cleanup invalidates an operand needed to establish it (\S\ref{sec:scope-exit}).
@@ -146,16 +215,19 @@ The contexts that materialize temporary objects, and expression-specific boundar
 \subsection{Function Calls}\label{sec:function-calls}
 
 \provision
-The operands of an expression shall be evaluated from left to right, except where this specification requires conditional or short-circuit evaluation. In a member call, the receiver is evaluated before the arguments, which are evaluated in their lexical order from left to right. Evaluation of each operand, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next operand begins. If evaluation terminates before an operation can be performed, later operands shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and assume any responsibility borne by their corresponding arguments. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
+A function pointer may be used as the callee of a function call. The parameter and result types and calling convention are those of its designated function type. Calling through a null pointer or a pointer that does not designate a callable function of that type has undefined behavior.
+
+\provision
+The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and consume their corresponding arguments and assume their destruction responsibility. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
 
 \provision
-In an explicit function call, \code{@} before an argument requests mutable access to the designated object. The marker shall be present whenever the call requires mutable access and shall not be used for read-only or const access. It makes mutation through an explicitly called function visible at the call site. For a member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.op++()}, is an ordinary function call and requires \code{@} on each argument that needs mutable access.
+In an explicit function call, \code{@} before an argument requests mutable access to the designated object and makes that access visible at the call site. For an ordinary member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. The marker shall match the corresponding parameter's mutable-access requirement as specified for candidate viability. Constructor arguments follow the constructor-specific rules in \S\ref{sec:declarations}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.operator++()}, is an ordinary function call and follows the argument and receiver marker rules above.
 
 \provision
-The receiver is supplied implicitly as the explicit object parameter. Construction does not use \code{@} as a mutable-access marker. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
+For an ordinary instance member call, the receiver is supplied implicitly as the explicitly declared object parameter. Construction supplies the implicit mutable \code{this} reference to the destination and does not mark it; constructor arguments follow the rules in \S\ref{sec:declarations}. Destructor invocation likewise supplies an implicit mutable \code{this} reference and does not require a receiver marker, regardless of the object's ordinary mutability (\S\ref{sec:destruction}). In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \begin{example}
 \begin{cbcode}
@@ -183,8 +255,8 @@ fn make_arg() -> Foo | unavailable_error;
 fn use_args() -> void | unavailable_error {
     Foo x = Foo();
     consume($x, make_arg() ?? {
-        case Foo foo: yield foo;
-        case unavailable_error error: return error;
+        case Foo foo: { yield foo; }
+        case unavailable_error error: { return error; }
     }, later());
     return;
 }
@@ -193,14 +265,27 @@ If \code{make_arg()} produces a \code{Foo}, its branch yields \code{foo} and the
 \end{example}
 
 \begin{openitem}
-Sequencing of expression forms other than function arguments and the already specified new-expression remains to be specified.
+Sequencing of expression forms other than function-call receivers and arguments, and the already specified new-expression, remains to be specified.
 \end{openitem}
 
 
 \subsection{Integer Arithmetic}
 
 \provision
-The requirements in this subclause apply to built-in integer operations after conversion of their operands to the operation’s result type. For integer division, the mathematical result is the quotient truncated toward zero. For integer remainder, the result is (a-qb), where (q) is the quotient of (a) divided by (b), truncated toward zero. Division or remainder by zero has undefined behavior. If the quotient is not representable in the result type, both division and remainder have undefined behavior.
+Integer arithmetic does not implicitly promote or convert integer operands. For the built-in binary integer operators \code{+}, \code{-}, \code{*}, \code{/}, and \texttt{\%}, the operands shall have the same semantic integer type, and the result has that type. An operation on operands of different integer types is ill-formed; an explicit conversion may be used to establish matching operand types. These rules also apply to \code{usize} and \code{ptrdiff}. Contextual literal typing takes place before operand types are compared; determining a literal’s type from its context is not an implicit conversion of an already typed operand. Built-in unary integer arithmetic likewise retains the integer operand type without promotion.
+
+\provision
+An explicit integer conversion preserves the source value when representable in the target type. Conversion to an unsigned type of width \(N\) yields the least nonnegative residue modulo \(2^N\). Integer division yields the quotient truncated toward zero. Integer remainder is \(a-qb\), where \(q\) is the quotient truncated toward zero. Division or remainder by zero has undefined behavior. If the quotient is not representable in the result type, both division and remainder have undefined behavior.
+
+\begin{example}
+\begin{cbcode}
+u08 left = u08::max;
+u08 right = u08::max;
+u08 sum = left + right;
+i32 wide_sum = (i32)left + (i32)right;
+\end{cbcode}
+The first addition has type \code{u08} and wraps to \code{254}. The explicit conversions in the second addition make both operands and the result \code{i32}; that result is \code{510}. The expression \code{left + (i32)right} is ill-formed because its integer operands have different types.
+\end{example}
 
 \provision
 For unsigned arithmetic of width \(N\), the result is the least nonnegative residue of the mathematical result modulo \(2^N\).
@@ -209,9 +294,46 @@ For unsigned arithmetic of width \(N\), the result is the least nonnegative resi
 For signed arithmetic, the result is the mathematical result if it is representable in the result type. If it is outside that type’s range, the behavior is undefined. This applies also to the truncated quotient of integer division.
 \begin{quote}\small\textit{Note.} Two’s complement (\S\ref{sec:primitive-types}) specifies the representation of each representable integer. The arithmetic rules specify the effect of an out-of-range result.\end{quote}
 
+\provision
+The built-in integer comparisons \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, \code{>=}, and \code{<=>} likewise require both operands to have the same semantic integer type after contextual literal typing. No implicit promotions or common-type conversions are performed; different semantic integer types require explicit conversion to a common type. This rule does not alter enumeration-specific rules.
+
+\begin{example}
+\begin{cbcode}
+i32 wide = 10;
+i16 narrow = 2;
+i32 sum = wide + (i32)narrow;
+bool less = (i32)narrow < wide;
+i32 bits = wide & (i32)narrow;
+\end{cbcode}
+Each explicit cast establishes matching operand types. Without the casts, the arithmetic, comparison, and bitwise expressions would be ill-formed.
+\end{example}
+
 \begin{openitem}
-The integer arithmetic rules above are draft policy pending confirmation, including signed overflow, unsigned wrapping, division and remainder edge cases, and the set of operations covered. Integer conversions and rules for determining an operator’s result type remain to be specified.
+Remaining details of integer arithmetic, including division and remainder edge cases not specified above and the set of additional operations covered, remain open. The remaining rules for context-dependent numeric literals and comparisons remain to be specified. The remaining arithmetic and comparison rules shall not introduce implicit integer promotions or common-type conversions or change the established same-type arithmetic, signed overflow, or unsigned wrapping rules.
 \end{openitem}
+
+
+\subsection{Logical and Bitwise Operators}
+
+\provision
+No implicit conversion between \code{bool} and any other value type is permitted, including through a user-defined conversion. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A class may provide a conversion function to \code{bool}, usable by an explicit cast such as \code{(bool)value} but never by an implicit conversion.
+
+\provision
+The logical operators \code{!}, \code{&&}, and \code{||} require operands of type \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition shall have type \code{bool}.
+
+\provision
+The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer operands of the same semantic type after contextual literal typing, as for integer arithmetic, and operate on the corresponding bits of their operands. The result has that type. The unary operator \code{~} complements every bit of its integer operand and produces that operand's type. Unscoped enumeration operands participate through their implicit enumeration-to-integer conversions; scoped enumeration operands do not participate in built-in bitwise operations. No resulting integer operand is promoted or implicitly converted to another integer type.
+
+\provision
+Shift operators require integer operands without implicit integer promotions or common-type conversions and produce the left operand's type. The shift count retains its own integer type; shifting does not establish a common operand type. A negative shift count or a count greater than or equal to the width of the left operand has undefined behavior. Left shift produces the residue of the shifted value modulo the width's power of two. Right shift of a signed integer is arithmetic; right shift of an unsigned integer is logical.
+
+\provision
+A built-in compound assignment applies its corresponding binary operator, including that operator's operand-type requirements. In particular, integer arithmetic and binary bitwise compound assignments do not implicitly convert unlike integer operands to a common type; the integer result already has the left operand's type. For other operations, the result is converted to the left operand's type before storing it. The left designation is evaluated only once.
+
+\subsection{Enumeration Conversions}
+
+\provision
+An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Neither scoped nor unscoped enumerations implicitly convert to Boolean values. Integer-to-enumeration conversion requires an explicit conversion.
 
 
 \subsection{Pointer Differences}\label{sec:pointer-differences}
@@ -233,38 +355,53 @@ The remaining pointer conversion and arithmetic rules remain to be specified.
 \subsection{Pointer Conversions}\label{sec:pointer-conversions}
 
 \provision
-An explicit cast is written in C-style syntax as \code{(type) expression}. It performs an explicit conversion using the conversion rules specified by this document for that target type. The language specifies static-cast conversions only; other cast forms remain to be specified.
+The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. Explicit conversion to \code{bool} yields \code{false}. No implicit conversion to \code{bool} is permitted.
+
+\begin{openitem}
+The spelling of the null pointer literal type when named in a type specifier, its representation, and conversion and comparison details not specified above remain to be specified. Its interaction with pointer-to-member types remains open with those types.
+\end{openitem}
 
 \provision
-A pointer to an object type may implicitly convert to \code{void*}, subject to the applicable qualification restrictions. The conversion preserves the pointer value. Conversion from \code{void*} to a pointer to an object type requires an explicit cast. Casting the converted value back to its original pointer type recovers the original pointer value.
+An explicit pointer conversion uses cast syntax, for example \code{(T*)p}. An ordinary cast uses static type information; it shall not perform dynamic type checking or remove readonly qualification (\code{const} qualification or the default readonly designation of a reference or pointer). Removal of readonly qualification requires a separate intrinsic. The cast performs the conversion specified by this document for the target type.
 
 \provision
-A null \code{void*} converts explicitly to a null pointer of the target object pointer type. A non-null \code{void*} cast to a pointer to an object type retains its storage address if that address satisfies the target type’s alignment requirement. Object access through the result is subject to \S\ref{sec:lifetime-and-access} and \S\ref{sec:object-alignment}.
+A pointer to an object type may implicitly convert to \code{void*}, subject to the applicable qualification restrictions. The conversion preserves the pointer value. Conversion from \code{void*} to a pointer to an object type requires an explicit conversion. Explicitly converting the converted value back to its original pointer type recovers the original pointer value.
 
 \provision
-A conversion between a pointer type and an integer type shall be explicit. The mapping is implementation-defined. If a pointer value is converted to a sufficiently wide integer type and the resulting integer is converted back to the original pointer type, the original pointer value shall be recovered. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.
+A null \code{void*} converts explicitly to a null pointer of the target object pointer type. A non-null \code{void*} explicitly converted to a pointer to an object type retains its storage address if that address satisfies the target type’s alignment requirement. Object access through the result is subject to \S\ref{sec:lifetime-and-access} and \S\ref{sec:object-alignment}.
+
+\provision
+A conversion between a pointer type and an integer type shall be explicit. The numerical address mapping is implementation-defined. Conversion of a valid pointer to an integer produces a value independent of the designated object’s lifetime. Conversion of an integer to a pointer does not by itself establish object provenance, even if a live object occupies the corresponding address. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.
 
 \provision
 Neither a pointer conversion nor an integer round trip creates an object, extends its lifetime or storage duration, or permits access contrary to the applicable alignment and object access requirements.
 
 \begin{openitem}
-The detailed qualification rules, implicit and explicit pointer conversions, pointer/integer round trips, and the result of casting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned remain to be confirmed or specified.
+The remaining qualification and pointer-conversion rules, including the result of explicitly converting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned, remain to be specified. This item does not reopen cast syntax, the pointer-conversion rules above, or the derived-to-base conversions specified in \S\ref{sec:declarations}. The readonly-removal intrinsic syntax and any additional bit-reinterpretation operation and semantics remain unspecified.
 \end{openitem}
 
 
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision
-The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric promotions and conversions, pointer conversions, and qualification conversions. A constructor callable with one source argument provides a user-defined conversion to its class type. A conversion function provides a user-defined conversion from its object type to its result type. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}.
+There are no implicit integer promotions in this language. The conversion model does not provide implicit common-type conversions for integer operands of built-in arithmetic, comparison, or bitwise operators. Their operand-type requirements apply independently of the conversion sequences permitted for other purposes. The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, numeric conversions, pointer conversions, and qualification conversions. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. No constructor provides a user-defined conversion, regardless of its parameter count or initialization specifiers. An explicitly declared conversion function provides a user-defined conversion from its object type to its result type. Conversion-function selection is static; no dynamic type check or dispatch selects a conversion function. User-defined conversions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a user-defined conversion that is not marked \code{implicit}. The prohibition on implicit conversions to or from \code{bool} applies even to a conversion function marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision
-For an overloaded function call or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, and every argument can be converted to its corresponding parameter by an allowed implicit conversion sequence. A candidate requiring an explicit user-defined conversion is not viable. Among viable candidates, one candidate is better than another only if its conversion sequence is no worse for every argument and better for at least one argument. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate or no unique best candidate makes the call ill-formed.
+For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For an ordinary instance member-function call, the marker before the receiver shall be present exactly when the object parameter is declared \code{mut}. The implicit receiver of a constructor or destructor is not a supplied argument or an explicitly declared object parameter for overload matching or marker checking. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
+
+Among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and object parameter and better for at least one. When all conversion sequences tie, explicit constraints are compared as specified in \S\ref{sec:templates}. If the constraints are equivalent, a non-template declaration is better than a function-template specialization. Tied function-template specializations are compared by the parameter-pattern ordering rules in \S\ref{sec:templates}; remaining incomparable patterns are unordered. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate makes the call ill-formed; the absence of one unique best candidate makes it ambiguous.
 
 \provision
-Conversion sequences are ranked in this order: exact match, promotion, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
+Conversion sequences are ranked in this order: exact match, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
+
+\provision
+A candidate rejected because its explicit constraint is unsatisfied is a speculative rejection while overload resolution continues. If another candidate is selected, the rejected candidate's constraint failure shall not be diagnosed as an error. If no candidate is eligible and one or more candidates were rejected for unsatisfied explicit concept constraints, diagnostics shall report the relevant concept failure or failures and their substituted types rather than only a generic no-matching-overload error. If the selected function's body later fails for an implicit obligation, that failure is diagnosed after selection and shall not cause overload resolution to select another candidate.
+
+\provision
+For a function template candidate, deduction under \S\ref{sec:templates} occurs before implicit conversions are considered. A deduction failure makes the candidate nonviable; a conversion sequence shall not repair a failed deduction.
 
 \begin{openitem}
-The conversion-sequence limit, viability rules, candidate ranking, numeric promotion and conversion rules, declaration syntax for conversion functions, reference-binding rankings, and tie-breakers remain to be confirmed or specified. The draft ranking above is not evidence that the C++-style model is intended.
+The remaining conversion rules applied after deduction, numeric conversions and their rankings, conversion-function semantics, and reference-binding rankings remain to be specified. This item does not reopen cast syntax, the distinction between casting and construction or the prohibition on implicit integer arithmetic promotions or conversions, or implicit conversions to or from Boolean types.
 \end{openitem}
 
 
@@ -275,13 +412,34 @@ relocation expression = "$", unary expression;
 \end{grammarcode}
 
 \provision
-An operand of relocation is relocatable if its evaluation designates a complete object within its lifetime or produces a value represented by such an object for the relocation. The designation may be direct or indirect, including through a pointer or a reference. A value that requires materialization shall be represented by a complete object before the relocation can take effect.
+An operand of relocation shall designate an object within its lifetime or produce a value that is materialized as a complete object within its lifetime. An operand that designates a subobject is subject to the following rules.
 
 \provision
-A relocation of a subobject is ill-formed when the statically known enclosing object is within its lifetime. If execution determines that a designated object is a subobject of an enclosing object still within its lifetime, the execution requirement is violated and behavior is undefined. After abandonment has ended the lifetime of every enclosing object, a surviving subobject may be relocated as an independent object under \S\ref{sec:abandon-statements}. A live member of that surviving subobject remains a subobject of an object within its lifetime and is not thereby eligible for relocation.
+A base-class subobject shall not be the object designated by a relocation operand. This prohibition applies whether the base subobject is designated directly or through a pointer or reference. A complete derived object remains eligible for relocation under the ordinary rules. This prohibition does not prevent a generated move constructor from moving its base subobjects as part of moving the complete derived object; those subobject steps do not yield independent relocation results.
 
 \provision
-A direct relocation of an identity yields a temporary reference and transfers that identity’s destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. Indirect relocation through an ordinary reference or pointer is supported. When the designated object has no bearer, the resulting temporary reference acquires destruction responsibility. The result when an indirect designation designates an object whose responsibility is held by another bearer remains open; the semantics shall not require an implementation to discover or update an arbitrary bearer at run time, and program definedness shall not depend on implementation alias-analysis capabilities. One proposal makes absence of an existing bearer an execution requirement and classifies its violation as undefined behavior; that proposal is not settled. The relocation expression designates the same object and changes its bearer; it neither constructs a destination nor physically relocates the object (\S\ref{sec:relocation-from-temporary-reference}).
+A member relocation designates a non-static data member of a class through a sequence of one or more member accesses using \code{.}, rooted in the name of an identity. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object. Each access shall designate a non-static data member of a class. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall support physical relocation under \S\ref{sec:relocation-from-temporary-reference}; otherwise the member relocation is ill-formed.
+
+\provision
+Evaluation physically relocates the selected member into independent result storage, ending its lifetime and occupancy at the original member storage. The independent result storage shall not overlap storage occupied by the selected member or any enclosing object. The member-relocation expression yields a temporary reference to the relocated object that bears its destruction responsibility. The member is left unoccupied; no replacement object is implicitly constructed.
+
+\provision
+Member relocation establishes an independent source temporary reference for the selected member and supplies it to the ordinary move-construction mechanism (\S\ref{sec:relocation-from-temporary-reference}). The selected move operation shall complete normally and have an empty effective failure set. The source member’s occupancy shall have ended when member relocation completes; violation of this execution requirement has undefined behavior.
+
+\provision
+Every enclosing object retains its lifetime and destruction responsibility, and the root identity is not marked as relocated. No enclosing object or sibling member is implicitly destroyed. Once reinitialized, the member is subject to ordinary automatic destruction. Member relocation adds no relocation-operator overload and has no fallback that relocates an enclosing object.
+
+\provision
+A relocation may also designate the active object-valued member of a temporary tagged union through a payload binding established by compound result dispatch (\S\ref{sec:result-dispatch}). The union and its active member shall be within their lifetimes, and the active member shall have no independent bearer of destruction responsibility. It marks that payload binding as relocated, ends the union’s lifetime and occupancy without invoking its destructor, and discharges the union’s destruction responsibility. The resulting temporary reference designates the member and acquires destruction responsibility for it. A payload binding is subject to the use and control-flow join rules for a relocated identity in \S\ref{sec:relocated-identities}.
+
+\provision
+In other cases, a subobject may be relocated only if it is within its lifetime and is no longer subject to automatic destruction by an enclosing object. A program that directly designates a subobject of a statically known live enclosing object in those cases is ill-formed. Apart from that static rule, the lifetime and automatic-destruction conditions are execution requirements.
+
+\provision
+A direct relocation of an identity yields a temporary reference and transfers that identity's destruction responsibility to the reference. Relocation through a temporary reference transfers the responsibility borne by that reference. A relocation through an ordinary reference or pointer shall designate an object that has no bearer of destruction responsibility at the time of relocation. This is an execution requirement. The resulting temporary reference acquires destruction responsibility. Direct identity relocation, relocation through a reference or pointer, and tagged-union payload relocation yield a designation of the selected object in its existing storage (\S\ref{sec:relocation-from-temporary-reference}). A member relocation instead yields the extracted object in the independent result storage specified above.
+
+\provision
+When a relocation operand produces a temporary value materialized as a complete object, relocation consumes the materialization reference and transfers its destruction responsibility to the resulting reference.
 
 \begin{example}
 
@@ -290,16 +448,18 @@ Foo x = Foo();
 Foo* ptr = &x;
 discard $*ptr;
 \end{cbcode}
-This example attempts indirect relocation of an object whose responsibility is borne by \code{x}. The language does not require the implementation to find and update that bearer through \code{ptr}. Whether this execution is undefined under an acquisition-only rule, or whether another statically expressible transfer rule applies, remains an open design question.
+At evaluation of \code{$*ptr}, destruction responsibility for the designated object is borne by \code{x}. The operation violates the execution requirement for relocation through a pointer and has undefined behavior.
 \end{example}
 
 \begin{example}
+Assume \code{Foo::member} has type \code{Bar}, \code{Bar} supports physical relocation and can be initialized again, and \code{Foo::inspect} returns \code{void}.
 
 \begin{cbcode}
 Foo x = Foo();
-// discard $x.member; // Ill-formed: member is a subobject.
+Bar member = $x.member;
+x.inspect();
 \end{cbcode}
-An equivalent designation through a pointer or reference is also subject to the subobject restriction. The rules for explicitly constructing and destroying union members are independent of relocation (\S\ref{sec:untagged-unions}).
+The member relocation extracts the member, leaving its storage unoccupied. The call may use the still-live enclosing object, subject to the prohibition on accessing the unoccupied member. If ordinary destruction attempts to destroy the unoccupied member, the behavior is undefined. The member may be reconstructed before that step, or the enclosing object may be abandoned.
 \end{example}
 
 \begin{openitem}
@@ -309,13 +469,13 @@ The materialization rules for value operands remain to be specified.
 \subsubsection{Relocated Identities}\label{sec:relocated-identities}
 
 \provision
-A relocation designates its operand directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.
+A relocation designates an object directly when the operand consists of the name of the object, optionally enclosed in parentheses. A name bound to a reference designates the object indirectly. Successful evaluation of a direct relocation marks the current binding as relocated. An expression that subsequently designates the object by that binding is ill-formed.
 
 \provision
-At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every reachable incoming path. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
+At a control-flow join, each identity binding in effect shall have the same direct-relocation and statically determined destruction-responsibility state on every incoming path reachable under \S\ref{sec:static-reachability}. A program with inconsistent incoming states is ill-formed, even if the identity is never designated again: the differing responsibility would change whether and when scope exit destroys the object, which can affect later observable behavior. The requirement concerns state at the join; it does not require destruction to occur at the same chronological time across different executions. A loop back edge can reach a join at the loop header. A path that terminates or transfers control elsewhere before reaching a join is not incoming to it. Execution of the declaration establishes a new, unrelocated binding.
 
 \provision
-Indirect relocation does not change the statically tracked direct-relocation state of an identity. A join shall not be accepted or rejected based on an implementation’s alias analysis. The effect of an indirect operation on destruction responsibility at later scope exit remains open as stated in \S\ref{sec:relocation-expressions}.
+Indirect relocation does not change the statically tracked direct-relocation state of an identity. A join shall not be accepted or rejected based on an implementation’s alias analysis.
 
 \begin{example}
 
@@ -330,11 +490,6 @@ foo();
 If both outcomes are reachable, the join has an incoming path on which \code{x} was relocated and one on which it was not. The program is ill-formed. The later call illustrates why the distinction is observable: the object’s destruction obligation differs on the incoming paths, and its destructor may affect \code{foo()}.
 \end{example}
 
-\begin{openitem}
-The static reachability rules for determining incoming paths, including the treatment of constant conditions, remain to be specified. The relationship between an indirect designation and an existing responsibility bearer remains open, including whether the acquisition-only proposal makes such an execution undefined.
-\end{openitem}
-
-
 \subsection{New-expressions}\label{sec:new-expressions}
 
 \begin{grammarcode}
@@ -345,7 +500,7 @@ new expression = "new", unary expression, "@", unary expression;
 In a new-expression, the first operand shall denote construction of an object of type \(T\). The second operand shall have type \(T*\) and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. The grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
 
 \provision
-The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating that storage. An operation in this sequence is performed only after the preceding operations have completed normally.
+The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating the object under construction at that storage position. When the construction operand uses a supported constructor-call form, its argument markers follow the constructor rules in \S\ref{sec:declarations}; the \code{@} between the new-expression operands remains the storage separator. An operation in this sequence is performed only after the preceding operations have completed normally.
 
 \provision
 If construction completes normally, the expression yields an ordinary reference of type \(T\code{&}\) to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).
@@ -353,12 +508,15 @@ If construction completes normally, the expression yields an ordinary reference 
 \provision
 A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \(T\). It shall not schedule automatic destruction of the constructed object.
 
+\provision
+A direct new-expression may be used where \S\ref{sec:statements} permits a discardable expression. Discarding its result discards only the ordinary reference produced by the new-expression; it does not end the constructed object's lifetime or release the supplied storage.
+
 \begin{example}
 
 \begin{cbcode}
 new Foo(get_value()) @ get_storage();
 \end{cbcode}
-Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}.
+Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}. The expression statement discards the resulting ordinary reference; the constructed object remains within its lifetime in the supplied storage.
 \end{example}
 
 \begin{example}
@@ -373,15 +531,44 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 \subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
 
 \begin{grammarcode}
-result dispatch expression = postfix base, result dispatch suffix, {result dispatch suffix};
-result dispatch suffix = "??", (type | result dispatch body);
+result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
+result dispatch suffix = "??", (abbreviated dispatch type |
+    ["(", type, ")"], result dispatch body);
+abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
 result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
-result dispatch branch = result dispatch label, statement, {statement};
-result dispatch label = ("default" | ("case", type, [identifier])), ":";
+result dispatch branch = result dispatch label, unlabeled statement, {unlabeled statement};
+result dispatch label = (("default", [identifier]) | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
 \provision
-A result dispatch expression, also called a pound expression, applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For construction, the compound form handles a selected constructor failure as specified in \S\ref{sec:constructor-failures}.
+A result dispatch expression applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For a raised failure from a function call or construction, the compound form handles the failure as specified in \S\ref{sec:constructor-failures}.
+
+\provision
+For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type, unless the form supplies an explicit result type. Each reachable \code{yield} in a failure-handling branch shall establish the dispatch expression's result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
+
+\provision
+A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in an abbreviated dispatch shall be parenthesized, as in \code{value ?? (T*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? T * *p} parses as \code{(f() ?? T) * (*p)}; a pointer alternative is written \code{f() ?? (T*)}. In compound dispatch, an optional parenthesized type before the branch body is an explicit result type, not an alternative selector. It may be any complete type specifier, including qualified pointer and reference types. A compound dispatch branch consists of its label followed by a sequence of one or more statements, up to the next label of the same dispatch or the closing brace of the dispatch body. No additional braces are required. Each branch introduces its own block scope (\S\ref{sec:scopes}); a compound statement within the branch introduces a nested block scope. At the branch statement-sequence level, a result dispatch label starts a new branch rather than a statement of the preceding branch. Labels belonging to nested statements or nested result dispatch expressions are not labels of the enclosing result dispatch.
+
+\provision
+For compound dispatch on a function result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \(T\) contributes \(T\); an ordinary designation of an object of type \(T\) contributes \(T\) and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \(T\) contributes \(T\) and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit conversion. The type shall not be inferred from unresolved overload candidates.
+
+When no expected type is supplied, if reachable \code{yield} statements exist and all are valueless, the result type is \code{void}. A valueless yield shall not be mixed with a value-yielding statement. When an expected type is supplied, a valueless yield is permitted only if that type is \code{void}. If no reachable \code{yield} exists because every reachable path explicitly transfers control out of the dispatch, the dispatch has no normal result and initializes no result object.
+
+\provision
+An object result of a compound dispatch is initialized directly in a destination supplied by its use when that destination has exactly the dispatch's established result type. If the surrounding destination has a different type, the dispatch first establishes its own result and the surrounding initialization applies its ordinary conversion rules. An ordinary-reference result is established by binding, not by object construction. A \code{yield} does not require an intermediate object solely to move an object result again. Every reachable path through a handler shall explicitly terminate by an appropriate control transfer, either by yielding from the dispatch or by transferring control out of the branch and dispatch. A branch whose end can be reached by normal completion under \S\ref{sec:static-reachability} is ill-formed, including for a \code{void} result. Implicit handler completion and implicit fallthrough into another handler are prohibited. A control transfer whose destination remains within the branch does not satisfy this requirement.
+
+When a compound dispatch supplies an explicit result type \(T\), that type determines the dispatch expression's type. If the left operand completes normally with a value, that value initializes the result of type \(T\) under the ordinary initialization rules, as if yielded by the dispatch. The handler branches run only for the handled alternative or failure; any reachable \code{yield} in a branch shall initialize \(T\). A branch path that explicitly transfers control out of the dispatch instead of establishing its result does not need to yield. Without an explicit result type, the existing result type determination rules apply.
+
+\begin{example}
+\begin{cbcode}
+mut char_t* storage = (mut char_t*)(
+    malloc(bytes, alignment) ?? (mut void*) {
+        case allocation_failure failure: return alloc_err(bytes, alignment) + failure;
+    }
+);
+\end{cbcode}
+The explicit result type makes the dispatch expression produce \code{mut void*}. When \code{malloc} succeeds, its value initializes that result automatically. On allocation failure, the selected branch returns from the enclosing function, so it does not yield a dispatch result. The enclosing cast converts the successful result to \code{mut char_t*}.
+\end{example}
 
 \subsubsection{Abbreviated Form}
 
@@ -418,8 +605,20 @@ Only an alternative of the same type is propagated by the rule stated here. Conv
 \provision
 In compound dispatch on a function result represented by a tagged union, a case label identifies an alternative by its type. A default label applies when the active alternative has no matching case label. When exactly one label applies, execution begins at the corresponding branch.
 
+Each case label in a function-result dispatch shall name an alternative of the function’s declared result type. Each case label in a failure dispatch shall name a payload type in the called function's effective failure set. Every such alternative or payload type shall match exactly one case label or, when no case label names it, the default label. Thus compound dispatch shall be exhaustive. Two case labels shall not name the same semantic type, and at most one default label may occur.
+
 \provision
-In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A constructor failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch does not introduce a payload binding.
+In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A raised failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type not named by an explicit case. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
+
+\begin{example}
+\begin{cbcode}
+operation() ?? {
+    case void: yield;
+    default err: return err;
+};
+\end{cbcode}
+Each remaining payload type independently initializes the enclosing function result under the ordinary return rules.
+\end{example}
 
 \provision
 A \code{yield} statement completes evaluation of its target dispatch expression as specified in \S\ref{sec:yield-statements}. A \code{return} statement returns from the enclosing function as specified in \S\ref{sec:return-statements}.
@@ -437,19 +636,22 @@ The yielded result is established before \code{local} is destroyed on exit from 
 \end{example}
 
 \begin{openitem}
-Exhaustiveness, duplicate labels, branches that reach their end without transferring control, and result conversions remain to be specified. Move-only payloads also remain unresolved: the current rules prohibit relocating a payload while its tagged union is within its lifetime, yet dispatch must initialize a destination without copying the payload. Determine whether ending the temporary union’s lifetime by abandonment makes the existing relocation rules sufficient, including for \code{yield $value}, or whether a distinct destination-initialization rule is required. Do not introduce named alternatives or a separate extraction operation without a design decision.
+Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
 \end{openitem}
 
-\subsubsection{Handling Constructor Failures}\label{sec:constructor-failures}
+\subsubsection{Handling Raised Failures}\label{sec:constructor-failures}
 
 \provision
-The compound form may be applied at a construction site. If construction completes normally, evaluation proceeds with the result of successful construction without executing a dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ?? \{ ... \}}; dispatch handles that construction’s failure after cleanup.
+A raised failure propagates automatically from a function call unless compound dispatch handles it at that call site. Raised failures and ordinary result alternatives use the same underlying result channel, but have different guarantees: a declared or inferred \code{!} payload propagates automatically through compatible enclosing functions and must be handled when it cannot propagate, while a \code{|} result alternative is an ordinary returned value that is handled only when the caller explicitly dispatches on it. A raised failure from an ordinary function propagates through each enclosing ordinary function whose effective failure set contains that exact payload type; it becomes the caller's raised outcome and does not select an ordinary return alternative. A raised failure from a call in a non-move constructor cancels that constructor and propagates when its payload type is in the constructor's effective failure set. A failure from a member or array-element initializer propagates through an enclosing constructor other than a move constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. An unhandled failure shall not propagate out of a move constructor; such a move constructor is ill-formed under \S\ref{sec:relocation-from-temporary-reference}. A constructor failure from construction within an ordinary function propagates when its payload type is in the function's effective failure set. A failure type absent from the enclosing context's effective failure set requires an exhaustive compound dispatch at the call or construction site. The payload and its destruction responsibility propagate without conversion or reinitialization. A handled failure does not propagate from that site.
 
 \provision
-If construction fails, the applicable branch is selected after construction-failure cleanup. A case label identifies a failure by a payload type in the selected constructor’s effective failure set (\S\ref{sec:raise-statements}). A default label applies if no case label matches the selected failure. The branch binding rule in the compound form above applies to a failure’s associated value.
+The compound form may be applied at a function-call or construction site. If the call or construction completes normally, evaluation proceeds with its ordinary result without executing a failure-dispatch branch. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.
 
 \provision
-A branch may recover by executing a \code{yield} statement that establishes a result for the dispatch expression, or exit the enclosing function by executing a \code{return} statement. The returned value’s type implicitly selects the matching alternative of that function (\S\ref{sec:return-statements}).
+If the call raises or construction fails, the applicable branch is selected after the callee's scope-exit cleanup or construction-failure cleanup, respectively. A case label identifies a failure by a payload type in the called function's effective failure set (\S\ref{sec:raise-statements}); a default label applies if no case label matches. The branch binding rule in the compound form above applies to a failure's associated value.
+
+\provision
+A handler path shall explicitly transfer control as specified for the compound form. It may recover by executing a \code{yield} statement that establishes a result for the dispatch expression, or exit the enclosing function by executing a \code{return} statement. The returned value’s type implicitly selects the matching alternative of that function (\S\ref{sec:return-statements}).
 
 \begin{example}
 
@@ -462,8 +664,29 @@ The branch supplies a replacement result for a failure with payload type \code{u
 \end{example}
 
 \provision
-Constructor failures do not implicitly propagate across function boundaries or become ordinary function alternatives. An enclosing function returns a value only through its applicable return rules. The payload remains available to the selected handler after failed-construction cleanup.
+An unhandled raised failure propagates from the call site under the effective failure-set rules above. For ordinary function calls, it remains a raised outcome and does not select an alternative of the function's ordinary result. A function result that normally selects an alternative of a tagged union remains governed by \S\ref{sec:result-dispatch}.
+
+\begin{example}
+\begin{cbcode}
+class out_of_bounds {};
+
+class array_view {
+    fn operator[](usize index) -> i32 ! out_of_bounds;
+};
+
+fn read(array_view view) -> i32 ! out_of_bounds {
+    return view[4];
+}
+
+fn safe_read(array_view view) -> i32 {
+    return view[4] ?? {
+        case out_of_bounds: yield -1;
+    };
+}
+\end{cbcode}
+The overloaded subscript may raise \code{out_of_bounds}. The failure propagates through \code{read}, whose effective failure set includes that type, and \code{safe_read} handles it at the operator call site.
+\end{example}
 
 \begin{openitem}
-The treatment of a failure with no applicable handler, including one occurring in an operand of another operation, remains to be specified. On failure, construction establishes no object and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. The destination selected for ordinary construction contexts, and whether a recovery yield initializes the failed destination directly or a separate result object, remain to be specified. The abbreviated form for constructor failures also remains to be specified.
+On construction failure, no object is established and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. For a failed ordinary function call, its ordinary result is not established. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules. Abbreviated dispatch for raised failures remains to be specified.
 \end{openitem}
