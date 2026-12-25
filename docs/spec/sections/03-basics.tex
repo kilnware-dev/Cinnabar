@@ -18,10 +18,24 @@ decimal digit = ? ASCII digit 0 through 9 ?;
 Identifiers are case-sensitive. A keyword is recognized only when the entire identifier matches a keyword spelling defined by this specification. Any other spelling is an identifier.
 
 \provision
-Keyword spellings are introduced in the clauses that define their syntax and use.
+The globally reserved keywords are exactly the following:
+
+\code{abandon}, \code{abstract}, \code{auto}, \code{bool}, \code{break}, \code{case}, \code{char}, \code{class},
+\code{concept}, \code{const}, \code{continue}, \code{dchar}, \code{default}, \code{delete}, \code{discard}, \code{do}, \code{dynamic},
+\code{else},
+\code{enum}, \code{export}, \code{extern}, \code{f32}, \code{f64}, \code{fallthrough}, \code{false}, \code{final},
+\code{fn}, \code{for}, \code{friend}, \code{i08}, \code{i16}, \code{i32}, \code{i64}, \code{i128}, \code{if},
+\code{implicit}, \code{import}, \code{include}, \code{meta}, \code{module}, \code{mut}, \code{namespace}, \code{new}, \code{nullptr},
+\code{operator}, \code{override}, \code{private}, \code{protected}, \code{ptrdiff}, \code{public}, \code{raise}, \code{requires},
+\code{return}, \code{shared}, \code{switch}, \code{template}, \code{this}, \code{thread_local}, \code{true}, \code{typename},
+\code{u08}, \code{u16}, \code{u32}, \code{u64}, \code{u128}, \code{union}, \code{using}, \code{usize},
+\code{var}, \code{virtual}, \code{void}, \code{wchar}, \code{while}, \code{yield}.
 
 \provision
-The keyword \code{implicit} marks a declaration that permits implicit conversions, as specified in \S\ref{sec:conversions}. Conversions are explicit by default.
+No separate contextual keyword set is specified. The keyword \code{delete} is a leading declaration modifier for deleted functions; it does not introduce an object deletion expression. The spelling \code{deleted} is not a declaration modifier. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. The separately specified diagnostic directive \texttt{\#ignore} uses a single hash and is recognized as a complete prefixed spelling, not as a reserved bare identifier; its remaining syntax and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
+
+\provision
+The keyword \code{implicit} permits implicit use of an explicitly declared conversion function where allowed by \S\ref{sec:conversions}. In constructor declarations it has only the initialization-specific effects specified in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, and \S\ref{sec:relocation-from-temporary-reference}; it does not make a constructor a conversion function.
 
 \subsection{Comments and Literal Tokens}
 
@@ -31,9 +45,16 @@ The line comment begins with \code{//} and ends immediately before the next line
 \provision
 A character literal consists of one character or one escape sequence between single quotation marks. An ordinary string literal consists of zero or more characters or escape sequences between double quotation marks. An unescaped line terminator is not permitted inside either form. Ordinary literals may have one of the prefixes \code{u8}, \code{u}, \code{U}, or \code{L} immediately before the opening quotation mark.
 
+\provision
+A character literal denotes a single code-unit value of its selected character type, not an integer value. An ordinary unprefixed character literal denoting a single ASCII character, such as \code{'a'}, has type \code{char} and the corresponding UTF-8 code-unit value. Encoded character and string contents use the Unicode encoding associated with their selected code-unit type. A character literal cannot represent multiple code units in a single code-unit value. Further literal encoding, prefix selection, malformed input and diagnostic rules remain open below.
+
 \begin{grammarcode}
 character literal = [literal prefix], ? single quotation mark ?, character, ? single quotation mark ?;
 ordinary string literal = [literal prefix], ? double quotation mark ?, {string character}, ? double quotation mark ?;
+character = unescaped character | escape sequence;
+unescaped character = ? source character other than single quotation mark, reverse solidus, or line terminator ?;
+string character = unescaped string character | escape sequence;
+unescaped string character = ? source character other than double quotation mark, reverse solidus, or line terminator ?;
 literal prefix = "u8" | "u" | "U" | "L";
 \end{grammarcode}
 
@@ -43,7 +64,9 @@ A raw string literal begins with \code{R"}, optionally preceded by \code{u8}, \c
 \begin{grammarcode}
 raw string literal = [literal prefix], "R", ? double quotation mark ?, raw delimiter, "(", raw string contents,
     ")", raw delimiter, ? double quotation mark ?;
-raw delimiter = {delimiter character};
+raw delimiter = {raw delimiter character};
+raw delimiter character = ? non-whitespace source character other than parentheses, reverse solidus, or control character ?;
+raw string contents = ? source characters ending immediately before the first closing sequence consisting of ) followed by the same raw delimiter and a double quotation mark ?;
 \end{grammarcode}
 
 \begin{grammarcode}
@@ -66,15 +89,22 @@ A multiline string literal is delimited by three consecutive double-quote charac
 \provision
 When the next source characters are three consecutive double-quote characters, they begin a multiline string token rather than an ordinary string token. In a multiline string, the first subsequent occurrence of three consecutive double-quote characters ends the literal. Other characters, including line terminators, are included unchanged. The opening backslash rule removes only that backslash and the immediately following line terminator; no indentation is removed. Adjacent ordinary, raw, and multiline string literals are separate tokens and are not concatenated.
 
+\begin{grammarcode}
+string literal = ordinary string literal | raw string literal | multiline string literal;
+multiline string literal = ? three consecutive double-quote characters ?,
+    ? contents ending immediately before the first subsequent three consecutive double-quote characters ?,
+    ? three consecutive double-quote characters ?;
+\end{grammarcode}
+
 \provision
 \begin{grammarcode}
 integer literal = decimal integer | octal integer | hexadecimal integer | binary integer;
 decimal integer = "0" | nonzero decimal digit, { [digit separator], decimal digit};
-octal integer = "0", octal digit sequence;
-hexadecimal integer = ("0x" | "0X"), hexadecimal digit sequence;
-binary integer = ("0b" | "0B"), binary digit sequence;
+octal integer = "0o", octal digit sequence;
+hexadecimal integer = "0x", hexadecimal digit sequence;
+binary integer = "0b", binary digit sequence;
 decimal digit sequence = decimal digit, { [digit separator], decimal digit};
-octal digit sequence = [digit separator], octal digit, { [digit separator], octal digit};
+octal digit sequence = octal digit, { [digit separator], octal digit};
 hexadecimal digit sequence = hexadecimal digit, { [digit separator], hexadecimal digit};
 binary digit sequence = binary digit, { [digit separator], binary digit};
 nonzero decimal digit = ? ASCII digit 1 through 9 ?;
@@ -83,7 +113,7 @@ binary digit = "0" | "1";
 hexadecimal digit = decimal digit | ? ASCII letter A through F or a through f ?;
 digit separator = "'";
 \end{grammarcode}
-An integer literal is decimal, octal, hexadecimal, or binary. A decimal integer starts with a nonzero decimal digit, except that \code{0} is also a decimal integer. An octal integer starts with \code{0} followed by at least one octal digit. A digit separator is an apostrophe and is permitted only between two digits in the same digit sequence. No built-in integer suffix is defined.
+An integer literal is decimal, octal, hexadecimal, or binary. Decimal integers have no radix prefix; binary, octal, and hexadecimal integers use \code{0b}, \code{0o}, and \code{0x}, respectively. For example, \code{123}, \code{0b1010}, \code{0o755}, and \code{0xFF} are the four forms. A leading zero alone does not designate octal: \code{0123} never denotes an octal integer. A digit separator is an apostrophe and is permitted only between two digits in the same digit sequence. No built-in integer suffix is defined.
 
 \provision
 \begin{grammarcode}
@@ -91,7 +121,7 @@ floating literal = decimal floating literal | hexadecimal floating literal;
 decimal floating literal = decimal digit sequence, ".", [decimal digit sequence], [decimal exponent] |
     ".", decimal digit sequence, [decimal exponent] | decimal digit sequence, decimal exponent;
 decimal exponent = ("e" | "E"), ["+" | "-"], decimal digit sequence;
-hexadecimal floating literal = ("0x" | "0X"), hexadecimal significand, binary exponent;
+hexadecimal floating literal = "0x", hexadecimal significand, binary exponent;
 hexadecimal significand = hexadecimal digit sequence, [".", [hexadecimal digit sequence]] |
     ".", hexadecimal digit sequence;
 binary exponent = ("p" | "P"), ["+" | "-"], decimal digit sequence;
@@ -99,11 +129,15 @@ binary exponent = ("p" | "P"), ["+" | "-"], decimal digit sequence;
 A decimal floating literal has a decimal point or decimal exponent. A hexadecimal floating literal has a hexadecimal significand and a mandatory binary exponent. Exponent digits are decimal digits. Digit separators may occur only between digits in a digit sequence. No built-in floating suffix is defined.
 
 \begin{openitem}
-The execution character encoding, the code-unit types selected by literal prefixes, and the type and value-selection rules for numeric literals remain to be specified.
+Whether decimal integer literals with additional leading zeroes are permitted or ill-formed, and whether uppercase binary and hexadecimal radix prefixes are accepted, remain open. Neither possibility changes the requirement for the \code{0o} prefix on octal integer literals. The grammar specifies the approved forms, without resolving those alternatives.
 \end{openitem}
 
 \begin{openitem}
-The identifier character set, comment nesting and line-terminator policy, literal prefix set, raw-string delimiter restrictions, escape repertoire, multiline-string behavior, numeric radix forms, separators, suffix policy, and token-boundary rules are draft lexical choices pending confirmation. The grammar also leaves several literal-content nonterminals and delimiter-equality constraints incomplete.
+The source encoding, decoding of malformed source and malformed Unicode in literals, exact mapping from literal prefixes to \code{char}, \code{wchar} and \code{dchar}, treatment of a character requiring more than one code unit, and the remaining type and value-selection rules for literals remain to be specified. The character primitive encodings themselves are specified in \S\ref{sec:primitive-types}.
+\end{openitem}
+
+\begin{openitem}
+The identifier character set, comment nesting and line-terminator policy, literal prefix set, raw-string delimiter restrictions, escape repertoire, multiline-string behavior, separators, suffix policy, and token-boundary rules are draft lexical choices pending confirmation. This item does not reopen the reserved status of \code{friend} and \code{nullptr}, the mandatory \code{0o} prefix for octal integer literals, or the single-hash spelling of introspection intrinsics and diagnostic directives.
 \end{openitem}
 
 
@@ -121,51 +155,106 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item tagged union declarations (\code{union class});
   \item unscoped enumeration declarations (\code{enum});
   \item scoped enumeration declarations (\code{enum class});
-  \item function declarations (\code{fn});
+  \item function declarations (\code{fn}), including function templates and declarations of deleted functions;
+  \item qualified function and type-associated compile-time constant declarations;
+  \item concept declarations (\code{concept});
+  \item type alias declarations (\code{using}), including template aliases;
   \item variable declarations; and
   \item namespace declarations.
 \end{speclist}
 
 
+\begin{grammarcode}
+declaration = namespace variable declaration | qualified constant declaration |
+    function declaration | exported function declaration | qualified function definition |
+    class declaration | untagged union declaration | tagged union declaration |
+    unscoped enumeration declaration | scoped enumeration declaration |
+    type alias declaration | concept declaration | dynamic function declaration |
+    namespace declaration | grouped declaration | meta conditional | meta iteration;
+namespace declaration = ["export"], [function linkage], "namespace", namespace name,
+    "{", {namespace body item}, "}";
+namespace body item = declaration | file import declaration | module import declaration;
+grouped declaration = "export", "{", {namespace body item}, "}" |
+    function linkage, "{", {namespace body item}, "}";
+\end{grammarcode}
+
+\provision
+A grouped \code{export} declaration applies export to the enclosed declarations and imports that can be exported. A grouped \code{extern} declaration establishes default linkage for its enclosed declarations to which linkage applies, without changing type or namespace identity. A nested explicit linkage establishes the corresponding inner linkage; leaving the group restores its outer default. Types and aliases do not acquire a foreign calling convention merely by appearing inside a linkage group.
+
 \subsection{Definitions}
 
 \provision
-A function declaration that supplies a body defines the function. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
+A function declaration that supplies a body defines the function; a compiler-defined function instead has its definition supplied by the implementation (\S\ref{sec:intrinsic-bindings}). A type-associated compile-time constant declaration with an initializer defines the constant. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
 
 \provision
-A declaration and its definition may appear in different registered source files. This permits separate interface and implementation files, including a C-style header/source organization. The declarations must be made visible where needed by the applicable import rules; declaration matching and cross-file definition constraints remain subject to the one-definition rules that are still to be specified.
+A declaration and its definition may appear in different registered source files of a target. Namespace and class scopes are shared across the target for determining entity identity. Declarations in the same scope that match under the applicable redeclaration rules denote the same entity across source files. Visibility of the declarations at a use is governed by \S\ref{sec:source-files-and-modules}. Each entity shall have at most one definition in the target, regardless of whether it emits native code. Identical repeated definitions are violations of this rule. Importing or repeatedly reaching the same definition does not create another definition.
 
 \provision
 Multiple executions of a variable definition do not constitute multiple definitions.
 
 \begin{openitem}
-The scope of the one-definition requirement and the treatment of repeated declarations and generic definitions across registered source files remain to be specified.
+The remaining rules for matching declarations, including generic declarations, remain to be specified.
 \end{openitem}
 
 \subsection{Source Files, Modules, and Imports}\label{sec:source-files-and-modules}
 
 \provision
-The registered Cinnabar source files of a target form one program under a unified semantic compilation model. Individual files remain separate parsing units but are not independent Cinnabar translation units. An implementation may parse files concurrently; this scheduling choice does not affect program meaning.
+A target is a compilation and artifact-production boundary. Its registered Cinnabar source files form one Cinnabar translation unit. Each source file remains a separate parsing unit with its own import environment. The compiler resolves Cinnabar declarations and definitions across registered source files within that translation unit. Registration order does not affect program meaning, and an implementation may parse files concurrently. A source file is registered at most once per target and build variant; repeated registration does not compile its definitions more than once. Registration cycles are evaluated as an idempotent graph traversal. Foreign source files retain their frontend's translation-unit semantics.
 
 \provision
-The directive \code{include "file.cb";} registers the named source file with the current target. Inclusion registers a source file; it does not perform textual substitution or by itself make declarations visible in the including file. When used in a module declaration, it also establishes the included file’s membership in that module. A registered source file is compiled once per target, even if it is registered more than once or belongs to overlapping modules. Repeated registration shall not cause definitions to be compiled multiple times. An empty source file introduces no definitions and does not itself create a definition conflict.
+The directive \code{include "file.cb";} registers the named Cinnabar or foreign source file with the current target. The directive \code{include <library>;} registers a library dependency with the current target. Registration does not perform textual substitution, establish module membership, or by itself make declarations visible. The compiler shall resolve and validate the registered source and dependency graph.
 
 \provision
-The directive \code{import "file.cb";} makes the exported declarations of the named, already registered source file available to name lookup in the importing file. An import is local to the file containing it. Multiple files may import a source file without registering or compiling that source file again. An import does not register source files or libraries. A declaration not marked \code{export} is not made visible by import.
+A quoted path in a source-registration directive or file-import declaration is resolved first relative to the containing source file's canonical directory, then through the target's configured \code{source-paths} in declared order. An absolute path identifies the path directly. The first existing candidate is canonicalized according to the host filesystem and identifies the source file. A file import shall identify a file in the completed registration closure for the target and build variant; registration and import meaning do not depend on parse order. A file import does not register a source file. A source-path directory does not implicitly register its contents. These path-resolution and completed-registration-closure rules also apply to quoted imports inside a module body. Generated paths whose outputs do not yet exist are subject to the separate open item below.
 
 \provision
-Name lookup in a source file considers declarations in that file and declarations made available by its imports. Registration with the target or membership in the same module does not, by itself, make another file’s declarations visible. The rules for declarations that are visible across files within the same module remain open.
+A \emph{symbol context} determines the declarations available to name lookup and the declaration identities exposed when that context is imported. A source file has an ordinary file symbol context. A module declaration establishes a separate, named symbol context; a declaration inside a module does not belong to the enclosing file's symbol context merely because it appears in the same source file. Namespace scopes determine the qualification of declarations within a symbol context, and do not themselves establish module visibility.
 
 \provision
-The specifier \code{export} makes a declaration available to importers of the source file that declares it. The directive \code{export import} makes the imported declarations part of the exporting file’s interface. Imports are not transitive: importing a file does not make declarations imported by that file available to the importer unless they are explicitly re-exported.
+The directive \code{import "file.cb";} introduces the exported declarations of the identified registered source file into the receiving symbol context. The directive \code{import <module>;} introduces the declarations exposed by the named module's symbol context. Importing either kind of context does not register a source or library. Library identifiers and module identifiers are distinct, even where they have the same spelling. A library shall be registered with a target before its interface can be imported. Within the receiving context, imports affect declarations at or after their point of appearance.
 
 \provision
-A module declaration in a registered Cinnabar source file establishes a named, target-global module interface. The source file containing the declaration explicitly establishes module membership by including member source files in that declaration. The module interface comprises the declarations exported by its member source files. A source file does not join a module by repeating its declaration or by its directory location. Modules group importable interfaces; they do not introduce namespaces, and namespace declarations independently determine qualified names. The illustrative form \code{import <name>;} imports the module’s exported interface when the module is available in the target; its grammar remains open.
+Name lookup considers declarations in the applicable symbol context and declarations made available by its imports. Registration with the target does not by itself make another file's declarations visible. Making the same declaration identity available through multiple imports introduces it into lookup only once. Declarations inside a module are not accessible from outside that module solely because they share a source file or namespace with the use; the module or an interface that exposes its declarations shall be imported.
+
+\provision
+The specifier \code{export} makes a declaration in an ordinary file symbol context available to importers of that file. The directive \code{export import} makes the imported declarations part of the exporting source file's interface. Ordinary file imports are not transitive unless re-exported. In contrast, the visible symbol set of a module comprises its direct declarations and the interfaces introduced by its imports and nested-module aggregation. A direct declaration in a module does not require \code{export}, and an import in a module does not require \code{export import}, to contribute to this set. Neither rule exposes declarations hidden by the imported context's own interface. Re-export and module-aggregation cycles are evaluated as the least fixed point of the union of imported declaration identities. Cycles do not create declarations on their own or cause unbounded processing.
+
+\provision
+Qualified declarations are subject to ordinary symbol-context, export, and import rules. Registering a source file does not make its externally introduced members or type-associated declarations available in other symbol contexts. See \S\ref{sec:qualified-function-definitions}.
+
+\provision
+A module body may contain declarations, namespace declarations, nested module declarations, source-registration directives, and imports. A registration directive inside a module registers the identified source or library with the target but does not contribute its declarations to the module interface. A module name is not a namespace name and does not qualify declarations. Module imports and file imports inside a module do not introduce declarations into the surrounding file context. The complete visible symbol set of a module is independent of parsing and registration order.
+
+\provision
+A quoted file import within a namespace places the imported file's exposed declarations in the receiving namespace context, as if their namespace declarations were enclosed by that namespace. The file's private declarations remain unavailable to importers. A file need not repeat the receiving namespace in its own declarations. Importing a named module, by contrast, retains the namespace qualification established by that module.
+
+\provision
+The declaration \code{module namespace N \{ D \}} establishes a module named \code{N} and an associated namespace placement. Its direct declarations and imports are interpreted as though enclosed by a namespace named \code{N}. A nested module inherits the namespace placement of its enclosing module, independently of its own module name. A nested \code{module namespace} declaration extends the inherited placement by its declared identifier. Each nested module nevertheless establishes a distinct symbol context; inheritance of namespace placement does not grant visibility to the enclosing module or to sibling modules. For a body containing no nested modules, the shorthand has the same meaning as \code{module N \{ namespace N \{ D \} \}}. Declaring a module within an explicit namespace declaration remains unspecified by this revision.
+
+\provision
+A module interface is available when its declaring source file is registered with the target or when a registered library or foreign frontend provides it. Repeated registration of the same module identity is deduplicated per target and build variant. Distinct module interfaces that expose the same fully qualified module name are ambiguous when that name is imported. A declaration collision within an imported interface is not silently discarded and remains subject to ordinary lookup, redeclaration, ambiguity, and overload-resolution rules.
+
+\begin{grammarcode}
+source registration directive =
+    "include", string literal, ";" |
+    "include", "<", library name, ">", ";";
+file import declaration = ["export"], "import", string literal, ";";
+module import declaration = ["export"], "import", "<", module name, ">", ";";
+module body declaration = declaration | namespace declaration |
+    source registration directive | file import declaration |
+    module import declaration | module declaration | empty expression statement;
+module declaration = "module", ["namespace"], identifier, "{",
+    {module body declaration}, "}";
+library name = identifier;
+module name = identifier, {"::", identifier};
+\end{grammarcode}
+
+\provision
+These productions specify the spelling and structure of the shown source directives. A top-level module has the name of its declared identifier. A nested module has the fully qualified name of its enclosing module followed by \code{::} and its declared identifier. Module imports resolve the complete name exactly, without relative lookup or fallback to a final component. Module names do not denote filesystem paths or namespaces. A module body exposes its direct declarations, its explicit imports and the interfaces of its immediately nested modules; this aggregation is recursive. Importing a nested module does not implicitly import its parent or siblings. An import of a named module is valid only when that module is available through the target's registered source, library, or frontend interfaces.
 
 \begin{example}
-The following illustrates the intended relationship between module membership, source registration, and imports. The spelling is illustrative and does not establish finalized grammar.
+The following example distinguishes source registration from module aggregation and file-local visibility.
 \begin{cbcode}
-// Target source registration
 include "math/main.cb";
 include "application.cb";
 
@@ -173,6 +262,9 @@ include "application.cb";
 module math {
     include "arithmetic.cb";
     include "geometry.cb";
+    import "arithmetic.cb";
+    import "geometry.cb";
+    fn twice(i32 x) -> i32 { return add(x, x); }
 }
 
 // arithmetic.cb
@@ -183,49 +275,88 @@ export fn add(i32 a, i32 b) -> i32 {
 // application.cb
 import <math>;
 fn main() -> i32 {
-    return add(2, 3);
+    return twice(3);
 }
 \end{cbcode}
-The target registers the module declaration’s source file and the application file. The module declaration registers its member files and establishes their membership. The application imports the module interface; registration and membership alone do not make declarations visible there. The example does not specify whether one member file can see declarations from another without an explicit import.
+The module declaration registers its source files and imports their exported interfaces. The direct declaration of \code{twice} and the imported declaration of \code{add} both belong to the module's exposed symbol set. The module import makes both available to the application file. Registration alone does not make the declarations visible.
+\end{example}
+
+\begin{example}
+The namespace of a file's declarations can be supplied by the importing module.
+\begin{cbcode}
+// widget.cb
+export fn size() -> i32 { return 42; }
+fn hidden() -> i32 { return 0; }
+
+// main.cb
+module namespace amalgam {
+    include "widget.cb";
+    import "widget.cb";
+    fn foo() -> i32 { return size(); }
+}
+import <amalgam>;
+fn main() -> i32 {
+    return amalgam::foo();
+}
+\end{cbcode}
+The imported name is \code{amalgam::size}, and the directly declared name is \code{amalgam::foo}. Neither is available in the ordinary file context before the module import. The declaration of \code{hidden} is not exposed by the file import or by the module.
+\end{example}
+
+\begin{example}
+Nested modules inherit the namespace established by the enclosing module declaration.
+\begin{cbcode}
+module namespace std {
+    module vector {
+        fn size() -> i32 { return 42; }
+    }
+    module namespace bytes {
+        fn width() -> i32 { return 8; }
+    }
+}
+import <std::vector>;
+fn main() -> i32 { return std::size(); }
+\end{cbcode}
+The declaration of \code{size} has the qualified name \code{std::size}, not \code{std::vector::size}. The declaration of \code{width} has the qualified name \code{std::bytes::width}, but is not made visible by importing \code{std::vector}. Importing \code{std} exposes both declarations through the nested-module aggregation rule.
 \end{example}
 
 \begin{openitem}
-The grammar and path resolution rules for source registration, module declarations, file imports, module imports, and export declarations remain to be specified. The exact diagnostic for duplicate registration remains open. It remains to be determined whether and under what conditions declarations are visible between files in the same module. Re-export cycles, conflicts among imported declarations, and the interaction of internal linkage with export remain unspecified, including whether \code{static} denotes internal linkage in this context. It remains open whether an import is visible throughout its source file or only after its point of appearance. Selective imports, aliases, and hierarchical module naming remain undecided, as do the precise module-name and imported-declaration conflict rules.
+The source-registration and import grammar beyond the productions above, including the diagnostic for duplicate registration and the syntax and identity of library names, remains to be specified. Path resolution for generated outputs that do not yet exist remains to be specified. The complete set and grammar of exportable declaration forms, file-private declarations, selective imports, aliases, and diagnostics for collisions among imported declarations remain open. The standard library's module set and aggregate re-exports remain open. The identity and registration rules for importing one file into multiple distinct namespace contexts remain open.
 \end{openitem}
 
 \provision
-A library shall be registered with a target before its interface can be imported.
+The standard library is intended to offer an aggregate \code{std} module and individually importable modules. The standard library uses the same module aggregation and lookup rules as other libraries.
+
+\subsection{Projects and Foreign Frontends}\label{sec:build-and-frontends}
 
 \provision
-The standard library is intended to offer an aggregate \code{std} module and individually importable modules.
+Project configuration is specified separately from Cinnabar source grammar in \S\ref{sec:project-specification}. Compiler communication is specified in \S\ref{sec:compiler-interface}. Source directives determine actual source membership and library registration; project configuration provides the build environment and search paths.
+
+\provision
+The selected compiler implementation owns build coordination and frontend dispatch. A foreign frontend determines how its files are interpreted, which declarations its interface exposes, and how its definitions are lowered to artifacts. Project frontend mappings select the frontend and processing mode. Importing a foreign language does not require a separate language-level import keyword; foreign declarations enter Cinnabar lookup through registered interfaces and ordinary import rules.
+
+\provision
+C++ source files retain C++ translation-unit semantics and may be compiled and linked into a target.
+
+\provision
+A shader or other specialized frontend may expose a compiled artifact through a library interface. The selected compiler need not interpret the foreign source format itself. Precompiled libraries may provide an interface artifact, and live project targets may be consumed without manual intermediate builds. Manual foreign declarations and explicit library registration remain supported.
 
 \begin{openitem}
-Library-registration syntax and interface rules remain to be specified. The standard library’s module set and any aggregate re-exports remain open.
+Project configuration keys for frontend mappings, frontend identity and installation, interface-artifact representation, precompiled and live-target resolution, foreign semantic queries, and linkage remain to be specified. For supported interoperability mechanisms, detailed cross-language type, lifetime, and exception rules remain open.
 \end{openitem}
 
-\subsection{Build Projects and Foreign Frontends}\label{sec:build-and-frontends}
+\subsection{Source-Declared Build Inputs}
 
 \provision
-The portable project configuration format belongs to Cinnabar’s project specification, not its language grammar. It shall remain compact, use a calendar-based format revision, and not require project release metadata. It shall select the compiler driver explicitly, and frontend mappings shall apply across all targets in the project. Source membership and source-level dependencies are expressed by source directives rather than duplicated in project configuration.
+Source selection is performed by \code{meta if} under the compile-time evaluation rules in the templates chapter. Cinnabar has no preprocessor. The separately specified diagnostic directive does not introduce preprocessing; compiler-defined functions use ordinary external declarations.
+
+\provision
+Generated inputs shall be represented by declarative source-level actions that identify their outputs, inputs, and executable tool. The compiler owns discovery and scheduling of those actions. Generated outputs participate in ordinary source registration and dependency discovery. Generated files should be stored in configuration-specific build storage and shall not silently shadow unrelated authored files. Conflicting output producers and generation cycles are diagnosed. Commands are argument vectors; shell interpretation requires explicit selection.
+
+\provision
+Lifecycle actions are distinct from dependency-producing build actions. A lifecycle action executes only for its explicitly requested operation and shall not run merely because a compiler performs speculative compilation. Project declarations do not themselves authorize executable tools, providers, generators, lifecycle actions, artifact execution, installation, or transformations. Authorization is enforced at the code-loading or execution boundary.
 
 \begin{openitem}
-The exact project configuration schema, mapping identifiers, frontend registration mechanism, and relationship between project targets and source directives remain to be specified.
-\end{openitem}
-
-\provision
-The selected compiler driver owns build coordination and frontend dispatch. Foreign language frontends operate under that driver. A frontend determines how its files are interpreted, which declarations they expose, and how their definitions are lowered to linkable output. File extension mappings select the frontend and processing mode; importing a foreign language does not require a language-level import keyword.
-
-\provision
-Catalyst provides the native Cinnabar frontend. The \code{.cb} mapping may be implicit.
-
-\provision
-C++ source files retain C++ translation-unit semantics and may be compiled and linked into the target. C++ interoperability is intended to use Clang’s AST and semantic analysis rather than handwritten redeclarations. Full semantic interoperability is a goal; detailed cross-language type and lifetime rules remain to be specified. Compatible exception propagation is intended to follow the C++ exception model.
-
-\provision
-A shader frontend such as the proposed RTSL frontend may expose its compiled bytecode through one symbol, which can be linked into an executable or static library. The compiler driver need not interpret the shader format. Precompiled libraries may provide an interface artifact, and live project targets are intended to be consumable without manual intermediate builds. Manual C-style declarations and explicit static-library linkage remain supported.
-
-\begin{openitem}
-Frontend identifiers, including the RTSL identifier, and frontend registration details remain provisional. The \code{.cbi} interface representation, precompiled library and live-target resolution, and linkage rules remain to be specified. Detailed cross-language type, lifetime, and exception rules remain open.
+The complete grammar and project mapping for generation actions, lifecycle actions, and installation declarations remain open. Generated-path resolution before the output exists, tool identity and fingerprinting, environment inputs, sandboxing, and failure cleanup remain to be specified.
 \end{openitem}
 
 
@@ -255,18 +386,27 @@ namespace A {
 \end{cbcode}
 \end{example}
 
+\provision
+Candidate formation for a function call or overloaded operator expression shall use only declarations found in the applicable lexical, class, and namespace scopes, together with declarations made available to that lookup environment by the applicable import rules. It shall not add candidates by searching namespaces associated with argument types (argument-dependent lookup). A declaration in another symbol context shall not be a candidate solely because it belongs to the same source file, namespace or target; it is a candidate only if the applicable import rules make it visible.
+
+\provision
+Type-associated static function declarations participate only in type-qualified lookup, as specified in \S\ref{sec:declarations}. They do not participate in simple-name, namespace-qualified, or object-member lookup, and they do not add candidates through argument-dependent lookup.
+
 \subsubsection{Class Scope}
 
 \provision
-A class definition introduces a class scope. Unless otherwise specified, the name visibility rules for namespace scope also apply to class scope.
+A class definition introduces a class scope. Unless otherwise specified, the name visibility rules for namespace scope also apply to class scope, subject to the member declaration-space and lookup rules in \S\ref{sec:declarations}.
 
 \subsubsection{Block Scope}
 
 \provision
-A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. Names declared in a block scope shall not be used before their declarations.
+A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. The scope of a dispatch branch includes its payload binding, if any, and its entire statement sequence, whether or not those statements contain compound statements. Names declared in a block scope shall not be used before their declarations. Local class, union, enumeration and alias declarations are permitted in block scope (\S\ref{sec:local-types}). The scope of a local type name ends with its enclosing block scope; lookup within that scope follows the ordinary rules of this clause. A local nominal type declaration introduces its type identity in that lexical scope, rather than a new type each time the block executes. Declarations in distinct block scopes are not redeclarations merely because their names coincide.
+
+\provision
+A controlled substatement that is not a compound statement introduces a scope limited to that substatement. A declaration in that scope is visible only within it. Initialization of an ordinary local variable occurs when execution reaches the declaration. Each execution of such a substatement begins a new execution of the scope; objects subject to scope-exit cleanup that are successfully initialized during that execution are cleaned up when the scope exits. Shared block variables follow the persistent-storage rules of \S\ref{sec:program-storage}. In particular, an unbraced loop body begins a new scope execution on each iteration, and cleanup completes before the next iteration expression or condition check.
 
 \begin{openitem}
-The scopes of unbraced control-statement bodies, loop initializers, and parameters remain to be specified.
+The scopes of function parameters and the detailed rules for local type identity in template instantiations and specializations remain to be specified.
 \end{openitem}
 
 
@@ -283,7 +423,7 @@ Each byte in a region of storage has an address. The size of the region is the n
 This specification does not define operations for acquiring or releasing storage. Its requirements for storage availability, occupancy, reuse, and release apply regardless of which external facility provides or releases the storage.
 
 \begin{openitem}
-The categories of storage duration and the rules that determine the availability of storage in each category remain to be specified. The eight-bit byte and byte-addressed memory model stated above is a draft target-model choice pending confirmation.
+Program and thread storage duration are specified in \S\ref{sec:program-storage}. The complete taxonomy of other storage-duration categories and their storage-availability rules remains to be specified. The eight-bit byte and byte-addressed memory model stated above applies to the specified target model.
 \end{openitem}
 
 \subsubsection{Alignment}
@@ -293,6 +433,68 @@ An alignment is a positive integral power of two, expressed in bytes. An address
 
 \provision
 Every alignment used for an object shall be supported by the implementation in the context in which it is used. The greatest alignment supported in all contexts is implementation-defined. A valid alignment no greater than that value is a fundamental alignment. An alignment greater than that value is an extended alignment. The set of supported extended alignments, which may be empty, and their supported contexts are implementation-defined.
+
+
+\subsection{Concurrent Execution}\label{sec:concurrent-execution}
+
+\subsubsection{Threads and Memory Locations}
+
+\provision
+A thread of execution is an execution of a sequence of evaluations, including the calls and lifetime operations performed by those evaluations. The program may contain multiple threads of execution. A thread's evaluations are subject to the sequencing rules of this specification independently of evaluations in other threads.
+
+\provision
+A memory location is the storage of a scalar object, or a separately addressable constituent of storage not occupied by a scalar object. Distinct non-overlapping scalar subobjects, including separate scalar array elements, occupy distinct memory locations. An operation that accesses an object representation accesses the memory locations covered by the representation bytes that it reads or modifies, including padding bytes. Storage provision and enclosing-object relationships do not create independent memory locations for overlapping bytes.
+
+\provision
+Two evaluations conflict if one modifies a memory location or starts or ends object lifetime or occupancy in a region of storage and the other reads or modifies that location or starts or ends an object lifetime or occupancy in overlapping storage. A change to destruction responsibility does not by itself end lifetime or occupancy, but its evaluation and the establishment of a new bearer remain subject to synchronization requirements.
+
+\subsubsection{Ordering and Data Races}
+
+\provision
+Sequenced-before is the asymmetric, transitive ordering between evaluations within a single thread imposed by the evaluation and execution rules of this specification. Synchronizes-with is a relation between evaluations established by atomic operations and by facilities that expressly specify synchronization, including thread creation, joining, and synchronization-object operations. Happens-before is the transitive closure of sequenced-before and synchronizes-with.
+
+\provision
+An execution contains a data race if two potentially concurrent evaluations conflict, at least one is non-atomic, and neither happens before the other. Evaluations in different threads are potentially concurrent. An execution shall not contain a data race. A violation of this execution requirement has undefined behavior (\S\ref{sec:behavior-classifications}).
+
+\provision
+Non-atomic accesses to distinct memory locations do not conflict solely because the locations belong to the same enclosing object. An implementation shall not introduce conflicting accesses to other memory locations when implementing an access to one location, unless those accesses are permitted by the observable semantics of the operation.
+
+\subsubsection{Atomic Operations}
+
+\provision
+Atomicity is a property of an operation on storage, not a property of an object's type. An atomic operation accesses a designated object or supported region of its representation indivisibly relative to other compatible atomic operations on the same memory location. A supported atomic read-modify-write operation is both a read and a modification and shall not permit another modification to intervene between its read and modification in the modification order. Atomic operations shall satisfy their specified operand, size, alignment, mutability, lifetime, occupancy, and provenance requirements.
+
+\provision
+Atomic and non-atomic accesses to the same object are permitted when they satisfy the data-race and other execution requirements. Object construction does not by itself constitute an atomic modification. Atomicity does not permit modification of an immutable designation or access to an object outside its lifetime where ordinary access is prohibited.
+
+\provision
+All atomic modifications of a given memory location occur in a single total modification order for that location. Modification orders of distinct locations are not in general a single total order. Modification order and the values observed by atomic reads shall respect the write-write, read-read, read-write, and write-read coherence requirements of the concurrent execution model of ISO/IEC 14882:2024, [intro.races], applied to atomic operations on Cinnabar memory locations rather than to atomic-qualified objects. An atomic read-modify-write shall read the value immediately preceding its modification in that order.
+
+\provision
+An atomic operation may have relaxed, acquire, release, acquire-release, or sequentially consistent memory ordering, subject to the ordering requirements of that operation. Relaxed ordering imposes atomicity and coherence but establishes no additional synchronization. An acquire operation that reads from a release operation or its release sequence synchronizes with that release operation. A release sequence is the release operation followed by the contiguous atomic read-modify-write operations in the modification order of the same location. Acquire-release ordering combines acquire and release semantics.
+
+\provision
+A sequentially consistent load has acquire semantics; a sequentially consistent store has release semantics; a sequentially consistent read-modify-write has acquire-release semantics. A sequentially consistent fence has acquire and release semantics. Sequentially consistent operations and fences participate in the single total order specified for sequentially consistent operations in ISO/IEC 14882:2024, [atomics.order]. The ordering and synchronization requirements for acquire and release fences are those of [atomics.fences] of that document. For these requirements an atomic object in the referenced model corresponds to the memory location designated by the Cinnabar atomic operation. These references specify ordering, not a type qualifier, library interface, or object-lifetime rule.
+
+\subsubsection{Lifetime, Publication, and Storage Reuse}
+
+\provision
+Access to an object from another thread is subject to the same designation and object-phase rules as access from the constructing thread. Publication of a designation does not by itself establish synchronization. When a thread reads an object initialized by another thread, conflicting initialization effects shall happen before the access, except where an expressly specified atomic operation permits otherwise.
+
+\provision
+Ending an object's lifetime invalidates its designations through pointers and ordinary references under \S\ref{sec:storage-reuse}, regardless of the threads in which those designations are held. Synchronization does not renew such a designation. Physical relocation, replacement, destruction, abandonment, and reuse or release of storage shall be ordered with conflicting accesses and shall satisfy the ordinary lifetime and occupancy rules.
+
+\provision
+Transfer of destruction responsibility between threads shall preserve the single-bearer requirement and shall be ordered with conflicting operations. Such a transfer does not extend storage duration. A thread that acquires destruction responsibility shall ensure that the designated storage remains available until occupancy ends.
+
+\provision
+An operation that waits on an object's storage shall satisfy its designated-object lifetime and storage-availability requirements for the duration of the wait. An operation on a synchronization object may impose additional execution requirements governing outstanding operations, waiters, and ownership.
+
+\subsubsection{Forward Progress}
+
+\provision
+An implementation shall provide the forward-progress guarantees of ISO/IEC 14882:2024, [intro.progress], for the thread execution and atomic operations that it supports, subject to the specified guarantees of its threading facilities. An operation specified as lock-free shall satisfy the lock-free progress requirements of that model. Atomicity alone does not establish lock-free or wait-free progress. The implementation shall document the supported atomic operand representations, required alignments, and progress guarantees.
+
 
 
 \subsection{Objects}\label{sec:objects}
@@ -308,13 +510,11 @@ Variable definitions and construction expressions can create objects. Constructi
 \provision
 The storage designated for construction shall be of sufficient size for the object and shall remain available until the object ceases to occupy it (\S\ref{sec:object-phases}). The storage shall satisfy the alignment, overlap, and reuse requirements in \S\ref{sec:object-alignment} and \S\ref{sec:storage-reuse}.
 
-\provision
-Construction in storage of insufficient size violates an execution requirement and has undefined behavior (\S\ref{sec:behavior-classifications}).
 
 \subsubsection{Subobjects and Nesting}
 
 \provision
-A subobject is an object contained in another object as a non-static data member, including a union member or an array element. Each subobject has its own lifetime. A complete object is an object that is not a subobject.
+A subobject is an object contained in another object as a base-class subobject, non-static data member (including a union member), or array element. Each subobject has its own lifetime. A complete object is an object that is not a subobject.
 
 \provision
 An object is nested within another object if it is a subobject of that object, if that object provides storage for it (\S\ref{sec:storage-provision}), or if it is nested within an object that is itself nested within that object. Storage provision alone does not make an object a subobject of the providing object.
@@ -322,71 +522,150 @@ An object is nested within another object if it is a subobject of that object, i
 \subsubsection{Object Phases and Occupancy}\label{sec:object-phases}
 
 \provision
-A designated storage position identifies the first byte of storage for an object. From the start of construction until the end of occupancy, the object occupies the bytes of its object representation. During that interval the object is in one of the following phases:
+A designated storage position identifies the starting address of an object, whether or not its representation contains any bytes. From the start of construction until the end of occupancy, the object occupies the bytes of its object representation. During that interval the object is in one of the following phases:
 \subprov under construction, from the start of construction until construction succeeds or the cleanup required on failure completes;
 
 \subprov within its lifetime, as specified in \S\ref{sec:lifetime-and-access}; or
 
-\subprov under destruction, from invocation of its destructor until destruction completes as specified in \S\ref{sec:destruction}.
+\subprov under destruction, from invocation of its destructor until its cleanup completes.
 
 \provision
-Occupancy ends when destruction completes, when construction-failure cleanup completes, or when an operation ends the object’s lifetime and occupancy without destruction, as specified for abandonment (\S\ref{sec:abandon-statements}) and default physical relocation (\S\ref{sec:relocation-from-temporary-reference}).
+Occupancy ends when destruction or construction-failure cleanup completes. Abandonment, physical relocation by move construction, and relocation of a tagged-union payload can end occupancy without invoking the object's destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
 \provision
-Phases apply to individual objects. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. The end of occupancy by one object does not itself release storage or end occupancy by another object.
+Phases apply to individual objects, including zero-size subobjects and arrays. They establish object lifetime and occupancy state at a storage position even when no bytes are occupied. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. A zero-size object supplies no memory location merely by designating a storage position. The end of occupancy by one object does not itself release storage or end occupancy by another object.
 
 \subsubsection{Construction}\label{sec:construction}
 
 \provision
-In construction of a class object, non-static data members shall be constructed in their order of declaration. The constructor body shall execute only after these member constructions complete successfully. Inheritance and base classes are not part of this language version.
+In construction of a complete class object, virtual base subobjects shall first be constructed once in virtual-base order (\S\ref{sec:declarations}). Non-virtual direct base-class subobjects shall then be constructed in base-clause order, followed by non-static data members in their order of declaration. The constructor body shall execute only after all base and member constructions complete successfully.
 
 \provision
 Array elements shall be constructed in ascending order of index.
 
 \provision
-A constructor has no return type. It may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime. A construction canceled in this way produces the selected failure instead of an object.
+A constructor has no return type. All constructors, including implicit and generated constructors and base, member and array-element construction, participate in ordinary raised failure semantics. A constructor may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime (\S\ref{sec:lifetime-and-access}). A canceled construction produces the selected failure instead.
 
 \provision
-An object definition that omits an initializer performs default initialization and shall establish an initialized value. An integer or floating-point scalar is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-initialized. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, the definition is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, omitting its initializer is ill-formed; default initialization never leaves an object indeterminate.
-
-\provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed direct subobjects that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. A failure while constructing a base, member, or array element cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. The treatment of an unhandled failure from a separate local construction in a constructor body remains open.
-
-\provision
-After required cleanup, the failed object’s occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Propagation continues through each enclosing construction until a construction-site dispatch handles the failure or it reaches a context whose behavior is not yet specified (\S\ref{sec:constructor-failures}). When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
+Default construction of an object performs default initialization and shall establish an initialized value. An integer or floating-point scalar or character code unit is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-constructed. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, construction is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, default construction is ill-formed; it never leaves an object indeterminate. An object definition with no initializer and an empty-parentheses construction both perform this same default construction.
 
 \begin{openitem}
-Constructor selection and general initialization rules remain to be specified. Constructor failure propagation through base, member, and array-element construction is specified here and in \S\ref{sec:raise-statements}.
+A proposed explicit primitive construction operation would establish an object's lifetime and occupancy without initializing its representation, rather than merely reserving raw storage. Reading the uninitialized value would be prohibited until a valid representation is established. The proposed spelling uses a special construction argument, for example \code{i32 value = void;} or \code{i32(void)}, distinct from initialized forms \code{i32()} and \code{i32(42)}. This proposal is not an approved grammar production or a value of type \code{void}. How the argument participates in construction syntax, eligibility of primitive types and user-defined constructors, propagation to arrays, and subsequent writes that establish a valid representation remain open. Ordinary default construction remains initialized as specified above; no additional keyword or uninitialized default construction is introduced.
 \end{openitem}
+
+\provision
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed subobjects for which the failing constructor is responsible, including virtual bases only for the most-derived constructor, that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. For a constructor other than a move constructor, an unhandled constructor failure raised while evaluating a member or array-element initializer, including a failure from constructing the member or element itself, cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. A move constructor shall handle any such failure within that move constructor, including its initializer list; an unhandled failure makes the move constructor ill-formed under \S\ref{sec:relocation-from-temporary-reference}.
+
+\provision
+After required cleanup, the failed object's occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Subsequent propagation is governed by \S\ref{sec:constructor-failures}. When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
+
+\begin{openitem}
+General constructor selection, conversion ranking, and initialization rules remain to be specified except where copy and move construction are specified here and in \S\ref{sec:declarations}.
+\end{openitem}
+
+\subsubsection{Copy Construction}\label{sec:copy-construction}
+
+\provision
+A constructor of class \(C\) is a copy constructor when its declared parameter list consists of one ordinary-reference parameter designating an object of semantic type \(C\), after alias resolution. Its source parameter shall not require the \code{@} argument marker. Ordinary references designate const by default, so the canonical source parameter is written \code{C& source}. The parameter name is illustrative. Its \code{implicit} marker determines whether it may be selected by implicit copy initialization, including initialization of an object-valued result or failure payload; explicit direct construction may select it whether or not the marker is present.
+
+\provision
+A class that declares no copy constructor and no user-defined destructor has a generated copy constructor. An unrelated constructor does not suppress it. The generated constructor is implicitly callable if every required subobject can be copied implicitly; otherwise it is callable only by explicit construction, provided every required copy is available. A user-defined destructor suppresses this automatic declaration as a conservative indication that ownership may not be inferable from member representations, even if each member is copyable. The programmer may supply a copy constructor or explicitly request one with \code{= default}. A declared copy constructor replaces the automatic declaration and is explicit unless marked \code{implicit}; that marker is permitted on a user-defined body as well as a defaulted declaration. If a generated or explicitly defaulted operation cannot copy every required subobject, the operation is unavailable. A user-defined copy constructor may provide copying even when a member cannot be copied by the generated operation. Copy construction and move construction are provided independently; declaring one does not suppress the other.
+
+\begin{example}
+\begin{cbcode}
+class direct_copy_only {
+public:
+    fn direct_copy_only(direct_copy_only& source) = default;
+}
+
+class implicitly_copyable {
+public:
+    implicit fn implicitly_copyable(implicitly_copyable& source) = default;
+}
+
+direct_copy_only source;
+direct_copy_only copy(source);
+implicitly_copyable other;
+implicitly_copyable other_copy = other;
+\end{cbcode}
+The unmarked declared copy constructor permits direct initialization but not copy initialization. The \code{implicit} marker permits copy initialization. In contrast, a class with no user-defined destructor or declared copy constructor and exclusively implicitly copyable members, such as a class containing only two \code{i32} coordinates, has an implicitly callable generated copy constructor.
+\end{example}
+
+\provision
+A generated or explicitly defaulted copy constructor first copy-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. It copies primitive and pointer values by value, preserves the designation of an ordinary reference member, copies array elements in ascending index order, and copy-constructs class subobjects using their selected copy constructors. For a tagged union, the generated copy preserves the active tag and copy-constructs only its active payload; every payload alternative shall be copyable for the generated operation to be available. An untagged union has no generated copy operation because the active member is not recorded. Each base and member copy operation shall be accessible from the generated constructor's class context.
+
+\provision
+The effective failure set of a generated copy constructor includes the failure types of every required base-class, member, and array-element copy and of every possible tagged-union payload copy. A failure during copying a selected base, member, or payload cancels construction under the ordinary construction-failure rules.
+
+\provision
+Copy construction leaves the source object's lifetime, occupancy, and destruction responsibility in place. If destination construction fails, cleanup is governed by \S\ref{sec:construction}. The selected user-defined base or member copy may have effects that are not rolled back.
 
 \subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
 
 \provision
-A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime, is the source, and initialization constructs a separate destination object. This applies to object-valued returns (\S\ref{sec:return-statements}).
+A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime. Initialization constructs a separate destination object from that source. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
 \provision
-Default move construction is the destructive physical-relocation mechanism. It establishes the destination with the value represented by the source and may transfer the source object representation as its implementation. Upon completion, the source lifetime and occupancy end, its destruction responsibility is discharged, and its destructor is not invoked. Destination responsibility is governed by the initialization context.
+A constructor of class \(C\) is a move constructor when its declared parameter list consists of one parameter whose semantic type, after alias resolution, is the temporary-reference type corresponding to \(C\). Its source parameter shall not require the \code{@} argument marker. In source form, this signature is written \code{fn C(C$ source)}; the parameter name is illustrative. The optional \code{implicit} marker does not alter move-construction selection. Unless a class declares a move constructor, the compiler implicitly declares one. A user-declared move constructor, including a deleted declaration, replaces that implicit operation; a declaration with \code{= default} requests the generated move operation. Copy and move construction are provided independently.
 
 \provision
-Default physical relocation of an object as a whole ends the lifetimes and occupancy of its live subobjects that are governed by its ordinary subobject destruction rules, without invoking their destructors. This applies recursively. It does not apply to explicitly managed untagged union members or to complete objects nested by storage provision. Default physical relocation does not release source storage. Abandonment has the distinct subobject effect specified in \S\ref{sec:abandon-statements}.
+Initializing an object of type \(C\) from one temporary reference that designates a live object of semantic type \(C\) selects move construction. This move path applies to constructor-call expressions, parenthesized direct initialization, copy-initialization syntax, and object-valued returns. It uses the move-construction selection rules above regardless of the \code{implicit} marker. If the selected move constructor is inaccessible or unavailable, initialization is ill-formed; copy construction is not a fallback.
+
+\provision
+For each physical relocation performed by member relocation (\S\ref{sec:relocation-expressions}), ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. The member-relocation-specific requirements for normal completion, source lifetime and occupancy, source destruction, source-reference responsibility, and destination responsibility are specified in \S\ref{sec:relocation-expressions}.
+
+\provision
+When a move operation selects a user-defined move constructor, binding its source parameter consumes the argument reference and transfers destruction responsibility to the parameter. Move constructors may declare and propagate raised failures. If destination construction fails, destroy the successfully constructed destination subobjects in reverse applicable construction order and clean up the relinquished source according to its remaining lifetime state. Ownership is not restored to the caller; the former bearer must not destroy the object again. No automatic rollback is required. Source parameter cleanup follows ordinary temporary-reference lifetime rules. On success destination destruction responsibility follows the initialization context.
+
+\provision
+A user-defined move constructor defines how the destination value is established and may repair relationships within that value. A generated move constructor first move-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. Primitive and pointer members are transferred by value, ordinary reference members preserve their designation, array elements are handled in ascending index order, and a tagged union preserves its active tag and moves only its active payload. An untagged union has no generated move constructor because the active member is not recorded. For a class subobject, the generated move follows the same rules recursively. For each object-valued subobject move, an independent temporary reference assumes responsibility for the source subobject from the enclosing destruction obligation. A selected user-defined move constructor receives that reference under the ordinary parameter rules. Generated subobject moves abandon their source after establishing the destination. Shared virtual bases are moved only by the most-derived move operation. On successful completion the generated move abandons the root source through its source reference, ending any remaining live subobject lifetimes without destructor invocation. The default move model is representation transfer, establishment of the destination, and abandonment of the source; for types with nontrivial subobject operations, the generated steps above preserve the corresponding custom move behavior. The compiler may transfer an object representation only when doing so is observationally equivalent to these generated steps and does not bypass a selected user-defined move. If a generated move fails, clean up successfully established destination subobjects in reverse applicable construction order and clean up only the remaining live source subobjects for which destruction responsibility has not already been discharged or transferred. This failure-cleanup rule does not require resurrecting a consumed subobject or returning ownership to the caller. The generated move is unavailable if any required base or member subobject move is unavailable, inaccessible from the generated constructor's class context, or otherwise cannot be selected. Its effective failure interface contains the failures propagated by the required operations. Availability is checked for every possible tagged-union payload. It does not fall back to copying.
+
+\provision
+An implicitly declared move constructor is public. A user-declared move constructor has the accessibility of its declaration.
+
+\provision
+Trivial move construction transfers the object representation bitwise to establish the destination object and then abandons the source through its temporary reference (\S\ref{sec:abandon-statements}). It does not invoke a source destructor, clear source storage, or release it. The destination is a distinct object; pointers and ordinary references to the source do not follow it.
 
 \begin{openitem}
-The selection and effects of user-defined move construction remain to be specified. This includes the source parameter and its temporary-reference semantics; source and destination lifetimes; whether and when the source destructor runs; responsibility transfer; failure effects; and selection among default, user-defined, or unavailable move construction. The language has no settled mechanism for making move construction unavailable. A comprehensive relocatability classification is not required. Explicitly managed live union members during default physical relocation remain governed by \S\ref{sec:untagged-unions}.
+The selection of multiple constrained move constructors and the move behavior of explicitly managed untagged-union members remain to be specified. The requirements for a type to support member relocation are specified in \S\ref{sec:relocation-expressions}; no general relocatability classification for other move-construction contexts is established here.
 \end{openitem}
+
+\subsubsection{Trivial Construction Properties}\label{sec:trivial-construction-properties}
+
+\provision
+Default construction, copy construction, and move construction have separate triviality properties. The compiler derives each property from the applicable constructor declaration and the required operations of the type's subobjects. No source annotation or explicit representation-copy operation is required. A constructor explicitly defaulted with \code{= default} has the generated behavior specified in \S\ref{sec:declarations} and may satisfy the corresponding property. A user-provided constructor body does not satisfy that operation's property.
+
+\provision
+An object type is trivially default-constructible if its default constructor is implicitly declared or explicitly defaulted, is available, has an empty effective failure set, and default-initializes each required base and non-static data member using a trivially default-constructible operation. Primitive object types and pointer types whose default values are specified by this specification are trivially default-constructible. An array type is trivially default-constructible if its element type is. User-declared constructors other than copy and move constructors suppress implicit declaration of a default constructor; they do not prevent an explicitly defaulted zero-argument constructor from being trivial.
+
+\provision
+A tagged union is trivially default-constructible only when its default initialization determines its active alternative and establishes the tag and payload through trivially default-constructible operations. An untagged union is trivially default-constructible only if its default active-member rules and generated operation are specified and satisfy the same requirements.
+
+\provision
+An object type is trivially copyable if its copy operation is available and representation-preserving and each required base and non-static data-member copy operation is trivially copyable. A class copy operation satisfies this condition when its copy constructor is automatically generated or explicitly defaulted, has an empty effective failure set, and each required base and member subobject is trivially copyable. Implicit copy availability is distinct from triviality: an explicitly opted-in user-defined copy operation may be implicit without being trivial. An ordinary reference member qualifies when the operation preserves its designation. Primitive object types and pointer types are trivially copyable. An array type is trivially copyable if its element type is.
+
+\provision
+An object type is trivially movable if its move operation is available and representation-preserving and each required base and non-static data-member move operation is trivially movable. A class move operation satisfies this condition when its move constructor is implicitly declared or explicitly defaulted, has an empty effective failure set, and each required base and member subobject is trivially movable. An ordinary reference member qualifies when the operation preserves its designation. Primitive object types and pointer types are trivially movable. An array type is trivially movable if its element type is.
+
+\provision
+An unavailable or deleted operation does not satisfy its corresponding property. These properties are independent: an unrelated constructor overload or a user-provided constructor for a different operation does not by itself disqualify a property. A tagged union satisfies a copy or move property only if every possible payload operation is trivial for that property and representation transfer preserves the tag and active payload. An untagged union does not satisfy these properties while its required generated operations are unavailable.
+
+\provision
+For a trivially default-constructible type, an implementation may automatically establish the specified default values and subobject lifetimes directly, without invoking each generated subobject constructor separately. For a trivially copyable or trivially movable type, an implementation may automatically implement the corresponding generated or defaulted operation by copying or transferring the object representation instead of performing each subobject operation separately. These choices shall preserve the ordinary operation's value and lifetime effects. The source lifetime, occupancy, and destruction-responsibility effects are governed by \S\ref{sec:copy-construction} and \S\ref{sec:relocation-from-temporary-reference}. The implementation is not required to use a particular instruction or library function.
 
 \subsubsection{Lifetime and Access}\label{sec:lifetime-and-access}
 
 \provision
-An object’s lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment or default physical relocation (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
+An object's lifetime begins when construction completes normally. It ends upon invocation of its destructor or at the point specified for abandonment, physical relocation by move construction, or relocation of a tagged-union payload (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}). Member relocation ends the selected member's lifetime by physical relocation and does not end the lifetimes of its enclosing objects (\S\ref{sec:relocation-expressions}).
 
 \provision
-An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. After abandonment ends an enclosing object’s lifetime, a surviving subobject may be managed independently under \S\ref{sec:abandon-statements}.
+An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. Access to an unoccupied subobject as an existing object has undefined behavior. Access to other live subobjects and invocation of member functions on the enclosing object are not prohibited solely because a subobject is unoccupied.
 
 \provision
-A designation can continue to identify a storage position after an object’s lifetime ends. Forming or retaining a designation of the storage does not permit access to the former object as a live object or permit reuse before the object’s occupancy ends (\S\ref{sec:storage-reuse}).
+A direct name can continue to identify its associated storage after explicit destruction. Access to a nonexistent object through that name has undefined behavior, but the name may be used to designate storage for reconstruction after occupancy ends. Pointer and ordinary-reference validity is governed by \S\ref{sec:storage-reuse}.
 
 \begin{openitem}
-The permitted accesses to an object during its own construction or destruction remain to be specified. Designation and access through pointers after lifetime end and storage reuse are addressed by the open item in \S\ref{sec:storage-reuse}.
+The permitted accesses to an object during its own construction or destruction remain to be specified.
 \end{openitem}
 
 \subsubsection{Destruction}\label{sec:destruction}
@@ -395,7 +674,11 @@ The permitted accesses to an object during its own construction or destruction r
 Every object type has a destructor. Destruction begins when the destructor is invoked (\S\ref{sec:lifetime-and-access}). Any destructor body executes during destruction.
 
 \provision
-After execution of the destructor body of a class object, if present, its remaining live non-static data members shall be destroyed in reverse order of construction. Remaining live array elements shall be destroyed in descending order of index.
+After execution of the destructor body of a class object, if present, its object-valued non-static data members shall be destroyed in reverse order of construction, followed by its non-virtual direct base-class subobjects in reverse base-clause order. The most-derived destructor then destroys virtual bases once in reverse virtual-base order. Array elements shall be destroyed in descending order of index. Outside the expressly specified partial construction and failed-move cleanup rules, attempting to destroy a subobject that does not exist within its lifetime has undefined behavior; an unoccupied member is not skipped. During failed-move cleanup a source subobject whose destruction responsibility has already been discharged or transferred is not destroyed again.
+
+\begin{openitem}
+The destruction-order position of a member reestablished after member relocation, including whether it retains its previous position or is ordered by its later construction, remains to be specified consistently with reverse construction order and the enclosing object's ordinary destruction obligations.
+\end{openitem}
 
 \provision
 Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).
@@ -404,16 +687,16 @@ Destruction of a tagged union shall destroy its active member, if any. The membe
 Destruction completes when the destructor has finished, including the destruction of the subobjects specified in this subclause. Destruction does not release storage.
 
 \provision
-An invoked destructor shall complete normally. It shall not return a value or propagate a constructor failure or other failure to its caller. Destruction does not report failure through language-level control flow. These execution requirements apply to explicit and implicit destruction, including cleanup after failed construction.
+A destructor shall not declare a raised failure interface or propagate a raised failure. Any potential failure that would escape a destructor is statically ill-formed, including failures from implicit cleanup operations. A destructor may invoke fallible operations only when every raised outcome is handled within it. These requirements apply to explicit and implicit destruction, including cleanup after failed construction; runtime termination is not a substitute for static enforcement.
 
 \provision
-A destructor is declared with a destructor name following \code{fn} and an explicit object parameter, for example \code{fn ~Foo(this)}. The object parameter is const-designating by default. During explicit or implicit destructor invocation, the destructor is permitted to modify the object even when the object was otherwise const; this is a destructor-specific exception to ordinary mutability rules. A destructor shall not be declared with \code{mut this}.
+A destructor is declared with a destructor name following \code{fn} and an empty parameter list, for example \code{fn ~Foo()}. It implicitly receives a mutable reference to the object through \code{this}, regardless of the object's ordinary mutability. This is a destructor-specific exception to ordinary mutability rules and applies to both explicit and implicit destructor invocation. No receiver parameter is declared.
 
 \begin{example}
 \begin{cbcode}
 class Foo {
 public:
-    fn ~Foo(this) {
+    fn ~Foo() {
         // cleanup
     }
 }
@@ -426,20 +709,19 @@ foo.~Foo();
 \subsubsection{Destruction Responsibility}\label{sec:destruction-responsibility}
 
 \provision
-Destruction responsibility is the obligation to destroy an object when the lifetime of the bearing reference or the corresponding execution of the bearing identity’s scope ends. An object shall have at most one bearer at any time.
+Destruction responsibility is the obligation to destroy an object when the lifetime of the bearing reference or the corresponding execution of the bearing identity’s scope ends. An object shall have at most one independent bearer at any time. Responsibility for an enclosing object implies the ordinary destruction obligations for its subobjects recursively; those obligations do not establish independent bearers. Extraction of a subobject establishes independent responsibility for the extracted object. Reconstruction of a member restores its ordinary enclosing destruction obligation.
 
 \provision
-The identity of an object created by an ordinary block-scope variable definition initially bears destruction responsibility. Automatic destruction on scope exit is ordered as specified in \S\ref{sec:scope-exit}. A new-expression does not schedule destruction of the object it constructs (\S\ref{sec:new-expressions}).
+The identity of an object created by an ordinary block-scope variable definition initially bears destruction responsibility, established upon successful construction. Construction order and establishment order of responsibility ordinarily coincide but are distinct. Automatic destruction on scope exit is ordered as specified in \S\ref{sec:scope-exit}. A new-expression does not schedule destruction of the object it constructs (\S\ref{sec:new-expressions}).
 
 \provision
-Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object. Abandonment and default physical relocation discharge responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
+Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. The new bearing reference or binding establishes responsibility in its own ordering position for cleanup; transfer alone does not physically relocate the designated object or change its construction time. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object and consumes any temporary reference bearing it. Abandonment, including abandonment performed by generated move construction, discharges responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
 
 \provision
-A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically.
+A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically; explicit destruction does not by itself make subsequent designation statically ill-formed.
 
-\begin{openitem}
-Explicit destruction and indirect abandonment or relocation shall not require runtime ownership tracking. The rules for changing a responsibility state through an indirect designation when an existing bearer is not statically identifiable remain open. Definedness shall not depend on an implementation’s alias-analysis or optimization capabilities.
-\end{openitem}
+\provision
+An explicit destructor call shall designate an object within its lifetime. When an object has a bearer of destruction responsibility, an explicit destructor call shall designate it through that bearer. A named identity designates through the bearer when the receiver is the identity’s name, optionally enclosed in parentheses. A temporary reference designates through the bearer when it currently bears the object’s destruction responsibility. These are execution requirements. An explicit destructor call through an ordinary reference or pointer shall also satisfy the execution requirement that the designated object is not a subobject still subject to automatic destruction by an enclosing object.
 
 \begin{openitem}
 The remaining categories of variables that schedule automatic destruction remain to be specified.
@@ -448,13 +730,13 @@ The remaining categories of variables that schedule automatic destruction remain
 \subsubsection{Temporary Reference Lifetime}\label{sec:temporary-reference-lifetime}
 
 \provision
-A temporary reference’s lifetime begins when it is created. A temporary reference is an expression result and shall not be stored in a local variable. A parameter of temporary reference type binds to a temporary-reference argument for the duration of the call. Binding designates the same object and assumes any destruction responsibility borne by the argument.
+A temporary reference’s lifetime begins when it is created. It bears destruction responsibility throughout that lifetime. A temporary reference is an expression result and shall not be stored in a local variable. Binding a temporary-reference parameter consumes the argument reference and transfers its responsibility to the parameter for the duration of the call. Parameter references expire in reverse binding order, independently of the original construction order of their designated objects.
 
 \provision
-A temporary reference may remain within its lifetime without bearing destruction responsibility. Binding or using a reference as a designation is non-consuming unless the applicable rule ends the reference’s lifetime. Transfer of responsibility alone does not consume a reference or end the designated object’s lifetime.
+Using a temporary reference as a designation is non-consuming unless the applicable rule consumes it. Transfer or discharge of its responsibility ends the reference’s lifetime.
 
 \provision
-A program shall use a temporary reference only within its lifetime. A relocation consumes a temporary reference by transferring or discharging its destruction responsibility and ends the consumed reference’s lifetime. A temporary reference passed as a function argument remains available through the call. At the end of its lifetime, the designated object shall be destroyed if the reference still bears responsibility. Scope-exit destruction is ordered as specified in \S\ref{sec:scope-exit}.
+A program shall use a temporary reference only within its lifetime. Relocation consumes the source reference and transfers its responsibility to the resulting reference. Expiration of a reference that has not been consumed invokes the designated object’s destructor. Scope-exit destruction is ordered as specified in \S\ref{sec:scope-exit}.
 
 \begin{example}
 
@@ -462,16 +744,38 @@ A program shall use a temporary reference only within its lifetime. A relocation
 Foo x = Foo();
 discard $($x);
 \end{cbcode}
-The inner relocation creates a temporary reference that bears destruction responsibility for \code{x}. The outer relocation transfers that responsibility to a new temporary reference and ends the inner reference’s lifetime. The \code{discard} statement marks the resulting reference as unused. At the end of the full expression, that reference expires; since it bears destruction responsibility, cleanup invokes the destructor and ends the object’s lifetime.
+The inner relocation creates a temporary reference that bears destruction responsibility for \code{x}. The outer relocation transfers that responsibility to a new temporary reference and ends the inner reference’s lifetime. The \code{discard} statement discards the resulting reference value. At the end of the full expression, that reference expires; since it bears destruction responsibility, cleanup invokes the destructor and ends the object’s lifetime.
 \end{example}
 
 \subsubsection{Size}
 
 \provision
-The size of an object is the number of bytes in its object representation, including any padding. Every object, including a subobject, shall have a size of at least one byte.
+The size of an object is the number of bytes in its object representation, including any padding. Ordinary complete objects have size of at least one byte, except arrays whose size is determined by the array-size formula. In particular, a complete empty class object has size of at least one byte. An empty base-class subobject or an empty non-static data member subobject may have a size of zero bytes; no special attribute is necessary to permit this layout. A subobject that requires live value or implementation-managed representation bytes shall retain those required bytes.
 
 \provision
-An array type shall have a positive number of elements. Each element has the size of a complete object of the element type. Consecutive elements shall occupy consecutive storage, with padding included in the size of each element. The stride between consecutive elements shall be a multiple of the alignment required of the elements. The size of an array is its element count multiplied by the size of one element.
+An array type may have a nonnegative number of elements. Each element has the size of a complete object of the element type. Consecutive elements shall occupy consecutive storage, with padding included in the size of each element. The stride between consecutive elements shall be a multiple of the alignment required of the elements. The size of an array is its element count multiplied by the size of one element, including when either factor is zero. A zero-length array has size zero even as a complete object, requires no dummy element, and has no element construction, copying, movement, or destruction. Its array-object lifetime and alignment requirements remain distinct from those of elements.
+
+\provision
+An array type is formed by an array type suffix in a type specifier. In a consecutive sequence of array suffixes, the first suffix forms the outermost dimension; for example, \code{T[2][3] a} declares an array of two elements, each an array of three \code{T} elements. Array element types shall be object types. Reference and temporary-reference types are not object types and shall not be array element types. Array bounds are part of the type specifier and shall not follow the declared identifier.
+
+\begin{example}
+\begin{cbcode}
+class Empty {}
+class Foo : public Empty {
+    i32 value;
+}
+class PolicyOwner {
+    Empty policy;
+    i32 value;
+}
+i32[0] empty;
+\end{cbcode}
+The base of \code{Foo} and the empty member of \code{PolicyOwner} may occupy zero bytes. The complete array \code{empty} has size zero.
+\end{example}
+
+\begin{openitem}
+Whether empty-subobject optimization is mandatory in particular circumstances, the address uniqueness requirements for empty objects and same-type empty subobjects, and the detailed address, alignment, pointer arithmetic, layout, and concurrency consequences of zero-size objects remain to be specified.
+\end{openitem}
 
 \subsubsection{Object Alignment}\label{sec:object-alignment}
 
@@ -479,13 +783,11 @@ An array type shall have a positive number of elements. Each element has the siz
 Every object type imposes an alignment requirement. The address of each object shall satisfy the requirement applicable to that object. The size of a complete object of a type shall be a multiple of the alignment required by the type for a complete object.
 
 \provision
-The alignment requirement of a class type shall be at least as strict as the requirement of each of its base class and non-static data member subobjects. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
+The alignment requirement of a complete class object shall be at least as strict as that of each of its base-class (including virtual base) and non-static data member subobjects. The representation may contain implementation-managed dispatch and virtual-base location information. Size and alignment of a class type describe complete objects; a base or empty non-static member subobject need not have the size or layout of a complete object of its type. Zero-size objects and subobjects still have an applicable alignment and a designated address. The offset of each subobject shall satisfy its alignment requirement relative to the starting address of the enclosing object. An empty class with no stricter alignment requirement has an alignment requirement of one byte.
 
-\provision
-Attempting to construct an object at an address that fails to satisfy its alignment requirement has undefined behavior.
 
 \begin{openitem}
-The syntax for requesting stricter alignment and the cases in which layout can impose different requirements on complete objects and subobjects of the same type remain to be specified.
+The syntax for requesting stricter alignment, the cases in which layout can impose different requirements on complete objects and subobjects of the same type, and detailed alignment and address relationships for zero-size objects remain to be specified.
 \end{openitem}
 
 \subsubsection{Object Representation}\label{sec:object-representation}
@@ -496,30 +798,33 @@ The object representation of an object is the sequence of bytes that it occupies
 \subsubsection{Address}
 \provision
 
-The address of an object is the address of the first byte of storage it occupies. Pointers represent addresses; an address does not identify an object identity. Distinct objects constructed at the same address at different times are distinct objects, even if the pointer values used to designate their storage compare equal. Pointer equality compares pointer values as addresses and does not establish object identity.
+The address of an object is its designated starting address, which is the address of its first occupied byte when it has a nonzero representation. A zero-size object has an address but need not occupy a byte at that address. Pointers represent addresses; an address does not establish object identity. Distinct objects constructed at the same address at different times are distinct objects, even if the pointer values used to designate their storage compare equal. Pointer equality compares pointer values as addresses and does not establish object identity. Permitted zero-size subobjects can share addresses without overlapping any occupied bytes; further address uniqueness requirements remain open.
 
 \subsubsection{Overlapping Storage and Reuse}\label{sec:storage-reuse}
 
 \provision
-Two objects overlap in occupancy if they occupy at least one common byte at the same time. Overlap is permitted between an enclosing object and its subobjects and as specified by the storage provision rules (\S\ref{sec:storage-provision}). All other overlap in occupancy is prohibited unless explicitly permitted by a subobject layout rule. An overlap permitted in the layout of two union members does not permit simultaneous occupancy of common bytes by those members or their respective subobjects.
+Two objects overlap in occupancy if they occupy at least one common byte at the same time. A zero-size object has no occupied bytes and hence does not cause byte overlap merely by sharing an address. This does not merge object identities or lifetimes. Overlap is permitted between an enclosing object and its subobjects and as specified by the storage provision rules (\S\ref{sec:storage-provision}). All other overlap in occupancy is prohibited unless explicitly permitted by a subobject layout rule. An overlap permitted in the layout of two union members does not permit simultaneous occupancy of common bytes by those members or their respective subobjects.
 
 \provision
 A program shall ensure that an earlier object’s occupancy has ended before replacing that object or constructing another object in its storage, except where simultaneous occupancy is expressly permitted. Ending lifetime alone does not make storage reusable while destruction or construction-failure cleanup is in progress. After occupancy ends, the storage may be reused subject to the occupancy of any other object.
 
 \provision
-An ordinary reference bound to an object continues to designate that object; it does not rebind when storage is reused. A pointer value represents an address and may designate available storage for construction under \S\ref{sec:new-expressions}. Construction does not modify the pointer value. The rules by which a pointer to that address subsequently designates the constructed object, and the validity of using a pointer value retained from an earlier object at the same address, remain open. One candidate resolves an object designation from the address, pointer type, and currently live object at that address; a retained pointer can then designate a replacement object without identifying it as the earlier object. Another candidate requires the new-expression result or another explicit operation to establish object designation. Neither candidate requires generation counters, fat pointers, or runtime provenance records. Pointer equality compares addresses and does not establish that two designations refer to the same object identity.
+Pointers and ordinary references designating an object carry provenance associated with that object. Ending its lifetime invalidates those designations, including upon abandonment or physical relocation. Construction of a replacement object at the same address does not renew their validity. Ending the designated object's lifetime does not by itself prohibit evaluation of the stored pointer value: copying it, assigning it to another pointer object, comparing pointer addresses or overwriting it remain permitted with respect to that lifetime invalidation. Access through a pointer with invalidated provenance or through an invalidated ordinary reference has undefined behavior. A pointer to a destroyed object may compare equal to a pointer to a new object at the same address without designating the new object. Evaluating a pointer does not restore provenance. A pointer designating available storage may be used for construction under \S\ref{sec:new-expressions}; construction does not grant that pointer provenance for the new object. The result of the new-expression designates the newly constructed object. These execution requirements do not require static lifetime or provenance tracking.
 
 \provision
-Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes, regardless of which facility provides or releases that storage.
+Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes, regardless of which facility provides or releases that storage. The storage position for a zero-size object shall also remain available until its occupancy ends under the ordinary creation requirements.
+
+\begin{openitem}
+The effects of release of underlying storage on evaluating stored pointer values, as distinct from the ending of an object's lifetime while storage remains available, and additional operations on lifetime-invalidated pointer values (including pointer arithmetic), remain to be specified.
+\end{openitem}
 
 \begin{example}
 
 \begin{cbcode}
-new Foo() @ ptr;
-discard $*ptr;
-new Foo() @ ptr;
+discard $(new Foo() @ ptr);
+discard new Foo() @ ptr;
 \end{cbcode}
-This sequence depends on whether a pointer used to designate storage subsequently designates the object constructed there. If \code{$*ptr} designates the constructed object, its destruction ends occupancy before the second construction. The pointer value itself is unchanged by construction. The designation rule remains open; this example is not a conformance requirement.
+The first new-expression yields a designation of the constructed object. Relocation acquires its destruction responsibility, and expiration destroys it before the second construction. The storage pointer does not acquire object provenance from either construction.
 \end{example}
 
 \subsubsection{Storage Provision}\label{sec:storage-provision}
@@ -537,7 +842,7 @@ The resulting complete object and its subobjects may overlap the providing array
 Storage provision establishes a nesting relationship for the constructed object. Ending the lifetime or occupancy of the providing array does not remove that relationship or destroy the constructed object. The constructed object may remain within its lifetime after the array’s lifetime ends, provided that the underlying storage remains available.
 
 \provision
-Provision does not schedule destruction or transfer destruction responsibility to the array. Until the constructed object’s occupancy ends, the program remains responsible for cleanup and for ensuring that the underlying storage is available and is neither reused nor released in violation of \S\ref{sec:storage-reuse}.
+Storage provision does not schedule destruction or transfer destruction responsibility to the array. Until the constructed object’s occupancy ends, the program remains responsible for cleanup and for ensuring that the underlying storage is available and is neither reused nor released in violation of \S\ref{sec:storage-reuse}.
 
 \begin{openitem}
 Whether arrays of any other element types may provide storage remains to be specified.
@@ -569,7 +874,7 @@ The following primitive types are provided by the language. Of these types, only
 \addlinespace
 \code{f32}, \code{f64} & IEEE 754 binary32 and binary64, respectively. \\
 \addlinespace
-\code{char}, \code{wchar}, \code{wwchar} & Character code units of 8, 16, and 32 bits, respectively. \\
+\code{char}, \code{wchar}, \code{dchar} & UTF-8, UTF-16, and UTF-32 code units of 8, 16, and 32 bits, respectively. \\
 \bottomrule
 \end{tabularx}
 
@@ -579,6 +884,9 @@ The types \code{i08}, \code{i16}, \code{i32}, \code{i64}, and \code{i128} and th
   \text{signed: } -2^{N-1} \le x \le 2^{N-1}-1, \qquad
   \text{unsigned: } 0 \le x \le 2^N-1.
 \]
+
+\provision
+The standard library declares type-associated compile-time constants for integer limits (\S\ref{sec:standard-integer-limits}). These are ordinary declarations, not built-in members or privileged expressions.
 
 \provision
 The unsigned value representation is binary positional notation. The signed value representation is the unsigned binary representation of the least nonnegative residue of \(x\) modulo \(2^N\). Each fixed-width integer type has an object representation of exactly its declared bit width, with no padding bits. In particular, \code{u08} occupies one byte. Byte order for multibyte integer representations is implementation-defined.
@@ -593,10 +901,10 @@ The value sets and encodings of \code{f32} and \code{f64} shall conform to the b
 The object representation of \code{bool} is implementation-defined and shall provide distinct representations for \code{false} and \code{true}.
 
 \provision
-A character code unit of width \(N\) is a unit of encoded data with values from 0 through \(2^N-1\). Its width does not specify the character encoding. A single code unit need not represent an abstract character or a Unicode scalar value on its own.
+The character primitive types \code{char}, \code{wchar}, and \code{dchar} are distinct types, not aliases of integer types. They have signless 8-, 16-, and 32-bit code-unit representations associated with UTF-8, UTF-16, and UTF-32, respectively. Their numeric code-unit values are nonnegative; a representation of width \(N\) encodes a code-unit number from 0 through \(2^N-1\). A single code unit need not represent a complete Unicode character or scalar value. Arithmetic does not require automatic Unicode validation after every operation. The validity requirements for individual code-unit representations and malformed encoded sequences remain open. Character arithmetic and conversions are specified in \S\ref{sec:character-arithmetic}.
 
 \begin{openitem}
-Padding for implementation-defined integer types, treatment of invalid Boolean representations, floating-point operation and rounding rules, and character encodings for literals and text operations remain to be specified.
+Padding for implementation-defined integer types, treatment of invalid Boolean representations, floating-point operation and rounding rules, and literal encoding details and malformed Unicode handling in literals and text operations remain to be specified.
 \end{openitem}
 
 \subsubsection{Void}\label{sec:void-type}
@@ -619,10 +927,10 @@ An untagged union type is declared with \code{union}. Its layout shall provide s
 The program shall manage the lifetime of each member explicitly. Destruction of the union does not invoke its members’ destructors. Construction-failure cleanup of an untagged union also does not invoke its members’ destructors implicitly.
 
 \provision
-Before constructing a member in bytes occupied by another member, the program shall explicitly destroy that member and complete its destruction. Layout overlap does not permit simultaneous occupancy by such members (\S\ref{sec:storage-reuse}).
+Before constructing a member in bytes occupied by another member, the program shall end that member’s occupancy. Layout overlap does not permit simultaneous occupancy by such members (\S\ref{sec:storage-reuse}).
 
 \begin{openitem}
-The syntax for explicit destruction of a union member and whether a member may remain within its lifetime after the enclosing union’s lifetime ends remain to be specified.
+The syntax for explicit destruction of a union member, whether a member may remain within its lifetime after the enclosing union’s lifetime ends, and the lifetime and occupancy state of a union member whose construction completes before the enclosing union’s construction fails remain to be specified. Any required explicit cleanup and storage-reuse conditions for such a member also remain to be specified.
 \end{openitem}
 
 \subsubsection{Tagged Unions}
@@ -642,26 +950,43 @@ The representation of the tag, the form of associated data, and the operations t
 An enumeration type has named values called enumerators. An unscoped enumeration is declared with \code{enum} and introduces its enumerator names in the enclosing scope. A scoped enumeration is declared with \code{enum class} and introduces its enumerator names in the enumeration’s scope.
 
 \begin{openitem}
-The underlying representation, enumerator values and initialization rules, conversions, and detailed lookup rules for enumerations remain to be specified.
+Every enumeration declaration, including a forward declaration, shall explicitly specify an underlying integer primitive type. The enumeration is a distinct nominal type with the size, alignment and value representation of its underlying type. Its representable values are the representable values of that type, not just its named enumerators. Boolean, character, floating-point, pointer, reference and qualified types are not permitted as underlying types.
+
+\provision
+A named enumeration declaration introduces or redeclares an enumeration identity in its declaration scope. Redeclarations shall agree on whether the enumeration is scoped and on its underlying type. A body defines the enumeration, including an empty body; there shall be at most one definition of an identity in a target. A forward declaration does not define any enumerator names, but establishes the enumeration's representation and permits by-value use without a visible definition. Ordinary source and import visibility determine whether an enumeration declaration and its enumerators are available; an exported forward declaration does not export a non-exported definition. Within a source symbol context, the declaration or definition need not precede its use.
+
+\provision
+The rules for enumerator initialization are identical for scoped and unscoped enumerations. Each enumerator name shall be distinct within its enumeration. An explicit initializer shall be an integer constant expression. Earlier enumerators of the same enumeration are available by their unqualified names in these initializers. An omitted initializer gives zero to the first enumerator, and otherwise gives the value of the preceding enumerator plus one. Each enumerator value shall be representable in the declared underlying type. An omitted initializer that would exceed that range is ill-formed; an explicitly initialized enumerator following the maximum value need not exceed it.
+
+\provision
+The explicit initializer is evaluated as an integer constant expression under the meta-expression rules. Earlier enumerators supply their established mathematical values. Arithmetic and bitwise expressions are supported; implicit conversion of the final result to the underlying type shall be representable, and enumeration initialization does not introduce modular wrapping. Invalid constant operations, including division by zero, are ill-formed. Explicit casts retain the ordinary conversion semantics. The implicit successor of a preceding enumerator is computed without wrapping.
+
+\begin{openitem}
+Additional forms of integer constant expression and detailed enumerator lookup and collision rules remain to be specified. Enumeration conversions are specified in the expression rules.
+\end{openitem}
 \end{openitem}
 
 \subsubsection{Classes}
 
 \provision
-A class type is declared with \code{class}. Its definition introduces a class scope and can declare members. Inheritance is not part of this language version. The construction and destruction of its subobjects are governed by \S\ref{sec:construction} and \S\ref{sec:destruction}.
+A class type is declared with \code{class}. Its definition introduces a class scope and can declare members and direct base classes. The construction and destruction of its base-class and data-member subobjects are governed by \S\ref{sec:construction} and \S\ref{sec:destruction}.
 
 \subsubsection{Type Specifiers}\label{sec:type-specifiers}
 
 \begin{grammarcode}
 type = established type form | additional type form;
-established type form = type atom, {pointer type suffix}, [reference type suffix];
-type atom = primitive type keyword | type name;
-primitive type keyword = "void" | "bool" | "i08" | "i16" | "i32" | "i64" | "i128" |
-    "ptrdiff" | "u08" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64" |
-    "char" | "wchar" | "wwchar";
+established type form = type atom, {pointer type suffix | array type suffix}, [reference type suffix];
+type atom = primitive type keyword | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
+    "(", function type, ")";
+primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
+    "char" | "wchar" | "dchar";
+integer type keyword = "i08" | "i16" | "i32" | "i64" | "i128" | "ptrdiff" |
+    "u08" | "u16" | "u32" | "u64" | "u128" | "usize";
 type name = ["::"], type name component, {"::", type name component};
 type name component = identifier, [generic type arguments];
+pack index = identifier, "[", expression, "]";
 pointer type suffix = "*";
+array type suffix = "[", [array bound], "]";
 reference type suffix = "&" | "$";
 \end{grammarcode}
 
@@ -673,23 +998,66 @@ The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{
 \end{example}
 
 \provision
-For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes a reference type, and \code{T$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{T&} designates an object of type \(T\) and does not bear destruction responsibility. A temporary reference of type \code{T$} can bear that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).
+For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes a reference type, and \code{T$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{T&} designates an object of type \(T\) and does not bear destruction responsibility. A temporary reference of type \code{T$} bears that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).
 
 \begin{grammarcode}
-additional type form = array type | function type | type with qualifiers | additional type composition;
-array type = ? incomplete ? (* <???> *);
-function type = ? incomplete ? (* <???> *);
-type with qualifiers = ("mut" | "const"), type;
+additional type form = function type | type with qualifiers | additional type composition;
+function type = [foreign ABI], "fn", "(", [function parameter types], ")",
+    ["->", concrete result interface], ["!", concrete failure interface];
+concrete result interface = type, {"|", type};
+concrete failure interface = type, {"|", type};
+function parameter types = type, {",", type};
+foreign ABI = "extern", string literal;
+type with qualifiers = ("mut" | "const" | deduced mutability qualifier), type;
+deduced mutability qualifier = "auto", ["(", object designator, ")"];
+object designator = name | "this" | member designator | dereference designator | subscript designator | "(", object designator, ")";
+subscript designator = object designator, subscript suffix;
+member designator = object designator, member access suffix;
+dereference designator = "*", object designator;
 additional type composition = ? incomplete ? (* <???> *);
-generic type arguments = ? incomplete ? (* <???> *);
+generic type arguments = template argument list;
 \end{grammarcode}
 
 \begin{openitem}
-Syntax and composition rules for arrays, function types, and generic type arguments remain to be specified. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+Generic type arguments are specified in \S\ref{sec:templates}. A bracket following an identifier denoting a type parameter pack selects a pack element; otherwise a bracket in a type specifier introduces an array suffix. Pointer suffixes and consecutive groups of array suffixes compose from left to right. A reference suffix designates the resulting type. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+\end{openitem}
+
+\provision
+A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, complete ordinary result interface, complete raised failure interface, and calling convention. The interfaces shall be resolved concrete types and disjoint, under the same type-equivalence rules as function declarations. Omission of the result or failure interface denotes void or no failures respectively. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
+
+\provision
+A function type may be named by a type alias. A pointer to a function type is an object type and may be formed through that alias or by applying a pointer suffix to a parenthesized function type. Function pointers are nullable and default-initialize to null. Function pointer arithmetic is ill-formed. Implicit conversions between pointers to distinct function types are not permitted, including widening or dropping either result interface. No implicit adaptation thunk is introduced. A function type itself shall not be used as an object type.
+
+\begin{example}
+\begin{cbcode}
+using Function = fn(i32, i32) -> i32;
+using Callback = Function*;
+using Direct = (fn(i32, i32) -> i32)*;
+using Native = (extern "system" fn(i32) -> i32)*;
+\end{cbcode}
+\end{example}
+
+\begin{openitem}
+Function references, variadic function types, and the remaining syntax for foreign ABI definitions remain to be specified.
 \end{openitem}
 
 \provision
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
+
+\provision
+In a function declaration, \code{auto this} or a parameter of ordinary-reference type with qualifier \code{auto} introduces independently deduced mutability. A dependent qualifier \code{auto(source)} derives mutability from an accessible object designator, including an accessible variable, parameter, member or designated pointee. A function is not itself an object with mutability; a function pointer object is. \code{auto(ptr)} refers to the pointer object and \code{auto(*ptr)} refers to the pointee. Deduction precedes qualification conversions and cannot remove constness. A dependent parameter does not independently deduce mutability. Ordinary binding rules then apply.
+
+\provision
+Each combination of deduced parameter mutabilities determines a distinct function specialization. Its body and result alternatives are checked with substituted qualifiers. A dependent result qualifier does not participate in argument deduction. A bare deduced qualifier in a result or a dependent qualifier naming an inaccessible source or a source with no object mutability is ill-formed. Ordinary lifetime and access requirements remain in force. The exact additional expression forms beyond established object designators remain open.
+
+\begin{example}
+\begin{cbcode}
+fn select(auto T& a, auto(a) T& b) -> auto(a) T& {
+    return b;
+}
+\end{cbcode}
+If the first argument is immutable, either a mutable or immutable second argument can bind. If the first argument is mutable, the second shall permit mutable access.
+\end{example}
 
 \begin{openitem}
 In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. The role and binding level of \code{mut} in composed types, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified.

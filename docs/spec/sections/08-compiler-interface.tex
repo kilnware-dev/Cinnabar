@@ -1,0 +1,30 @@
+\section{Compiler Interface Specification}\label{sec:compiler-interface}
+
+\provision
+A compiler implementation provides project configuration, dependency resolution, semantic checking, artifact production, and diagnostics to project clients. The compiler owns the interpretation of source registration, semantic interfaces and native link dependencies. The client selects a project, target and build variant.
+
+\provision
+A compiler shall distinguish a successful artifact from a failed build and shall not publish an incomplete or incompatible artifact as a successful result. Diagnostics shall identify the relevant source location when one is available. The compiler shall make its supported target kinds, platforms and profiles available to its clients.
+
+\begin{openitem}
+The portable compiler-client transport, command syntax, operation schemas, artifact lifetime and installation interfaces remain to be specified. No particular wire encoding or process protocol is required by this draft.
+\end{openitem}
+
+
+\subsection{Local Warning Suppression}\label{sec:warning-suppression}
+
+\begin{grammarcode}
+warning suppression = "#ignore", "(", identifier, ")";
+suppressed expression statement = warning suppression, {warning suppression}, expression statement;
+\end{grammarcode}
+
+\provision
+A warning suppression preceding a nonempty expression statement suppresses warnings with the designated warning identifier whose primary source position is within that expression statement, including its nested expressions and scope blocks. It does not suppress diagnostics whose primary source position is inside another declaration merely because that declaration is instantiated or called by the expression. Suppression does not introduce a scope or affect the evaluation, type, lifetime, or destruction responsibility of any object.
+
+\provision
+Warning identifiers are implementation-defined and shall be documented. An unrecognized warning identifier, or an identifier that identifies an error rather than a warning, makes the program ill-formed. A warning suppression shall not suppress a required diagnostic of an ill-formed program, change the classification of an execution requirement, or affect code generation.
+
+
+\begin{openitem}
+The directive name, remaining syntax apart from the established single-hash prefix, and retention of this separate diagnostic directive remain to be decided. Its existing draft grammar and suppression rules are retained pending those decisions. Neither this item nor the change to ordinary compiler-defined function declarations reopens the single-hash requirement.
+\end{openitem}
