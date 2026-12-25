@@ -32,11 +32,7 @@ The globally reserved keywords are exactly the following:
 \code{var}, \code{virtual}, \code{void}, \code{wchar}, \code{while}, \code{yield}.
 
 \provision
-<<<<<<< HEAD
 No separate contextual keyword set is specified. The keyword \code{delete} is a leading declaration modifier for deleted functions; it does not introduce an object deletion expression. The spelling \code{deleted} is not a declaration modifier. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. The separately specified diagnostic directive \texttt{\#ignore} uses a single hash and is recognized as a complete prefixed spelling, not as a reserved bare identifier; its remaining syntax and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
-=======
-No separate contextual keyword set is specified. The spelling \code{delete} remains reserved pending selection of syntax for deleted function declarations; it does not introduce an object deletion expression. The alternative spelling \code{deleted} is under consideration, not an approved declaration form. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. The separately specified diagnostic directive \texttt{\#ignore} uses a single hash and is recognized as a complete prefixed spelling, not as a reserved bare identifier; its remaining syntax and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 The keyword \code{implicit} permits implicit use of an explicitly declared conversion function where allowed by \S\ref{sec:conversions}. In constructor declarations it has only the initialization-specific effects specified in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, and \S\ref{sec:relocation-from-temporary-reference}; it does not make a constructor a conversion function.
@@ -407,11 +403,7 @@ A class definition introduces a class scope. Unless otherwise specified, the nam
 A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. The scope of a dispatch branch includes its payload binding, if any, and its entire statement sequence, whether or not those statements contain compound statements. Names declared in a block scope shall not be used before their declarations. Local class, union, enumeration and alias declarations are permitted in block scope (\S\ref{sec:local-types}). The scope of a local type name ends with its enclosing block scope; lookup within that scope follows the ordinary rules of this clause. A local nominal type declaration introduces its type identity in that lexical scope, rather than a new type each time the block executes. Declarations in distinct block scopes are not redeclarations merely because their names coincide.
 
 \provision
-<<<<<<< HEAD
 A controlled substatement that is not a compound statement introduces a scope limited to that substatement. A declaration in that scope is visible only within it. Initialization of an ordinary local variable occurs when execution reaches the declaration. Each execution of such a substatement begins a new execution of the scope; objects subject to scope-exit cleanup that are successfully initialized during that execution are cleaned up when the scope exits. Shared block variables follow the persistent-storage rules of \S\ref{sec:program-storage}. In particular, an unbraced loop body begins a new scope execution on each iteration, and cleanup completes before the next iteration expression or condition check.
-=======
-A controlled substatement that is not a compound statement introduces a scope limited to that substatement. A declaration in that scope is visible only within it. Initialization occurs when execution reaches the declaration. Each execution of such a substatement begins a new execution of the scope; objects successfully initialized during that execution are subject to ordinary cleanup when the scope exits. In particular, an unbraced loop body begins a new scope execution on each iteration, and cleanup completes before the next iteration expression or condition check.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{openitem}
 The scopes of function parameters and the detailed rules for local type identity in template instantiations and specializations remain to be specified.
@@ -552,11 +544,7 @@ In construction of a complete class object, virtual base subobjects shall first 
 Array elements shall be constructed in ascending order of index.
 
 \provision
-<<<<<<< HEAD
 A constructor has no return type. All constructors, including implicit and generated constructors and base, member and array-element construction, participate in ordinary raised failure semantics. A constructor may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime (\S\ref{sec:lifetime-and-access}). A canceled construction produces the selected failure instead.
-=======
-A constructor has no return type. It may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime (\S\ref{sec:lifetime-and-access}). A canceled construction produces the selected failure instead.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 Default construction of an object performs default initialization and shall establish an initialized value. An integer or floating-point scalar or character code unit is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-constructed. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, construction is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, default construction is ill-formed; it never leaves an object indeterminate. An object definition with no initializer and an empty-parentheses construction both perform this same default construction.
@@ -627,17 +615,10 @@ Initializing an object of type \(C\) from one temporary reference that designate
 For each physical relocation performed by member relocation (\S\ref{sec:relocation-expressions}), ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. The member-relocation-specific requirements for normal completion, source lifetime and occupancy, source destruction, source-reference responsibility, and destination responsibility are specified in \S\ref{sec:relocation-expressions}.
 
 \provision
-<<<<<<< HEAD
 When a move operation selects a user-defined move constructor, binding its source parameter consumes the argument reference and transfers destruction responsibility to the parameter. Move constructors may declare and propagate raised failures. If destination construction fails, destroy the successfully constructed destination subobjects in reverse applicable construction order and clean up the relinquished source according to its remaining lifetime state. Ownership is not restored to the caller; the former bearer must not destroy the object again. No automatic rollback is required. Source parameter cleanup follows ordinary temporary-reference lifetime rules. On success destination destruction responsibility follows the initialization context.
 
 \provision
 A user-defined move constructor defines how the destination value is established and may repair relationships within that value. A generated move constructor first move-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. Primitive and pointer members are transferred by value, ordinary reference members preserve their designation, array elements are handled in ascending index order, and a tagged union preserves its active tag and moves only its active payload. An untagged union has no generated move constructor because the active member is not recorded. For a class subobject, the generated move follows the same rules recursively. For each object-valued subobject move, an independent temporary reference assumes responsibility for the source subobject from the enclosing destruction obligation. A selected user-defined move constructor receives that reference under the ordinary parameter rules. Generated subobject moves abandon their source after establishing the destination. Shared virtual bases are moved only by the most-derived move operation. On successful completion the generated move abandons the root source through its source reference, ending any remaining live subobject lifetimes without destructor invocation. The default move model is representation transfer, establishment of the destination, and abandonment of the source; for types with nontrivial subobject operations, the generated steps above preserve the corresponding custom move behavior. The compiler may transfer an object representation only when doing so is observationally equivalent to these generated steps and does not bypass a selected user-defined move. If a generated move fails, clean up successfully established destination subobjects in reverse applicable construction order and clean up only the remaining live source subobjects for which destruction responsibility has not already been discharged or transferred. This failure-cleanup rule does not require resurrecting a consumed subobject or returning ownership to the caller. The generated move is unavailable if any required base or member subobject move is unavailable, inaccessible from the generated constructor's class context, or otherwise cannot be selected. Its effective failure interface contains the failures propagated by the required operations. Availability is checked for every possible tagged-union payload. It does not fall back to copying.
-=======
-When a move operation selects a user-defined move constructor, binding its source parameter consumes the argument reference and transfers destruction responsibility to the parameter. The parameter is governed by the ordinary temporary-reference lifetime rules (\S\ref{sec:temporary-reference-lifetime}); the enclosing move operation performs no additional source cleanup. A move constructor shall declare no direct failure types, shall not execute a \code{raise} statement, and shall have an empty effective failure set. A potentially failing construction in a move constructor's member initializer, array-element initializer, or body shall be handled within that move constructor under the ordinary construction-site rules. Handling outside the move constructor does not satisfy this requirement. Destination destruction responsibility is governed by the initialization context.
-
-\provision
-A user-defined move constructor defines how the destination value is established and may repair relationships within that value. A generated move constructor first move-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. Primitive and pointer members are transferred by value, ordinary reference members preserve their designation, array elements are handled in ascending index order, and a tagged union preserves its active tag and moves only its active payload. An untagged union has no generated move constructor because the active member is not recorded. For a class subobject, the generated move follows the same rules recursively. For each object-valued subobject move, an independent temporary reference assumes responsibility for the source subobject from the enclosing destruction obligation. A selected user-defined move constructor receives that reference under the ordinary parameter rules. Generated subobject moves abandon their source after establishing the destination. Shared virtual bases are moved only by the most-derived move operation. On successful completion the generated move abandons the root source through its source reference, ending any remaining live subobject lifetimes without destructor invocation. The default move model is representation transfer, establishment of the destination, and abandonment of the source; for types with nontrivial subobject operations, the generated steps above preserve the corresponding custom move behavior. The compiler may transfer an object representation only when doing so is observationally equivalent to these generated steps and does not bypass a selected user-defined move. The generated move is unavailable if any required base or member subobject move is unavailable, inaccessible from the generated constructor's class context, or has a nonempty effective failure set. Availability is checked for every possible tagged-union payload. It does not fall back to copying.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 An implicitly declared move constructor is public. A user-declared move constructor has the accessibility of its declaration.
@@ -655,11 +636,7 @@ The selection of multiple constrained move constructors and the move behavior of
 Default construction, copy construction, and move construction have separate triviality properties. The compiler derives each property from the applicable constructor declaration and the required operations of the type's subobjects. No source annotation or explicit representation-copy operation is required. A constructor explicitly defaulted with \code{= default} has the generated behavior specified in \S\ref{sec:declarations} and may satisfy the corresponding property. A user-provided constructor body does not satisfy that operation's property.
 
 \provision
-<<<<<<< HEAD
 An object type is trivially default-constructible if its default constructor is implicitly declared or explicitly defaulted, is available, has an empty effective failure set, and default-initializes each required base and non-static data member using a trivially default-constructible operation. Primitive object types and pointer types whose default values are specified by this specification are trivially default-constructible. An array type is trivially default-constructible if its element type is. User-declared constructors other than copy and move constructors suppress implicit declaration of a default constructor; they do not prevent an explicitly defaulted zero-argument constructor from being trivial.
-=======
-An object type is trivially default-constructible if its default constructor is implicitly declared or explicitly defaulted, is available, has an empty effective failure set, and default-initializes each required base and non-static data member using a trivially default-constructible operation. Primitive object types and pointer types whose default values are specified by this specification are trivially default-constructible. An array type is trivially default-constructible if its element type is. Other constructor overloads suppress implicit declaration of a default constructor; they do not prevent an explicitly defaulted zero-argument constructor from being trivial.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A tagged union is trivially default-constructible only when its default initialization determines its active alternative and establishes the tag and payload through trivially default-constructible operations. An untagged union is trivially default-constructible only if its default active-member rules and generated operation are specified and satisfy the same requirements.
@@ -697,11 +674,7 @@ The permitted accesses to an object during its own construction or destruction r
 Every object type has a destructor. Destruction begins when the destructor is invoked (\S\ref{sec:lifetime-and-access}). Any destructor body executes during destruction.
 
 \provision
-<<<<<<< HEAD
 After execution of the destructor body of a class object, if present, its object-valued non-static data members shall be destroyed in reverse order of construction, followed by its non-virtual direct base-class subobjects in reverse base-clause order. The most-derived destructor then destroys virtual bases once in reverse virtual-base order. Array elements shall be destroyed in descending order of index. Outside the expressly specified partial construction and failed-move cleanup rules, attempting to destroy a subobject that does not exist within its lifetime has undefined behavior; an unoccupied member is not skipped. During failed-move cleanup a source subobject whose destruction responsibility has already been discharged or transferred is not destroyed again.
-=======
-After execution of the destructor body of a class object, if present, its object-valued non-static data members shall be destroyed in reverse order of construction, followed by its non-virtual direct base-class subobjects in reverse base-clause order. The most-derived destructor then destroys virtual bases once in reverse virtual-base order. Array elements shall be destroyed in descending order of index. Attempting to destroy a subobject that does not exist within its lifetime has undefined behavior; an unoccupied member is not skipped.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{openitem}
 The destruction-order position of a member reestablished after member relocation, including whether it retains its previous position or is ordered by its later construction, remains to be specified consistently with reverse construction order and the enclosing object's ordinary destruction obligations.
@@ -986,11 +959,7 @@ A named enumeration declaration introduces or redeclares an enumeration identity
 The rules for enumerator initialization are identical for scoped and unscoped enumerations. Each enumerator name shall be distinct within its enumeration. An explicit initializer shall be an integer constant expression. Earlier enumerators of the same enumeration are available by their unqualified names in these initializers. An omitted initializer gives zero to the first enumerator, and otherwise gives the value of the preceding enumerator plus one. Each enumerator value shall be representable in the declared underlying type. An omitted initializer that would exceed that range is ill-formed; an explicitly initialized enumerator following the maximum value need not exceed it.
 
 \provision
-<<<<<<< HEAD
 The explicit initializer is evaluated as an integer constant expression under the meta-expression rules. Earlier enumerators supply their established mathematical values. Arithmetic and bitwise expressions are supported; implicit conversion of the final result to the underlying type shall be representable, and enumeration initialization does not introduce modular wrapping. Invalid constant operations, including division by zero, are ill-formed. Explicit casts retain the ordinary conversion semantics. The implicit successor of a preceding enumerator is computed without wrapping.
-=======
-The explicit initializer uses ordinary integer operations without automatic promotion (\S\ref{sec:expressions}). For the currently specified initializer forms, integer literals have the contextual underlying integer type and earlier enumerators supply values of that underlying type. An invalid constant operation, such as signed overflow or division by zero, makes the declaration ill-formed. Unsigned operations follow the ordinary modular arithmetic rules. The value of the complete expression shall be representable in the underlying type. The implicit successor of a preceding enumerator is computed without wrapping at the underlying type's limit.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{openitem}
 Additional forms of integer constant expression and detailed enumerator lookup and collision rules remain to be specified. Enumeration conversions are specified in the expression rules.
@@ -1007,11 +976,7 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 \begin{grammarcode}
 type = established type form | additional type form;
 established type form = type atom, {pointer type suffix | array type suffix}, [reference type suffix];
-<<<<<<< HEAD
 type atom = primitive type keyword | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
-=======
-type atom = primitive type keyword | type name | pack index |
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
     "(", function type, ")";
 primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
     "char" | "wchar" | "dchar";
@@ -1038,7 +1003,6 @@ For a type specifier \(T\), \code{T*} denotes a pointer type, \code{T&} denotes 
 \begin{grammarcode}
 additional type form = function type | type with qualifiers | additional type composition;
 function type = [foreign ABI], "fn", "(", [function parameter types], ")",
-<<<<<<< HEAD
     ["->", concrete result interface], ["!", concrete failure interface];
 concrete result interface = type, {"|", type};
 concrete failure interface = type, {"|", type};
@@ -1050,13 +1014,6 @@ object designator = name | "this" | member designator | dereference designator |
 subscript designator = object designator, subscript suffix;
 member designator = object designator, member access suffix;
 dereference designator = "*", object designator;
-=======
-    "->", type;
-function parameter types = type, {",", type};
-foreign ABI = "extern", string literal;
-type with qualifiers = ("mut" | "const" | deduced mutability qualifier), type;
-deduced mutability qualifier = "auto", ["(", (identifier | "this"), ")"];
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 additional type composition = ? incomplete ? (* <???> *);
 generic type arguments = template argument list;
 \end{grammarcode}
@@ -1066,17 +1023,10 @@ Generic type arguments are specified in \S\ref{sec:templates}. A bracket followi
 \end{openitem}
 
 \provision
-<<<<<<< HEAD
 A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, complete ordinary result interface, complete raised failure interface, and calling convention. The interfaces shall be resolved concrete types and disjoint, under the same type-equivalence rules as function declarations. Omission of the result or failure interface denotes void or no failures respectively. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
 
 \provision
 A function type may be named by a type alias. A pointer to a function type is an object type and may be formed through that alias or by applying a pointer suffix to a parenthesized function type. Function pointers are nullable and default-initialize to null. Function pointer arithmetic is ill-formed. Implicit conversions between pointers to distinct function types are not permitted, including widening or dropping either result interface. No implicit adaptation thunk is introduced. A function type itself shall not be used as an object type.
-=======
-A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, result type, and calling convention. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
-
-\provision
-A function type may be named by a type alias. A pointer to a function type is an object type and may be formed through that alias or by applying a pointer suffix to a parenthesized function type. Function pointers are nullable and default-initialize to null. Function pointer arithmetic is ill-formed. Implicit conversions between pointers to distinct function types are not permitted. A function type itself shall not be used as an object type.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}
@@ -1088,28 +1038,17 @@ using Native = (extern "system" fn(i32) -> i32)*;
 \end{example}
 
 \begin{openitem}
-<<<<<<< HEAD
 Function references, variadic function types, and the remaining syntax for foreign ABI definitions remain to be specified.
-=======
-Function references, function address formation, variadic and multiple-result function types, and the complete syntax for foreign ABI function definitions remain to be specified.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{openitem}
 
 \provision
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
 
 \provision
-<<<<<<< HEAD
 In a function declaration, \code{auto this} or a parameter of ordinary-reference type with qualifier \code{auto} introduces independently deduced mutability. A dependent qualifier \code{auto(source)} derives mutability from an accessible object designator, including an accessible variable, parameter, member or designated pointee. A function is not itself an object with mutability; a function pointer object is. \code{auto(ptr)} refers to the pointer object and \code{auto(*ptr)} refers to the pointee. Deduction precedes qualification conversions and cannot remove constness. A dependent parameter does not independently deduce mutability. Ordinary binding rules then apply.
 
 \provision
 Each combination of deduced parameter mutabilities determines a distinct function specialization. Its body and result alternatives are checked with substituted qualifiers. A dependent result qualifier does not participate in argument deduction. A bare deduced qualifier in a result or a dependent qualifier naming an inaccessible source or a source with no object mutability is ill-formed. Ordinary lifetime and access requirements remain in force. The exact additional expression forms beyond established object designators remain open.
-=======
-In a function declaration, \code{auto this} or a parameter of ordinary-reference type with the qualifier \code{auto} introduces an independently deduced mutability parameter. Deduction uses the mutability of the designation supplied by the caller before qualification conversions. A dependent qualifier \code{auto(a)} names a parameter of that function introducing deduced mutability (or \code{this} for a deduced receiver). It may qualify an ordinary-reference parameter or result. A dependent parameter does not independently deduce mutability. After deduction, ordinary binding rules apply: a mutable designation may bind to an immutable reference, but not conversely. No qualifier may grant mutable access to an immutable designation.
-
-\provision
-Each combination of deduced mutabilities determines a distinct function specialization. Its body and result alternatives are checked with the substituted qualifiers. A dependent result qualifier does not participate in deduction. A bare deduced qualifier in a result, a reference to an unknown or non-deducing parameter, and a deduced qualifier outside these function declaration contexts are ill-formed. Ordinary lifetime and access requirements remain in force. Existing argument-marker requirements are not changed by this deduction.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}

@@ -13,16 +13,11 @@ A declarator is the part of a declaration that specifies the declared name and i
 \begin{grammarcode}
 ordinary parameter = ["mut"], type, identifier, ["=", expression];
 parameter = ordinary parameter | explicit object parameter;
-<<<<<<< HEAD
 constant expression = assignment expression;
-=======
-constant expression = integer literal | character literal | integer primitive meta value | qualified name;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 array bound = constant expression | identifier;
 explicit object parameter = ["mut" | "auto"], "this";
 parameter list = [parameter, {",", parameter}];
 ordinary parameter list = [ordinary parameter, {",", ordinary parameter}];
-<<<<<<< HEAD
 virtual declaration modifiers = "virtual" | "override" | "virtual", "override" | "override", "virtual";
 function declarator = [virtual declaration modifiers], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
 function declaration = [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
@@ -35,18 +30,6 @@ function body = compound statement;
 qualified function declarator = [virtual declaration modifiers], "fn", qualified function name, "(", parameter list, ")",
     ["->", ["discard"], return form], [failure declaration];
 qualified function name = namespace name, "::", identifier, [template argument list] | type qualifier, "::", identifier, [template argument list];
-=======
-function declarator = ["virtual"], "fn", identifier, "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["override"], ["final"];
-function declaration = [template head], [requires clause], [function linkage], function declarator, (";" | function body);
-exported function declaration = "export", [template head], [requires clause],
-    [function linkage], function declarator, (";" | function body);
-qualified function definition = [template head], [requires clause], qualified function declarator, function body;
-function linkage = "extern", [string literal];
-function body = compound statement;
-qualified function declarator = ["virtual"], "fn", qualified function name, "(", parameter list, ")",
-    ["->", ["discard"], return form], [failure declaration];
-qualified function name = namespace name, "::", identifier | type name, "::", identifier;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 namespace name = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
 
@@ -55,24 +38,15 @@ An ordinary parameter may have a default argument expression. Parameters with de
 
 \begin{grammarcode}
 constructor declarator = ["implicit"], "fn", type name, "(", ordinary parameter list, ")", [constructor failure declaration];
-<<<<<<< HEAD
 constructor declaration = [template head], [requires clause],
     (constructor declarator, (";" | [constructor initializer list], function body) |
      deleted function declaration | defaulted special member declaration);
-=======
-constructor declaration = [requires clause],
-    (constructor declarator, (";" | [constructor initializer list], function body) |
-     deleted special member declaration | defaulted special member declaration);
-deleted special member declaration = ["implicit"], "fn", type name,
-    "(", ordinary parameter list, ")", "=", "delete", ";";
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 defaulted special member declaration = ["implicit"], "fn", type name,
     "(", ordinary parameter list, ")", "=", "default", ";";
 constructor initializer list = ":", member initializer, {",", member initializer};
 member initializer = base initializer | data member initializer;
 base initializer = type name, "(", [call argument list], ")";
 data member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
-<<<<<<< HEAD
 constructor failure declaration = failure declaration;
 failure declaration = "!", failure alternative, {"|", failure alternative};
 failure alternative = type | "var";
@@ -82,16 +56,6 @@ operator declarator = [virtual declaration modifiers], ["implicit"], "fn", "oper
     ["implicit"], "fn", "operator", type, "(", explicit object parameter, ")", [failure declaration];
 operator spelling = one operator token listed in the expression grammar;
 operator declaration = [template head], [requires clause], operator declarator, (";" | function body);
-=======
-constructor failure declaration = "!", type, {"|", type}, ["|", "var"];
-failure declaration = "!", type, {"|", type}, ["|", "var"];
-destructor declarator = ["virtual"], "fn", "~", type name, "(", ")", ["override"], ["final"];
-operator declarator = ["virtual"], ["implicit"], "fn", "operator", operator spelling,
-    "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["override"], ["final"] |
-    ["implicit"], "fn", "operator", type, "(", explicit object parameter, ")", [failure declaration];
-operator spelling = one operator token listed in the expression grammar;
-operator declaration = [requires clause], operator declarator, (";" | function body);
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 destructor declaration = destructor declarator, (";" | function body);
 variable declaration = typed variable declaration | inferred variable declaration;
 qualified constant declaration = ["export"], "meta", "const", type, type qualifier, "::", identifier, "=", constant expression, ";";
@@ -111,7 +75,6 @@ call argument = ["@"], assignment expression;
 An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a nonnegative integer. This rule permits dependent array bounds such as \code{element_t[count] data} in a class template.
 
 \begin{openitem}
-<<<<<<< HEAD
 Function-type declarators, the full namespace declaration grammar, qualified constructor, destructor, and operator definitions remain to be specified.
 \end{openitem}
 
@@ -133,29 +96,11 @@ The \code{thread_local} modifier associates persistent storage with an individua
 
 \provision
 Storage for variables with program storage duration is reserved for the duration of the program. Global variables and shared class data members with program storage duration are initialized before entry to \code{main}. Within a source file, initialization follows declaration order; initialization order between source files is unspecified. Initializers at namespace or class scope shall not propagate a failure. A shared block variable with program storage duration is initialized when control first reaches its declaration. Once initialization completes successfully, subsequent executions of the declaration do not evaluate its initializer again. If initialization propagates a failure, later execution of the declaration attempts initialization again. Recursive entry into a shared declaration during its own initialization has undefined behavior. Concurrent initialization or mutation requires external synchronization.
-=======
-Function-type declarators, the full namespace declaration grammar, qualified declaration-only function names, and qualified constructor, destructor, and operator definitions remain to be specified.
-\end{openitem}
-
-\subsubsection{Program Storage Duration}\label{sec:program-storage}
-
-\begin{grammarcode}
-namespace variable declaration = ["export"], variable declaration;
-shared block declaration = "shared", variable declaration;
-\end{grammarcode}
-
-\provision
-A variable declared at namespace scope defines a global variable, without a storage modifier. A class data member declared with \code{shared} defines a single object belonging to the class, rather than a subobject of each instance. A block declaration prefixed by \code{shared} defines a single variable shared among executions of the declaration, with ordinary block scope. For a templated entity, each specialization has its own shared variables. The modifier affects storage and lifetime, not mutability, visibility or access control. Namespace variables follow the ordinary export and import rules. Shared data members follow the ordinary member lookup and access rules.
-
-\provision
-Storage for variables with program storage duration is reserved for the duration of the program. Global variables and shared class data members are initialized before entry to \code{main}. Within a source file, initialization follows declaration order; initialization order between source files is unspecified. Initializers at namespace or class scope shall not propagate a failure. A shared block variable is initialized when control first reaches its declaration. Once initialization completes successfully, subsequent executions of the declaration do not evaluate its initializer again. If initialization propagates a failure, later execution of the declaration attempts initialization again. Recursive entry into a shared declaration during its own initialization has undefined behavior. Concurrent initialization or mutation requires external synchronization.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 Successfully initialized objects of program storage duration are automatically destroyed on normal program termination, in reverse order of completion of initialization, including initialization that occurs during the initialization of another program-duration object. Scope exit does not destroy these objects. The lifetime of a program-duration object begins upon completion of its initialization and ends according to the ordinary destruction rules. The storage modifier does not override the ordinary rules governing access to an object before its lifetime begins or after its lifetime ends.
 
 \provision
-<<<<<<< HEAD
 Thread-storage objects have storage available for the lifetime of the associated thread. A shared thread-local block variable follows the shared block initialization rules independently in each thread: initialization occurs on first execution of the declaration in that thread, and a successfully initialized object is retained across subsequent executions. Successfully initialized thread-local objects are automatically destroyed at termination of their associated thread in reverse applicable order of completion of construction, including objects initialized during another thread-local initialization. Scope exit and destruction of a class instance do not by themselves destroy thread-local storage objects. Ordinary access, lifetime and destruction-responsibility rules continue to apply.
 
 \begin{openitem}
@@ -163,25 +108,17 @@ The precise initialization timing of global, namespace-scope, and shared class t
 \end{openitem}
 
 \provision
-=======
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 No \code{static} storage keyword exists. An ordinary member function with no explicit object parameter is class-associated without any additional modifier; constructors and destructors have implicit receivers.
 
 \begin{example}
 \begin{cbcode}
 namespace desktop {
     mut i32 windows = 0;
-<<<<<<< HEAD
     thread_local mut i32 thread_windows = 0;
 }
 class Counter {
     shared mut i32 count = 0;
     thread_local shared mut i32 thread_count = 0;
-=======
-}
-class Counter {
-    shared mut i32 count = 0;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
     fn get() -> i32 { return count; }
 }
 fn next() -> i32 {
@@ -189,26 +126,19 @@ fn next() -> i32 {
     value = value + 1;
     return value;
 }
-<<<<<<< HEAD
 fn next_in_thread() -> i32 {
     thread_local shared mut i32 value = 0;
     value = value + 1;
     return value;
 }
 thread_local i32 global_thread_value = 42;
-=======
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{cbcode}
 \end{example}
 
 \subsubsection{Native External Linkage}\label{sec:native-external-linkage}
 
 \provision
-<<<<<<< HEAD
 At namespace scope, \code{extern} without an ABI string declares native external linkage. An ABI string selects a foreign ABI, except \code{"intrinsic"}, which selects compiler-provided linkage (\S\ref{sec:intrinsic-bindings}). A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
-=======
-At namespace scope, \code{extern} without an ABI string declares native external linkage. An ABI string selects a foreign ABI. A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 An external native declaration may omit its body. A definition in another target may supply that body when the declaration is visible to the provider and the canonical qualified name and signature match. The definition shall preserve the declaration's type identity, calling convention, and native symbol identity. A mismatched definition shall not satisfy the declaration. Each required external identity shall have exactly one compatible definition in the selected link closure.
@@ -228,7 +158,6 @@ extern fn allocate(usize bytes) -> mut void* {
 \end{cbcode}
 \end{example}
 
-<<<<<<< HEAD
 \subsubsection{Intrinsic Bindings}\label{sec:intrinsic-bindings}
 
 \provision
@@ -241,8 +170,6 @@ An intrinsic call may be lowered directly to instructions or inlined. An impleme
 The exact mechanism by which compiler-provided intrinsic templates select their supported specializations remains open. Ordinary template deduction cannot imply that an arbitrary substitution is compiler-supported.
 \end{openitem}
 
-=======
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \subsubsection{Dynamic Function Bindings}\label{sec:dynamic-function-bindings}
 
 \begin{grammarcode}
@@ -279,11 +206,7 @@ fn main() -> i32 {
 \subsubsection{Qualified Function Definitions}\label{sec:qualified-function-definitions}
 
 \provision
-<<<<<<< HEAD
 A qualified function definition shall occur at namespace scope and shall name a function in an established namespace or class scope. A namespace is established in the current target when it is declared by a Cinnabar source registered with that target. A class qualifier shall resolve, after alias resolution and template substitution, to a complete Cinnabar class whose primary complete definition belongs to the target's registered Cinnabar source set. A class whose only definition comes from a foreign frontend or library interface does not satisfy this requirement. Visibility through a same-target import does not disqualify a class whose primary definition belongs to the target's registered source set. A dependent class-template qualifier is checked after substitution. A qualified declaration may instead end in a semicolon. For a primitive type qualifier the complete-class requirement does not apply; an ordinary qualified declaration associates a function with that primitive type without changing its layout.
-=======
-A qualified function definition shall occur at namespace scope and shall name a function in an established namespace or class scope. A namespace is established in the current target when it is declared by a Cinnabar source registered with that target. A class qualifier shall resolve, after alias resolution and template substitution, to a complete Cinnabar class whose primary complete definition belongs to the target's registered Cinnabar source set. A class whose only definition comes from a foreign frontend or library interface does not satisfy this requirement. Visibility through a same-target import does not disqualify a class whose primary definition belongs to the target's registered source set. A dependent class-template qualifier is checked after substitution. A qualified function definition shall have a body; it does not declare a separate prototype-only form.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A qualified function definition introduces a declaration and definition in the named scope when no matching function declaration exists there. If a matching function declaration exists, the qualified definition defines that function under the ordinary identity, overload, and redeclaration rules. No prior declaration is required. The canonical namespace or class identity and the function signature determine the function's identity across the target. Declarations and definitions in different registered sources remain subject to the target-wide one-definition rule.
@@ -345,17 +268,10 @@ An explicitly typed variable declaration gives the type first, followed by one o
 Initialization of a class object from a same-type named object uses copy construction. Explicit direct construction, including a construction expression, parenthesized direct initialization, a base initializer, or a new-expression, may select a declared copy constructor whether or not it is marked \code{implicit}. All other such initialization, including copy initialization, object-valued returns, yields, and failure payloads, may select the copy constructor only when it is marked \code{implicit}. A class with no declared copy constructor has no copy operation. This rule does not apply when the initializer produces a value directly or yields a temporary reference: a value-producing construction establishes the destination directly where permitted, and a temporary reference selects move construction under \S\ref{sec:relocation-from-temporary-reference}. No copy or move fallback is performed when the selected special member is unavailable.
 
 \provision
-<<<<<<< HEAD
 A deleted function declaration uses leading \code{delete} and a declaration ending in a semicolon, without a body or constructor initializer list. Any function, including constructors, conversion functions and operators, may be deleted. A deleted declaration participates in ordinary lookup and overload resolution; selecting it makes the program ill-formed.
 
 \provision
 All declarations of the same function shall agree on whether it is deleted. A deleted declaration shall not be redeclared with a body or as non-deleted.
-=======
-A deleted special member declaration shall declare only a copy constructor or move constructor with the corresponding signature in \S\ref{sec:copy-construction} or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. The declaration makes that operation unavailable. A deleted copy or move constructor remains a candidate in each applicable copy-construction or relocation selection, subject to the \code{implicit} marker rules; if selected, the initialization is ill-formed. Selection does not fall back to another constructor or to the other special member.
-
-\provision
-All declarations of the same copy or move constructor shall agree on whether the constructor is deleted. A deleted declaration shall not be redeclared by a declaration with a body or by a non-deleted declaration.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A defaulted special-member declaration shall declare only a zero-argument constructor, copy constructor, or move constructor with the corresponding signature in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. It requests the generated behavior for the declared operation. If that generated operation is unavailable, the defaulted operation is deleted. The defaulted declaration defines the operation and shall not be redeclared.
@@ -364,13 +280,8 @@ A defaulted special-member declaration shall declare only a zero-argument constr
 \begin{cbcode}
 class immovable {
 public:
-<<<<<<< HEAD
     delete fn immovable(immovable& source);
     delete fn immovable(immovable$ source);
-=======
-    fn immovable(immovable& source) = delete;
-    fn immovable(immovable$ source) = delete;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 }
 \end{cbcode}
 The deleted declarations make copying and moving an \code{immovable} object ill-formed when the corresponding constructor is selected.
@@ -407,7 +318,6 @@ Every ordinary instance member function declares its object parameter explicitly
 The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. Constructors and destructors do not declare an explicit object parameter; each implicitly receives a mutable reference to the object through \code{this}. Destructor receiver mutability is independent of the object's ordinary mutability (\S\ref{sec:destruction}). A member function declared in a base class may be called on a derived-class object when the receiver can bind to the function's object parameter through an accessible, unambiguous derived-to-base conversion.
 
 \provision
-<<<<<<< HEAD
 A constructor is declared as \code{fn} followed by the class name and has no return type. Its implicit mutable \code{this} reference designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. A constructor failure declaration containing \code{var} retains its explicitly listed types and infers the additional failure outcomes of its construction, including propagated failures from calls and subobject initialization, under \S\ref{sec:raise-statements}. The existing rules for automatically propagated subobject construction failures apply independently of whether \code{var} is present. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through the implicit mutable \code{this} reference; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
 \provision
@@ -418,15 +328,6 @@ In a declaration with \code{var} and a corresponding definition, the effective f
 
 \provision
 A zero-argument constructor can be called without ordinary arguments, either because it has no ordinary parameters or because all of them have defaults. A public default constructor is implicitly declared only if the class has no user-declared constructor other than a copy or move constructor. A user-declared constructor with other parameters suppresses implicit default construction; a user-declared zero-argument constructor is selected under ordinary overload rules. When it is declared \code{= default}, it requests the same generated initialization. The generated default constructor default-initializes each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base in base-clause order, then each instance data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization of a class and empty-parentheses construction, as in \code{Foo()}, use this same constructor; empty-parentheses construction of other object types follows the default-construction rules in \S\ref{sec:construction}.
-=======
-A constructor is declared as \code{fn} followed by the class name and has no return type. Its implicit mutable \code{this} reference designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. A constructor declaration ending in \code{| var} retains its explicitly listed types and additionally infers the distinct payload types of explicit \code{raise} statements in the constructor body. Failures from calls and subobject construction are not added unless the constructor explicitly raises a payload of that type. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through the implicit mutable \code{this} reference; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
-
-\provision
-An ordinary function or operator function may declare one or more distinct raised payload types after \code{!}, separated by \code{|}. Each declared type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. Repeating a type is ill-formed. The failure declaration is part of the function's interface and shall agree across redeclarations; it participates in function identity and overload resolution. An omitted failure declaration denotes an empty failure set. A declaration ending in \code{| var} retains its explicitly listed types and additionally infers the distinct payload types of explicit \code{raise} statements in the function body. It does not infer failures from called functions. Without \code{| var}, every explicit \code{raise} shall have a type listed in the declaration. A move constructor remains prohibited from raising failures.
-
-\provision
-A zero-argument constructor can be called without ordinary arguments, either because it has no ordinary parameters or because all of them have defaults. Unless a class declares a zero-argument constructor, the compiler implicitly declares a public default constructor, regardless of the class's other constructors. A user-declared zero-argument constructor replaces that generated declaration; when it is declared \code{= default}, it requests the same generated initialization. The generated default constructor default-initializes each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base in base-clause order, then each instance data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization of a class and empty-parentheses construction, as in \code{Foo()}, use this same constructor; empty-parentheses construction of other object types follows the default-construction rules in \S\ref{sec:construction}.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 When a constructor is selected, each argument corresponding to an ordinary parameter declared \code{mut} shall be prefixed with \code{@}; an argument corresponding to any other parameter shall not be prefixed with \code{@}. The implicit \code{this} destination is supplied by construction and is never marked. This rule applies to constructor-call expressions, parenthesized direct initialization, and new-expression construction arguments wherever the construction operand uses a supported constructor-call form. Copy initialization and braced/list initialization do not provide marked constructor-argument slots, so they cannot select a constructor requiring mutable access to an argument. An explicit ordinary function call nested in a constructor argument follows the ordinary function-call rules.
@@ -465,14 +366,9 @@ The first declaration overloads \code{+} for an expression with a \code{Foo} ope
 \subsection{Function Return Forms}\label{sec:return-forms}
 
 \begin{grammarcode}
-<<<<<<< HEAD
 return form = type | "var" | alternative return form;
 alternative return form = return alternative, "|", return alternative, {"|", return alternative};
 return alternative = type | "var";
-=======
-return form = type | alternative return form;
-alternative return form = type, "|", type, {"|", type}, ["|", "var"];
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{grammarcode}
 
 \provision
@@ -498,26 +394,9 @@ The declaration permits the call to \code{puts} as an expression statement witho
 \end{example}
 
 \provision
-The optional \code{discard} marker in a function or operator declarator states that calls selecting that function may have their result discarded implicitly in the statement contexts specified in \S\ref{sec:statements}. The marker is a property of the declared function, not part of its return type or function type. It does not change the type of a call expression or the value returned, and it does not distinguish overloads. Declarations that redeclare the same function shall agree on whether the marker is present. The marker has no effect on a call whose result type is \code{void}.
-
-\begin{example}
-Assume a definition of \code{puts} is visible in this translation unit and a string literal may be passed to a \code{const char*} parameter.
-\begin{cbcode}
-fn puts(const char* str) -> discard i32;
-
-fn main() -> i32 {
-    puts("Hello from Cinnabar!");
-    return 0;
-}
-\end{cbcode}
-The declaration permits the call to \code{puts} as an expression statement without an explicit \code{discard}. The call still has result type \code{i32}; the marker does not change the function's return type.
-\end{example}
-
-\provision
 If a function declarator omits the return form, its return type is \code{void}. This applies to ordinary functions and operator overloads. Omitting the return form is equivalent to explicitly declaring \code{-> void}.
 
 \provision
-<<<<<<< HEAD
 The explicitly listed types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A return form containing \code{var} retains every explicitly listed type and additionally infers the distinct types of values returned from the function, including alternatives returned by propagation through abbreviated result dispatch (\S\ref{sec:result-dispatch}). The inference marker may occur alone or once at any position in the alternative list; it is not itself a type. A valueless return and reachable normal completion at the end of the function body contribute \code{void}. Ordinary result alternatives of called functions that are consumed, discarded or handled without returning them from the enclosing function do not contribute merely because a call occurs. Without \code{var}, every returned or propagated alternative shall match a listed type. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
 
 \provision
@@ -545,11 +424,6 @@ The ordinary return type of \code{value} is \code{i32}. Both \code{select} and \
 \end{example}
 
 \provision
-=======
-The types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A trailing \code{| var} retains every explicitly listed type and additionally infers the distinct types of explicit \code{return} statements in the function body. It does not infer outcomes from called functions. Without \code{| var}, every explicit return value shall match a listed type. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
-
-\provision
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 The type of a returned value selects the matching tagged-union alternative. When the operand is a temporary reference, its designated object type selects the object-valued alternative, and that alternative is initialized from the designated object under the ordinary move-construction rules. Raised failures are separate from ordinary return alternatives and are specified in \S\ref{sec:raise-statements}.
 
 \begin{example}
@@ -578,7 +452,6 @@ base clause = ":", base specifier, {",", base specifier};
 base specifier = ([access specifier], ["virtual"] | "virtual", access specifier), type name;
 access specifier = "public" | "protected" | "private";
 type alias declaration = ["export"], [template head], [requires clause], "using", identifier, "=", type, ";";
-<<<<<<< HEAD
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
 tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
 unscoped enumeration declaration = "enum", identifier, ":", integer type keyword, (";" | "{", enumerator list, "}");
@@ -588,41 +461,19 @@ anonymous union type = "union", "{", untagged union body, "}" |
     "union", "class", "{", tagged union body, "}";
 anonymous enumeration type = "enum", ":", integer type keyword, "{", unscoped enumeration body, "}" |
     "enum", "class", ":", integer type keyword, "{", scoped enumeration body, "}";
-=======
-type extension declaration = ["export"], "extend", (primitive type keyword | type name), "{",
-    {function declaration}, "}";
-untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
-tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
-unscoped enumeration declaration = "enum", identifier, "{", unscoped enumeration body, "}";
-scoped enumeration declaration = "enum", "class", identifier, (";" | "{", scoped enumeration body, "}");
-anonymous class type = [template head], [requires clause], "class", [base clause], "{", class body, "}";
-anonymous union type = "union", "{", untagged union body, "}" |
-    "union", "class", "{", tagged union body, "}";
-anonymous enumeration type = "enum", "{", unscoped enumeration body, "}" |
-    "enum", "class", "{", scoped enumeration body, "}";
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 class body = {access section | class member};
 access section = ("public" | "private" | "protected"), ":";
 class member = [requires clause], data member declaration |
     function declaration | pure virtual declaration | constructor declaration | destructor declaration | operator declaration |
-<<<<<<< HEAD
     base using declaration | friend declaration | nested type declaration;
 nested type declaration = class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
-=======
-    base using declaration | friend declaration;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 friend declaration = "friend", ("class", type name, ";" |
     function declarator, (";" | function body) | qualified function declarator, ";");
 pure virtual declaration = (function declarator | destructor declarator | operator declarator), "=", "0", ";";
 base using declaration = "using", type name, "::", inherited member name, ";";
 inherited member name = identifier, [template argument list] | operator function name;
-<<<<<<< HEAD
 data member declaration = typed variable declaration | ["thread_local"], "shared", variable declaration;
 untagged union body = {typed variable declaration};
-=======
-data member declaration = typed variable declaration | "shared", variable declaration;
-untagged union body = ? incomplete ? (* <???> *);
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 tagged union body = ? incomplete ? (* <???> *);
 enumerator list = [enumerator, {",", enumerator}, [","]];
 enumerator = identifier, ["=", assignment expression];
@@ -631,45 +482,25 @@ scoped enumeration body = enumerator list;
 \end{grammarcode}
 
 \provision
-<<<<<<< HEAD
 A primitive-associated function is declared at namespace scope with an ordinary qualified function declarator. The qualifier shall denote a primitive object type after alias resolution. With an explicit object parameter the function uses ordinary instance-call syntax and receiver access rules; without one it uses type-qualified call syntax. It cannot be virtual and does not change the primitive type identity, layout or lifetime.
 
 \provision
 The containing namespace, semantic target type and function signature determine associated declaration identity. These declarations follow ordinary visibility, import and overload rules. A qualified declaration has no privileged access to a class layout.
-=======
-A type extension declaration shall occur at namespace scope. Its target shall denote an object type after alias resolution. Each function declaration in the extension shall have no explicit object parameter; the extension therefore declares only type-associated static functions. An extension function has no implicit receiver and its definition has no access to the target class's private or protected members. An extension declaration does not change the target type's identity, layout, inheritance, or destruction, and its functions are not class members.
-
-\provision
-The containing namespace, the target's semantic type after alias resolution, and the declared function identity determine the identity of a type-associated static function declaration. Ordinary function redeclaration, overload, and definition rules apply to extension functions. The extension block is visible in its declaring symbol context. A file-level extension block that is exported, or an extension block declared directly within a module, makes its associated functions available to importers under \S\ref{sec:source-files-and-modules}.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}
 namespace std {
-<<<<<<< HEAD
     export fn usize::to_string(usize value) -> string;
 }
 \end{cbcode}
 The qualified declaration makes \code{usize::to_string(value)} available where the declaration is visible; it does not create an unqualified candidate named \code{to_string}.
-=======
-    export extend usize {
-        fn to_string(usize value) -> string;
-    }
-}
-\end{cbcode}
-The extension declares a type-associated static function for \code{usize}. In a source file where this exported extension is visible, \code{usize::to_string(value)} uses type-qualified lookup. It does not add a member to the primitive type or make \code{to_string(value)} an unqualified candidate.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{example}
 
 \provision
 An anonymous class, union, or enumeration type is a definition used directly as a type specifier in a variable declaration. It omits the type name and is followed by the ordinary declarator, as in \code{class \{ i32 value; \} item;}. The declaration introduces \code{item} whose type is the newly defined type; the type has no name and cannot be referred to independently by a type name. The enclosing variable declaration supplies the terminating semicolon; no semicolon follows the closing brace of the inline type definition. Anonymous class types may have base clauses and template heads only where the corresponding surrounding declaration context permits them. An anonymous enumeration follows the scoped or unscoped rules of its corresponding named form. An anonymous type definition declares no type name and cannot be forward-declared or separately redeclared.
 
 \provision
-<<<<<<< HEAD
 Class members are public by default. An access label changes the visibility of following members until another access label is encountered. A \code{protected} member is accessible in its declaring class and in member functions of classes derived from it, subject to the access rules in this subclause. An instance data member is a subobject of each containing class object. A base class subobject is also a subobject of its derived-class object. A shared data member belongs to the class itself and is not a subobject. Without \code{thread_local} it has program storage duration and one object shared by all instances of that class; with \code{thread_local} it has one corresponding object per thread (\S\ref{sec:program-storage}). A shared data member may be named as \code{Class::member} or through an object of that class.
-=======
-Class members are public by default. An access label changes the visibility of following members until another access label is encountered. A \code{protected} member is accessible in its declaring class and in member functions of classes derived from it, subject to the access rules in this subclause. An instance data member is a subobject of each containing class object. A base class subobject is also a subobject of its derived-class object. A shared data member belongs to the class itself, has program storage duration, is not a subobject, and has one object shared by all instances of that class. A shared data member may be named as \code{Class::member} or through an object of that class.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A class may name one or more direct base classes. Each base type shall resolve to a complete, non-union class type distinct from the derived class. After alias resolution and template substitution, a direct base type shall not be repeated in one base clause, and the inheritance graph shall contain no cycle. Indirect repetition of a base type is permitted; each non-virtual inheritance path creates a distinct base-class subobject. Base-class access defaults to \code{private} when omitted. A class declared \code{final} shall not be named as a direct base.
@@ -736,17 +567,10 @@ Additional lookup rules for such friends, and the interaction of friendship with
 \end{openitem}
 
 \provision
-<<<<<<< HEAD
 Visible associated static functions contribute to type-qualified lookup. The qualifier shall denote the same semantic type as in the declaration. Ordinary class access-space rules continue to apply to class members; primitive-associated declarations do not grant private or protected access.
 
 \provision
 An associated function participates only when its declaration is visible and its target type after alias resolution matches exactly. A static associated function is looked up through its type qualifier; an instance associated function is looked up through member-call syntax with the corresponding receiver. Ordinary overload resolution applies. Argument-dependent lookup is not introduced.
-=======
-For type-qualified lookup, visible type-associated static functions contribute to the public lookup space as separate associated declarations; this contribution does not add declarations to the target type. Where existing class lookup searches private, protected, then public spaces, extension functions are considered only in the public space; a declaration selected in an earlier private or protected space hides them. Where existing lookup searches only public declarations, default type-qualified lookup may select visible extensions. A primitive type has no class declaration spaces, so its type-qualified lookup uses the public extension contribution. An explicit \code{public} qualifier selects the public space and may select visible extension functions; explicit \code{private} and \code{protected} qualifiers do not. In the public space, a selected function overload set combines with visible extensions, while a selected non-function declaration controls lookup as specified below.
-
-\provision
-An extension function participates only when its declaration is visible in the lookup environment and its target type after alias resolution matches the type qualifier exactly. For the selected declaration space, if ordinary lookup finds a non-function declaration of the requested name, that declaration controls lookup and type-associated functions do not make the name callable. If ordinary lookup finds function declarations or no declaration, visible type-associated static functions join the function candidate set and ordinary overload resolution applies. Type-associated functions are not inherited and do not participate in simple-name, namespace-qualified, or object-member lookup.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A base using-declaration shall name an accessible, unambiguous base class and a member found by lookup in that base. It makes the named base declarations available in the derived class's lookup under the access label where the using-declaration appears. A using-declaration may make an inherited overload set available alongside declarations of the same name in the derived class. It does not declare a new function or change the identity of the base declarations. Constructor inheritance by a declaration such as \code{using Base::Base} is not supported in this language version.
@@ -843,7 +667,6 @@ The effect of access labels on constructor selection, destructor access, and ope
 A class forward declaration ends with a semicolon. A class definition ends with its closing brace and has no following semicolon, like a function definition.
 
 
-<<<<<<< HEAD
 \subsubsection{Nested Types}\label{sec:nested-types}
 
 \provision
@@ -857,11 +680,6 @@ Classes, unions, enumerations and aliases may be declared within a block. Their 
 \subsubsection{Class Declarations and Definitions}\label{sec:class-definitions}
 
 \provision
-=======
-\subsubsection{Class Declarations and Definitions}\label{sec:class-definitions}
-
-\provision
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 A class declaration ending in a semicolon introduces or redeclares a class identity. It supplies neither members nor base relationships nor object representation. Compatible declarations may be repeated. A class declaration containing a class body is a definition, including when that body is empty. A second definition of the same class in a target violates the one-definition rule even if its contents are identical.
 
 \provision
@@ -893,27 +711,16 @@ Each provider owns its definition. A consumer imports the selected provider's in
 \subsubsection{Virtual Member Functions}\label{sec:virtual-functions}
 
 \provision
-<<<<<<< HEAD
 A non-static, non-template instance member function or destructor may be declared \code{virtual}. Constructors, static functions, primitive-associated functions and member function templates shall not be virtual. A virtual member shall be declared in its class body; a qualified definition of an existing member inherits the specifiers of that declaration and does not introduce a new virtual member. Redeclarations shall agree on virtuality and override and final status.
 
 \provision
 An instance member overrides every inherited virtual member with the same name and parameter types (excluding the receiver class but including receiver mutability and parameter access requirements). Destructors match inherited virtual destructors irrespective of class name. Override matching is independent of access spaces, visibility through lookup, and hiding. Return forms shall agree or satisfy covariance as specified below; direct failure declarations and receiver requirements shall agree; the overriding effective failure set shall be a subset of each overridden member's effective failure set. Covariance permits a single pointer or ordinary-reference result designating a class to be overridden with the corresponding pointer or ordinary-reference result designating an accessible, unambiguous derived class. The indirection category shall match, and the overriding result shall not weaken the access capability required by the overridden result. Ordinary qualification conversions may restrict access but never remove constness. Values, temporary references, disjoint alternative-list changes, and unrelated class types are not covariant. The caller observes the result through the statically selected result interface, including any required derived-to-base pointer or reference adjustment. A member matching an inherited virtual member shall explicitly specify leading \code{override}, which itself establishes virtuality; \code{override} without such a match is ill-formed. Matching a non-virtual member alone does not constitute overriding. A virtual member declared \code{final} shall not be overridden.
-=======
-A non-static, non-template instance member function or destructor may be declared \code{virtual}. Constructors, static functions, extension functions and member function templates shall not be virtual. A virtual member shall be declared in its class body; a qualified definition of an existing member inherits the specifiers of that declaration and does not introduce a new virtual member. Redeclarations shall agree on virtuality and override and final status.
-
-\provision
-An instance member overrides every inherited virtual member with the same name and parameter types (excluding the receiver class but including receiver mutability and parameter access requirements). Destructors match inherited virtual destructors irrespective of class name. Override matching is independent of access spaces, visibility through lookup, and hiding. Return forms, direct failure declarations and receiver requirements shall agree; the overriding effective failure set shall be a subset of each overridden member's effective failure set. Covariant returns are not introduced by this rule. A member matching an inherited virtual member shall explicitly specify both \code{virtual} and \code{override}; \code{override} without such a match is ill-formed. Matching a non-virtual member alone does not constitute overriding. A virtual member declared \code{final} shall not be overridden.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 For each virtual member of each base subobject, the final overrider is the overriding member in the most-derived applicable subobject, or the original member if none overrides it. An override in a more-derived subobject supersedes overrides in its base subobjects. A class is ill-formed if any virtual member of any subobject has more than one final overrider. In particular, competing overrides of a shared virtual base require a further override that supersedes both.
 
 \provision
-<<<<<<< HEAD
 A declaration ending in \code{= 0;} declares a pure virtual member and shall specify \code{virtual} or \code{override}. A class is abstract if any final overrider is pure. An abstract class shall not be instantiated as a complete object, but may be used as a base or through pointers and references. A pure virtual destructor requires a definition for base destruction. An implicitly declared destructor overriding a virtual destructor is implicitly virtual and overriding; the explicit-specifier requirement applies to user declarations.
-=======
-A declaration ending in \code{= 0;} declares a pure virtual member and shall explicitly specify \code{virtual}. A class is abstract if any final overrider is pure. An abstract class shall not be instantiated as a complete object, but may be used as a base or through pointers and references. A pure virtual destructor requires a definition for base destruction. An implicitly declared destructor overriding a virtual destructor is implicitly virtual and overriding; the explicit-specifier requirement applies to user declarations.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 Lookup, overload selection, access checking, argument binding and failure handling use the statically selected declaration. A virtual call then invokes its final overrider for the receiver's most-derived object, adjusting the receiver to the overriding subobject. Base-qualified calls suppress virtual dispatch. During construction or destruction, virtual calls on the object under construction or destruction use the class whose constructor or destructor is executing, rather than a more-derived class; a call requiring a pure final overrider or a receiver outside the active construction or destruction branch has undefined behavior. Ordinary lifetime and access requirements remain applicable.
@@ -924,7 +731,6 @@ class A {
     virtual fn value(this) -> i32 { return 1; }
 }
 class B : public virtual A {
-<<<<<<< HEAD
     override fn value(this) -> i32 { return 2; }
 }
 class C : public virtual A {}
@@ -933,16 +739,6 @@ class D final : public B, public C {
 }
 \end{cbcode}
 A complete \code{D} has one shared \code{A} subobject. A virtual call through that subobject selects \code{D::value}. Omitting leading \code{override} from the overriding declaration is ill-formed; repetition of \code{virtual} is unnecessary.
-=======
-    virtual fn value(this) -> i32 override { return 2; }
-}
-class C : public virtual A {}
-class D final : public B, public C {
-    virtual fn value(this) -> i32 override final { return 3; }
-}
-\end{cbcode}
-A complete \code{D} has one shared \code{A} subobject. A virtual call through that subobject selects \code{D::value}. Omitting either specifier from the overriding declaration is ill-formed.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{example}
 
 
@@ -950,11 +746,7 @@ A complete \code{D} has one shared \code{A} subobject. A virtual call through th
 Member name lookup and redeclaration are governed by the rules of this specification. Remaining cases, including the open template-related redeclaration rules in \S\ref{sec:templates}, remain to be specified; C++ interoperability is a design objective, not a normative fallback to C++ rules. Overload resolution is governed by \S\ref{sec:conversions} and \S\ref{sec:templates}; any aspect those clauses do not specify remains open and is not supplied automatically by C++ rules. Functions with the same name may form distinct overloads when their parameter lists differ. Explicit constraints may distinguish candidates during overload resolution as specified in \S\ref{sec:templates}. Constraint equivalence and its effect on declaration identity are specified in \S\ref{sec:templates}. A declaration classified there as a redeclaration shall satisfy the applicable redeclaration rules. A declaration classified there as a distinct overload is governed by the applicable declaration and overload rules.
 
 \provision
-<<<<<<< HEAD
 A constant expression is an expression whose evaluation under the compile-time rules establishes the required value. Qualified names denoting visible ordinary compile-time constants, including the integer limits, may be used. No primitive-member privilege is implied.
-=======
-For this language version, a constant expression is an integer literal, a character literal, a direct integer primitive meta value, or a qualified name that denotes an integer primitive type’s built-in \code{min} or \code{max} value after alias resolution and template argument substitution. String literals and other expressions are not constant expressions. This initial set may be extended in a later revision.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \section{Statements}\label{sec:statements}
 
@@ -965,12 +757,8 @@ For this language version, a constant expression is an integer literal, a charac
 statement = unlabeled statement | case label, statement;
 unlabeled statement = compound statement | discard statement | abandon statement | return statement |
     raise statement | yield statement | conditional statement | iteration statement |
-<<<<<<< HEAD
     selection statement | jump statement | expression statement | scope block statement | declaration statement | meta conditional | meta iteration | suppressed expression statement;
 scope block statement = scope block expression, [";"];
-=======
-    selection statement | jump statement | expression statement | declaration statement;
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 compound statement = "{", {statement}, "}";
 conditional statement = "if", "(", expression, ")", statement, ["else", statement];
 iteration statement = "while", "(", expression, ")", statement |
@@ -981,20 +769,12 @@ selection statement = "switch", "(", expression, ")", statement;
 case label = "case", constant expression, ":" | "default", ":";
 jump statement = "break", ";" | "continue", ";" | "fallthrough", ";";
 expression statement = [expression], ";";
-<<<<<<< HEAD
 declaration statement = variable declaration | shared block declaration | local type declaration;
 local type declaration = class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
 \end{grammarcode}
 
 \provision
 A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) after removing any enclosing parentheses, an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, assignment, or compound assignment may have a non-\code{void} type; (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}; or (3) after removing any enclosing parentheses, the expression is a direct new-expression or a standalone relocation expression beginning with \code{$}. In each exception, the expression result is discarded as if by an explicit \code{discard} statement. Discarding a new-expression result does not end the constructed object's lifetime or release its supplied storage. Discarding a relocation expression ends its temporary-reference lifetime and discharges its destruction responsibility according to the ordinary full-expression rules, without itself selecting a move constructor for a directly named complete object. The permission for a discard-marked function does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. An assignment, marked call, or new-expression nested inside a larger expression does not grant permission to discard that larger expression.
-=======
-declaration statement = ["shared"], variable declaration;
-\end{grammarcode}
-
-\provision
-A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) after removing any enclosing parentheses, an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, assignment, or compound assignment may have a non-\code{void} type; (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}; or (3) after removing any enclosing parentheses, the expression is a direct new-expression. In each exception, the expression result is discarded as if by an explicit \code{discard} statement. Discarding a new-expression result does not end the constructed object's lifetime or release its supplied storage. The permission for a discard-marked function does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. An assignment, marked call, or new-expression nested inside a larger expression does not grant permission to discard that larger expression.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 If the corresponding operation is well-formed for \code{i}, each of \code{++i;}, \code{i++;}, \texttt{-\kern0pt-i;}, and \texttt{i-\kern0pt-;} is permitted even if the operation produces a value.
@@ -1002,11 +782,7 @@ Assignment and compound-assignment expression statements such as \code{i = 4;} a
 \end{example}
 
 \provision
-<<<<<<< HEAD
 A declaration statement within block scope may be a variable declaration or local type declaration as specified in \S\ref{sec:local-types}. A local declaration shall not be exported.
-=======
-In this language version, a declaration statement within block scope shall be a variable declaration. A type declaration is not permitted as a block-scope statement.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 An \code{if} condition is evaluated once and shall have type \code{bool}. The then-statement executes when its value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}.
@@ -1041,24 +817,6 @@ Assuming an integer selector and a function with a valueless return, each case e
 
 \provision
 A switch \code{case} or \code{default} label shall appear within a switch body. A switch label belongs to the nearest enclosing switch, so labels inside a nested switch belong to that nested switch. The result-dispatch labels specified in \S\ref{sec:result-dispatch} are distinct labels and belong to their dispatch expression.
-<<<<<<< HEAD
-=======
-
-\provision
-The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A \code{fallthrough} statement shall occur within a case or default of the nearest enclosing switch and shall have a following label belonging to that switch. It transfers control to that label in source order without reevaluating the selector. Scope exit follows \S\ref{sec:scope-exit}; the initialization-bypass restriction applies to this transfer as well. A condition used by \code{while}, \code{do}, or \code{for} shall have type \code{bool}.
-
-
-\subsection{Static Reachability}\label{sec:static-reachability}
-
-\provision
-A point is statically reachable if a control-flow path reaches it from the entry of the enclosing function or, for an initializer outside a function definition, from the start of evaluation of that initializer. These paths follow the evaluation order, sequencing, and transfers of control specified for each construct, using the possible outcomes of condition and selector tests specified in this clause.
-
-\provision
-An \code{if} or loop condition is known if it consists of \code{true} or \code{false}, optionally enclosed in any number of parentheses. An omitted \code{for} condition is known and true. When a known condition is tested, only the outcome corresponding to its value is possible. When any other \code{if} or loop condition is tested, both outcomes are possible. A loop whose condition is known and true cannot complete by testing its condition; normal continuation immediately after the loop requires a reachable \code{break} that exits that loop. Other explicit transfers follow their own rules.
-
-\provision
-A switch selector is known if it consists of an integer or character literal, an integer primitive meta value, or a qualified name that denotes such a value after alias resolution and template argument substitution, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by a reachable explicit \code{fallthrough} targeting that label. Normal completion of a case or default is checked as an ill-formed path, not as a control-flow edge to the next label or to the point after the switch.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 The \code{break} statement exits the nearest enclosing loop or switch. The \code{continue} statement proceeds to the next iteration of the nearest enclosing loop. Either statement is ill-formed if no such enclosing construct exists. A \code{fallthrough} statement shall occur within a case or default of the nearest enclosing switch and shall have a following label belonging to that switch. It transfers control to that label in source order without reevaluating the selector. Scope exit follows \S\ref{sec:scope-exit}; the initialization-bypass restriction applies to this transfer as well. A condition used by \code{while}, \code{do}, or \code{for} shall have type \code{bool}.
@@ -1085,11 +843,7 @@ A function that always raises returns control through its raised channel; this i
 An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.
 
 \provision
-<<<<<<< HEAD
 Within each scope being exited, automatic destruction of objects subject to scope-exit cleanup shall occur in reverse order of establishment of the bindings that currently bear destruction responsibility, irrespective of the construction order of their designated objects. A binding whose responsibility has been transferred or discharged does not cause destruction. Required destruction shall complete before execution continues at the destination of the transfer. Objects with program or thread storage duration are not destroyed merely because the declaring block is exited (\S\ref{sec:program-storage}).
-=======
-Within each scope being exited, automatic destruction shall occur in reverse order of establishment of the bindings that currently bear destruction responsibility, irrespective of the construction order of their designated objects. A binding whose responsibility has been transferred or discharged does not cause destruction. Required destruction shall complete before execution continues at the destination of the transfer.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A transfer that delivers a result, including return, raise, or yield, shall evaluate its operand and establish the result or failure value before the applicable scope-exit cleanup. This ordering also applies to temporaries whose scope ends with the transfer. Destruction and responsibility are governed by \S\ref{sec:destruction} and \S\ref{sec:destruction-responsibility}.
@@ -1126,11 +880,7 @@ abandon statement = "abandon", expression, ";";
 An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.
 
 \provision
-<<<<<<< HEAD
 The statement consumes the reference and discharges its destruction responsibility. It ends the lifetime and occupancy of the designated object and recursively of its remaining live subobjects without invoking any destructor or clearing their storage. Subobjects whose lifetimes have already ended are not ended again. Independently constructed complete objects nested by storage provision are not subobjects and are unaffected. For arrays and class objects, no remaining live element or member survives abandonment of its containing object. Move any required subobject to independent storage before abandonment. Abandonment is permitted even if it omits resource release; resource correctness remains the programmer's responsibility.
-=======
-The statement consumes the reference and discharges its destruction responsibility. It ends the lifetime and occupancy of the designated object and recursively of its remaining live subobjects without invoking any destructor or clearing their storage. Subobjects whose lifetimes have already ended are not ended again. Independently constructed complete objects nested by storage provision are not subobjects and are unaffected.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 Abandonment does not release storage or extend its duration. Construction and reuse remain subject to the storage-availability requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}. Pointers and ordinary references to objects whose lifetimes end are invalidated.
@@ -1166,39 +916,22 @@ return statement = "return", [expression], ";";
 A return statement transfers control from the enclosing function to its caller. It establishes the function result before exit processing (\S\ref{sec:scope-exit}).
 
 \provision
-<<<<<<< HEAD
 A function that declares alternative return types shall return an expression whose type selects one of those alternatives. If the expression yields a temporary reference, the designated object type selects an object-valued alternative of that type; the temporary-reference type is not an alternative. The selected alternative is initialized according to the ordinary object initialization and move-construction rules. An ordinary result alternative may also be returned by abbreviated result dispatch without an explicit return statement. A raised failure remains in the separate failure outcome set under \S\ref{sec:constructor-failures}. Function-result dispatch remains specified in \S\ref{sec:result-dispatch}.
-=======
-A function that declares alternative return types shall return an expression whose type selects one of those alternatives. If the expression yields a temporary reference, the designated object type selects an object-valued alternative of that type; the temporary-reference type is not an alternative. The selected alternative is initialized according to the ordinary object initialization and move-construction rules. Constructor-failure propagation to a matching function return type or alternative without an explicit return statement is specified in \S\ref{sec:constructor-failures}. Function-result dispatch remains specified in \S\ref{sec:result-dispatch}.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 If a function declares \code{void} as an alternative type, a return statement without an operand selects that alternative. In a function with a single \code{void} return type, it completes the function without a value.
 
 \provision
-<<<<<<< HEAD
 If a return operand is an integer meta expression and its mathematical value is representable by more than one integer alternative in the enclosing function’s return form, the return statement is ambiguous and ill-formed. An explicit conversion can give the operand the type of the intended alternative.
-=======
-If a return operand consists of an integer literal, optionally enclosed in any number of parentheses, and its mathematical value is representable by more than one integer alternative in the enclosing function’s return form, the return statement is ambiguous and ill-formed. An explicit conversion can give the operand the type of the intended alternative.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 In a function returning \code{i16 | i32}, \code{return 1;} is ambiguous. The form \code{return (i16)1;} selects \code{i16}.
 \end{example}
-<<<<<<< HEAD
 
 \provision
 A function with an ordinary return type returns the result of its operand, if present, according to that type. In a return operand, \code{return foo;} expresses ordinary access, whereas \code{return @foo;} requests mutable access without removing constness. Exact enforcement of this distinction remains open below. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
 
 \provision
 A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A reachable normal completion contributes \code{void} when the return form contains \code{var}. A function with a resolved return form containing no \code{void} result is ill-formed if the end of its body is reachable under \S\ref{sec:static-reachability}. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
-=======
-
-\provision
-A function with an ordinary return type returns the result of its operand, if present, according to that type. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
-
-\provision
-A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A function whose return form contains no \code{void} result is ill-formed if the end of its body is reachable under \S\ref{sec:static-reachability}. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
@@ -1241,21 +974,13 @@ raise statement = "raise", expression, ";";
 \end{grammarcode}
 
 \provision
-<<<<<<< HEAD
 A raise statement shall occur in a constructor or in an ordinary function body, subject to the applicable failure interface. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match an explicitly listed type or be included by \code{var} inference in the enclosing function's failure declaration; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
-=======
-A raise statement shall occur in a constructor that is not a move constructor or in an ordinary function body. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match a type in the enclosing function's declared direct failure list; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 The payload is initialized as an object of its selected type under the ordinary object-initialization rules before cleanup that would invalidate its source. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}; if the program intends to move from it, it shall write a relocation expression such as \code{raise $error;}. When the operand is a temporary reference, move construction initializes the payload and consumes that reference. When the operand produces a value, the payload is initialized directly where ordinary initialization permits. A constructor failure while initializing the payload is handled or propagated from the payload-initialization construction site; the original failure is not established, and no partial payload escapes.
 
 \provision
-<<<<<<< HEAD
 An established raised failure conveys an ordinary value, with its lifetime and destruction responsibility governed by the ordinary object rules; the semantic transport preserves the designation and does not prescribe a physical reference representation. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Propagation is governed by \S\ref{sec:constructor-failures}. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If control explicitly leaves a handler without transferring the payload, its internal reference expires under the full-expression cleanup rules.
-=======
-An established raised failure carries its payload in an internal temporary reference that bears destruction responsibility. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Propagation is governed by \S\ref{sec:constructor-failures}. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If control explicitly leaves a handler without transferring the payload, its internal reference expires under the full-expression cleanup rules.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}
@@ -1271,11 +996,7 @@ class string_builder {
     }
 }
 \end{cbcode}
-<<<<<<< HEAD
 Assume \code{allocation_failure} and \code{overflow} are visible object types. The bindings designate alternatives of the ordinary function result. Relocation of either binding transfers the tagged-union payload's destruction responsibility to a temporary reference; \code{raise} then move-initializes the constructor-failure payload from that reference. This follows the ordinary payload relocation and temporary-reference raise rules for either channel.
-=======
-Assume \code{allocation_failure} and \code{overflow} are visible object types. The bindings designate alternatives of the ordinary function result. Relocation of either binding transfers the tagged-union payload's destruction responsibility to a temporary reference; \code{raise} then move-initializes the constructor-failure payload from that reference. This follows the tagged-union payload relocation and temporary-reference raise rules. It is distinct from moving a constructor-failure payload out of a borrowed failure-dispatch binding, which remains open.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{example}
 
 \begin{example}
@@ -1296,7 +1017,6 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 In a constructor, after establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation follows \S\ref{sec:constructor-failures}.
 
 \provision
-<<<<<<< HEAD
 A function's effective failure set includes its explicitly listed failure types and any failures included by the existing subobject-construction rules. If the failure declaration contains \code{var}, the set also includes every payload type of an explicit \code{raise} and every failure outcome that can propagate from a call or construction to the enclosing function's caller under \S\ref{sec:constructor-failures}. A propagated payload retains its semantic type. A failure handled at its call or construction site does not contribute through that site, but a failure produced or propagated by a handler contributes under the same rules. Merely producing or consuming an ordinary return alternative does not contribute to the failure set.
 
 \provision
@@ -1320,12 +1040,6 @@ The effective failure set of \code{forward} is \code{i32 | bool}. The effective 
 
 \begin{openitem}
 The representation of effective failure sets in interfaces imported from other targets remains to be specified. Ordinary object-valued use of a case binding follows the same copy, move, access and lifetime rules as any other corresponding designation. A failure payload has no failure-specific ownership restriction; explicit lifetime transfers follow the ordinary relocation rules.
-=======
-A function’s failure set is exactly its explicitly listed failure types, augmented by the distinct payload types of explicit \code{raise} statements when its declaration ends in \code{| var}. A failure outcome from a call or construction does not become a failure of the enclosing function unless the body handles it and explicitly raises a payload. Repeated occurrences of one type identify one failure type. A function without \code{| var} shall explicitly list every type it raises.
-
-\begin{openitem}
-The representation of effective failure sets in interfaces imported from other targets remains to be specified. Explicitly moving a failure payload out of a borrowed case binding remains to be specified; an ordinary object-valued use of that binding follows the ordinary initialization rules.
->>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{openitem}
 
 
