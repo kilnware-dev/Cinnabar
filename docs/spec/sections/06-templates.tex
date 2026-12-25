@@ -3,13 +3,21 @@
 \subsection{Template Declarations}
 
 \provision
+<<<<<<< HEAD
 A qualified function declaration may be preceded by a template head. Explicit specialization of a function uses the empty template head and a specialization name with corresponding template arguments where needed. The qualified function declaration rules in \S\ref{sec:qualified-function-definitions} determine whether the head parameterizes the function or the class-template qualifier.
+=======
+A qualified function declaration may be preceded by a template head. The qualified function declaration rules in \S\ref{sec:qualified-function-definitions} determine whether the head parameterizes the function or the class-template qualifier.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A template declaration introduces a parameterized declaration. Its template parameters are declared in a template head preceding the declaration to which they apply. Any permitted leading declaration specifier, including \code{export}, precedes the template head; a \code{requires} clause follows the head.
 
 \begin{grammarcode}
+<<<<<<< HEAD
 template head = "template", "<", [template parameter list], ">";
+=======
+template head = "template", "<", template parameter list, ">";
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 template parameter list = template parameter, {",", template parameter};
 template parameter = type parameter | value parameter;
 type parameter = "typename", ["..."], identifier, ["=", type];
@@ -17,7 +25,11 @@ value parameter = type, ["..."], identifier, ["=", assignment expression];
 \end{grammarcode}
 \provision
 
+<<<<<<< HEAD
 A template head may precede a function, constructor, operator, class, or type alias declaration. Constructor and operator templates use ordinary template deduction and overload selection with their corresponding invocation syntax. A concept declaration may also begin with a template head. A variable template is not specified in this language version. An empty template head shall declare an explicit specialization, not a primary template. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
+=======
+A template head may precede a function declaration, class declaration, or type alias declaration. A concept declaration may also begin with a template head. A variable template is not specified in this language version. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A function without free template parameters has a fixed signature and does not acquire template parameters through call conversions. Fixed and generic functions use the same argument matching, conversion-ranking, overload-selection, and function-body validity rules. Template argument deduction does not alter the implicit conversion rules.
@@ -42,7 +54,11 @@ fn add(type_t a, type_t b) -> type_t {
 \subsubsection{Type Parameters}
 
 \provision
+<<<<<<< HEAD
 A bare identifier is not a type parameter declaration. A type parameter is introduced by the keyword \code{typename} followed by an identifier, with an optional pack marker and default type as specified by the template-parameter grammar. It denotes the type supplied as its corresponding template argument. Within a specialization, a type parameter may be used wherever its substituted type is permitted.
+=======
+A type parameter is introduced by the keyword \code{typename} followed by an identifier, with an optional pack marker and default type as specified by the template-parameter grammar. It denotes the type supplied as its corresponding template argument. Within a specialization, a type parameter may be used wherever its substituted type is permitted.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}
@@ -90,7 +106,11 @@ The permitted types of value parameters, compile-time evaluation requirements, a
 \subsection{Template Arguments and Specializations}
 
 \provision
+<<<<<<< HEAD
 A template specialization is an entity obtained by substituting template arguments for the parameters of a template declaration. An empty head \code{template<>} introduces an explicit specialization, not a new primary template. A function specialization names its primary template and supplies or deduces its complete argument list; it shall match the instantiated signature, and its declaration shall be visible before the use requiring its definition. Function template partial specialization is not permitted; overloads and constraints provide the ordinary alternatives. An explicit template argument list follows the name of the template and is enclosed in angle brackets; it may be empty.
+=======
+A template specialization is an entity obtained by substituting template arguments for the parameters of a template declaration. An explicit template argument list follows the name of the template and is enclosed in angle brackets; it may be empty.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{grammarcode}
 template argument list = "<", [template argument, {",", template argument}], ">";
@@ -172,7 +192,11 @@ The two variable declarations name distinct specializations of \code{vector}.
 \subsection{Class Template Specialization Declarations}
 
 \provision
+<<<<<<< HEAD
 A class declaration with a template argument list following its name declares a specialization of a previously declared primary class template in the same declaration space. A nonempty template head declares a partial specialization; an empty template head declares an explicit specialization. The argument list shall supply one pattern for each primary parameter, of the corresponding kind. Each parameter of a partial specialization shall be deducible from its argument patterns. Packs in specialization heads and patterns follow the pack expansion rules; defaults are supplied by the primary template, not the specialization. A specialization does not introduce a separate class name or a separate identity for the same resolved primary arguments.
+=======
+A class declaration with a template argument list following its name declares a specialization of a previously declared primary class template in the same declaration space. A nonempty template head declares a partial specialization; an empty template head declares an explicit specialization. The argument list shall supply one pattern for each primary parameter, of the corresponding kind. Each parameter of a partial specialization shall be deducible from its argument patterns. Defaults and packs in specialization heads and patterns remain unspecified. A specialization does not introduce a separate class name or a separate identity for the same resolved primary arguments.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \begin{example}
 \begin{cbcode}
@@ -335,7 +359,11 @@ using default_vector = vector<element_t, allocator<element_t> >;
 \end{cbcode}
 \end{example}
 
+<<<<<<< HEAD
 \subsection{Concept Declarations}\label{sec:concepts}
+=======
+\subsection{Concept Declarations}
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A concept declares semantic requirements, optionally over template parameters. A concept is not a type, runtime object, or implementation of an operation. Satisfaction does not require explicit association between a type and the concept.
@@ -382,9 +410,12 @@ A type need not name a concept it satisfies. An operation requirement may be sat
 After substituting the concept arguments, a declared operation satisfies a requirement only if it is accessible in the applicable lookup environment and its parameter types and return form match those specified by the requirement. Matching compares semantic types. For a member function requirement, compare ordinary parameters separately from the receiver; the explicit object parameter is checked by the receiver rule below. A parameter's mutable-access requirement shall also match. Concept matching does not perform implicit conversions. A built-in operation may satisfy a requirement only when its specified operand and result types match the requirement.
 
 \provision
+<<<<<<< HEAD
 A failure declaration in an operation requirement describes the permitted effective failure set of the matching operation. Without \code{var}, the effective failure set shall match the explicitly listed types, or be empty if the requirement has no failure declaration. With \code{var}, the explicitly listed types, if any, shall be present, and additional failure types are permitted. A requirement consisting of \code{! var} therefore accepts any effective failure set, including the empty set. This applies also to construction requirements. No body is inferred or executed by checking a requirement, and satisfaction does not change the selected operation's actual failure interface.
 
 \provision
+=======
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 An ordinary function requirement (other than a construction requirement) whose qualified name designates a type-qualified operation shall specify whether it requires a static or instance function through the presence or absence of an explicit object parameter. Without an explicit object parameter, the matching declaration shall be a static member function or a visible type-associated static function targeted at the substituted type, and shall not declare an explicit object parameter. With \code{this}, it shall be an instance member function whose receiver does not require mutable access. With \code{mut this}, it shall be an instance member function whose receiver requires mutable access. A type-associated static function cannot satisfy either instance requirement. The explicit object parameter shall precede all ordinary parameters and is checked separately from them; ordinary parameter types, return form, and mutable-access requirements shall match exactly under the preceding rules. This applies uniformly to concrete and dependent type qualifiers; substitution does not introduce an implicit receiver. A requirement qualified by a namespace, or an unqualified free-function requirement, shall not declare an explicit object parameter. A generic operation candidate is deduced from the required ordinary parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
 
 \provision
@@ -590,7 +621,11 @@ meta body = "{", { ? construct permitted at the enclosing position ? }, "}";
 \end{grammarcode}
 
 \provision
+<<<<<<< HEAD
 A meta conditional selects exactly one body, or none if no condition succeeds and no else body exists. A condition shall be a satisfied constraint or a compile-time boolean expression. All bodies shall be syntactically valid; only the selected body participates in lookup, instantiation, source registration, result inference and code generation. At block scope the selected body contains statements; unselected return and raise statements do not contribute to any inferred interface. At source scope, unconditional dependencies and target declarations shall be available before evaluating conditional dependencies. A dependency condition shall not depend on declarations introduced by its own selection, directly or indirectly. Such cycles are ill-formed.
+=======
+A meta conditional selects exactly one body, or none if no condition succeeds and no else body exists. A condition shall be a satisfied constraint or a compile-time boolean expression. Both bodies shall be syntactically valid; only the selected body participates in lookup, instantiation, source registration and code generation. At source scope, unconditional dependencies and target declarations shall be available before evaluating conditional dependencies. A dependency condition shall not depend on declarations introduced by its own selection, directly or indirectly. Such cycles are ill-formed.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 A meta iteration over a type parameter pack expands its body once per element in pack order. Each expansion binds the identifier to the corresponding semantic type, with no runtime storage. An empty pack produces no expansion. Each expansion has its own local bindings; declarations introduced into an enclosing declaration space obey ordinary collision rules. Meta constructs do not introduce runtime control flow.
@@ -614,7 +649,11 @@ Deduction for value template parameters and packs, deduction when a class templa
 \end{openitem}
 
 \begin{openitem}
+<<<<<<< HEAD
 The remaining pack-expansion grammar, parameter-pack placement and defaults, function parameter packs, and simultaneous expansion rules remain open. Partial function specialization declarations are not supported; variable templates remain unspecified. Where such declarations permit a specifier such as \code{implicit}, that specifier precedes the template head.
+=======
+The remaining pack-expansion grammar, parameter-pack placement and defaults, function parameter packs, and simultaneous expansion rules remain open. Explicit and partial function specialization declarations, variable templates, and template heads on constructor and operator declarations remain to be specified. Where such declarations permit a specifier such as \code{implicit}, that specifier precedes the template head.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{openitem}
 
 \begin{openitem}

@@ -129,6 +129,7 @@ The current callable construction forms always inject a stop token; general argu
 \provision
 The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary qualified constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
 
+<<<<<<< HEAD
 \provision
 The integer-limit declarations are exposed by \code{std::limits} and its aggregate \code{std} interface. Their visibility is established through the ordinary import rules.
 
@@ -138,4 +139,12 @@ meta const i32 i32::min = -2147483648;
 meta const i32 i32::max = 2147483647;
 \end{cbcode}
 These declarations illustrate the ordinary mechanism; the literal values are evaluated under the meta-expression rules and contextually converted to the declared type.
+=======
+\begin{example}
+\begin{cbcode}
+const meta i32 i32::min = -2147483648;
+const meta i32 i32::max = 2147483647;
+\end{cbcode}
+These declarations illustrate the ordinary mechanism; the literal typing and compile-time evaluation rules remain subject to their open items.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 \end{example}

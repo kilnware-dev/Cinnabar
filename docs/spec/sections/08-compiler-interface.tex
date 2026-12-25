@@ -19,7 +19,11 @@ suppressed expression statement = warning suppression, {warning suppression}, ex
 \end{grammarcode}
 
 \provision
+<<<<<<< HEAD
 A warning suppression preceding a nonempty expression statement suppresses warnings with the designated warning identifier whose primary source position is within that expression statement, including its nested expressions and scope blocks. It does not suppress diagnostics whose primary source position is inside another declaration merely because that declaration is instantiated or called by the expression. Suppression does not introduce a scope or affect the evaluation, type, lifetime, or destruction responsibility of any object.
+=======
+A warning suppression preceding a nonempty expression statement suppresses warnings with the designated warning identifier whose primary source position is within that expression statement, including its nested expressions and associated blocks. It does not suppress diagnostics whose primary source position is inside another declaration merely because that declaration is instantiated or called by the expression. Suppression does not introduce a scope or affect the evaluation, type, lifetime, or destruction responsibility of any object.
+>>>>>>> 9efc24943f92353337464f1cbf2850b834470630
 
 \provision
 Warning identifiers are implementation-defined and shall be documented. An unrecognized warning identifier, or an identifier that identifies an error rather than a warning, makes the program ill-formed. A warning suppression shall not suppress a required diagnostic of an ill-formed program, change the classification of an execution requirement, or affect code generation.
