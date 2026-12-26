@@ -12,8 +12,8 @@ A template declaration introduces a parameterized declaration. Its template para
 template head = "template", "<", [template parameter list], ">";
 template parameter list = template parameter, {",", template parameter};
 template parameter = type parameter | value parameter;
-type parameter = "typename", ["..."], identifier, ["=", type];
-value parameter = type, ["..."], identifier, ["=", assignment expression];
+type parameter = "typename", (identifier, ["=", type] | "...", identifier);
+value parameter = type, (identifier, ["=", assignment expression] | "...", identifier);
 \end{grammarcode}
 \provision
 
@@ -94,8 +94,8 @@ A template specialization is an entity obtained by substituting template argumen
 
 \begin{grammarcode}
 template argument list = "<", [template argument, {",", template argument}], ">";
-template argument = type | assignment expression | pack expansion;
-pack expansion = template parameter pack name, "...";
+template argument = type | assignment expression | template argument expansion;
+template argument expansion = (type | assignment expression), "...";
 \end{grammarcode}
 
 \provision
@@ -113,13 +113,13 @@ The first declaration closes two nested template argument lists. In the second, 
 Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion.
 
 \provision
-For a function template candidate, explicitly supplied template arguments bind the corresponding leading template parameters before deduction. Deduction uses each function parameter and corresponding function argument whose type is independently determined, and compares their types before implicit conversions. A deduction failure makes the candidate nonviable.
+For a function template candidate, explicitly supplied template arguments bind the corresponding leading template parameters before deduction. When an explicitly supplied argument reaches a template parameter pack, the remaining explicit template arguments bind successive elements of that pack; parameters following that pack are deduced or defaulted. Deduction uses each function parameter and corresponding function argument whose type is independently determined, and compares their types before implicit conversions. A deduction failure makes the candidate nonviable.
 
 \provision
 Before deduction, the type template parameters not supplied explicitly shall be identified. For each function parameter and corresponding independently typed argument, only a supported type pattern containing an occurrence of one of those unbound parameters participates in deduction. All such occurrences are examined before any agreement between deductions is checked. An explicitly supplied template parameter and every fixed or non-deduced part of a pattern supply no deduction; those parts remain subject to ordinary argument matching after substitution.
 
 \provision
-In this language version, a supported deducible type pattern is an undetermined type parameter used as a complete type, a pointer to a supported deducible type pattern, or a class-template specialization pattern containing an unbound type parameter in a corresponding type argument. An undetermined type parameter used as a complete type is deduced as the corresponding argument's semantic type. Pointer patterns are matched recursively against pointer argument types. For a class-template specialization pattern, structural matching requires the argument type and the pattern to designate specializations of the same primary class template after alias resolution; corresponding type-template arguments are matched recursively. Value-template argument positions supply no deductions. A mismatch in a pattern containing an eligible unbound parameter makes the candidate nonviable. A pattern with no eligible unbound parameter is checked only by ordinary argument matching after substitution.
+In this language version, a supported deducible type pattern is an undetermined type parameter used as a complete type, a pointer to a supported deducible type pattern, or a class-template specialization pattern containing an unbound type parameter in a corresponding type argument. An undetermined type parameter used as a complete type is deduced as the corresponding argument's semantic type. Pointer patterns are matched recursively against pointer argument types. For a class-template specialization pattern, structural matching requires the argument type and the pattern to designate specializations of the same primary class template after alias resolution; corresponding type-template arguments are matched recursively. Value-template argument positions supply no deductions except for the direct value-pack expansion described in \S\ref{sec:pack-expansion}. A mismatch in a pattern containing an eligible unbound parameter makes the candidate nonviable. A pattern with no eligible unbound parameter is checked only by ordinary argument matching after substitution.
 
 \provision
 All deductions of the same template parameter shall produce the same semantic type. Conflicting deductions make the candidate nonviable; the implementation shall not form a common type to reconcile them. After deduction, defaults are applied to parameters that remain unbound. A required parameter that remains unbound makes the candidate nonviable. After substitution, ordinary argument matching checks the complete parameter type, and implicit conversions shall not alter a deduction.
@@ -172,7 +172,7 @@ The two variable declarations name distinct specializations of \code{vector}.
 \subsection{Class Template Specialization Declarations}
 
 \provision
-A class declaration with a template argument list following its name declares a specialization of a previously declared primary class template in the same declaration space. A nonempty template head declares a partial specialization; an empty template head declares an explicit specialization. The argument list shall supply one pattern for each primary parameter, of the corresponding kind. Each parameter of a partial specialization shall be deducible from its argument patterns. Packs in specialization heads and patterns follow the pack expansion rules; defaults are supplied by the primary template, not the specialization. A specialization does not introduce a separate class name or a separate identity for the same resolved primary arguments.
+A class declaration with a template argument list following its name declares a specialization of a previously declared primary class template in the same declaration space. A nonempty template head declares a partial specialization; an empty template head declares an explicit specialization. The argument list shall match the primary parameter list after accounting for any primary parameter pack and any pattern expansion, of the corresponding argument kind. Each parameter of a partial specialization shall be deducible from its argument patterns. Packs in specialization heads and patterns follow the pack expansion rules; defaults are supplied by the primary template, not the specialization. A specialization does not introduce a separate class name or a separate identity for the same resolved primary arguments.
 
 \begin{example}
 \begin{cbcode}
@@ -200,7 +200,7 @@ Compatible redeclarations of a specialization shall have equivalent patterns and
 \subsection{Default Template Arguments}
 
 \provision
-A template parameter may declare a default template argument following the \code{=} token. When an argument is neither explicitly supplied nor otherwise determined under the applicable deduction rules, its declared default argument shall be used, if present. A default template argument may depend on preceding template parameters.
+A template parameter other than a parameter pack may declare a default template argument following the \code{=} token. When an argument is neither explicitly supplied nor otherwise determined under the applicable deduction rules, its declared default argument shall be used, if present. A default template argument may depend on preceding template parameters.
 
 \begin{example}
 \begin{cbcode}
@@ -238,7 +238,7 @@ The objects \code{a}, \code{b}, and \code{c} have the same type. The object \cod
 \subsection{Template Parameter Packs}
 
 \provision
-A template parameter containing the token \code{...} immediately before its identifier declares a template parameter pack. A pack represents an ordered sequence of zero or more template arguments. A type parameter pack contains types; a value parameter pack contains compile-time values satisfying its declared parameter type. A pack is a compile-time entity, not a runtime object, and occupies no storage.
+A template parameter containing the token \code{...} immediately before its identifier declares a template parameter pack. A template parameter pack shall not have a default argument. In a primary class, alias or concept template, a template parameter pack shall be last in the template parameter list. In a function template (including a constructor or operator template), a pack may precede other template parameters only if each following parameter can be deduced from the function parameter types or has a default argument. In a partial specialization the parameters shall instead satisfy the deducibility requirements of that specialization; an expansion in its specialization argument list shall be last. A pack represents an ordered sequence of zero or more template arguments. A type parameter pack contains types; a value parameter pack contains compile-time values satisfying its declared parameter type. A pack is a compile-time entity, not a runtime object, and occupies no storage.
 
 \begin{example}
 \begin{cbcode}
@@ -281,10 +281,16 @@ tuple_pair<i32, f32> example;
 The member \code{first} has type \code{i32}, and the member \code{second} has type \code{f32}.
 \end{example}
 
-\subsubsection{Pack Expansion}
+\subsubsection{Pack Expansion}\label{sec:pack-expansion}
 
 \provision
-A pack expansion introduces the elements of a template parameter pack into a syntactic list. The supported form marks the pack name with \code{...}. The introduced elements retain their order, and expansion of an empty pack introduces no elements.
+A pack expansion consists of a pattern and the token \code{...}. The pattern is determined by the enclosing grammar production, with the ellipsis removed. It shall contain at least one unexpanded pack name. An occurrence belongs to the innermost expansion whose pattern contains it; a pack used as an operand of \texttt{\#countof}, as the pack in a pack index, or as the sequence of a meta iteration does not thereby constitute an unexpanded occurrence. Apart from those specified uses, an unexpanded pack name outside an expansion pattern is ill-formed.
+
+\provision
+All packs expanded by the same pattern shall have the same cardinality. Expansion produces one substituted instance of the entire pattern for each index, in increasing index order, replacing each expanded pack by its corresponding element. It does not form a Cartesian product. An empty expansion contributes no list elements or separators; enclosing parentheses, braces or angle brackets remain. In a base clause consisting only of empty expansions, the class has no direct bases. An empty expansion does not itself evaluate an expression or perform a conversion. Nested expansions are resolved independently; an outer expansion shall have an unexpanded occurrence not consumed by an inner expansion.
+
+\provision
+Expansion is permitted in template argument lists (type or value patterns), function parameter lists, call and construction argument lists, braced initializer lists, base clauses, base constructor initializer lists and operation-requirement parameter type lists, using their respective grammar productions. After expansion each generated element is subject to the ordinary rules of its context, including access markers, argument evaluation order, base uniqueness, initialization and overload matching. A pack of types may appear in a dependent type pattern, for example \code{T*...}; a value pack may appear in an assignment-expression pattern. This does not introduce fold expressions, template-template parameters, pack capture or expansion in arbitrary token sequences. A value parameter pack with a declared type pattern expanding an earlier pack has one corresponding declared type per element; its cardinality must match that earlier pack, and each argument must satisfy its corresponding type.
 
 \begin{example}[breakable=false]
 \begin{cbcode}
@@ -301,19 +307,17 @@ using forwarded_tuple = tuple<types_t...>;
 \subsubsection{Function Parameter Packs}
 
 \begin{grammarcode}
-function parameter pack = type, "...", identifier;
-function argument pack expansion = identifier, "...";
+function parameter pack = ["mut"], type, "...", identifier;
 \end{grammarcode}
 
 \provision
-A function parameter pack declares a sequence of ordinary parameters in the order of the associated type template parameter pack. The declared type shall depend on a type template parameter pack. A trailing parameter pack may match zero or more arguments after the preceding parameters have been matched. Template deduction binds the pack to the ordered sequence of corresponding argument types. Each expanded parameter participates independently in reference binding, explicit mutable access, conversion, construction and destruction. The pack itself does not designate a separate object or storage.
+A function parameter pack declares a sequence of ordinary parameters by expanding its declared type pattern. The pattern shall contain at least one unexpanded template parameter pack, and the declaration shall not have a default argument. Each expanded parameter participates independently in reference binding, explicit mutable access, conversion, construction and destruction. The parameter pack name denotes the ordered sequence of these parameter designations, not a separate object or storage. A function parameter pack is not an explicit object parameter.
 
 \provision
-Expansion of a function parameter pack in an argument list introduces the corresponding parameter designations in pack order. Expansion alone neither copies nor relocates an argument; each expanded designation is bound under the ordinary requirements of the selected operation. Expansion of an empty pack supplies no arguments.
+For a trailing function parameter pack, deduction matches each remaining independently typed argument against the pack's parameter type pattern, using the supported ordinary deduction patterns and binding the expanded template packs at the corresponding index. Explicitly supplied pack elements form a prefix, which is matched after substitution and may be extended by deduction. A non-trailing function parameter pack is a non-deduced context: its elements must be determined explicitly or by deduction from another context; deduction does not guess the division of call arguments. A template pack with no supplied or deduced elements is empty when it is a trailing template parameter pack. Inconsistent deductions of an element or cardinality make the candidate nonviable. An argument without an independently determined type cannot deduce a missing pack element, but may be converted when the element type is otherwise known. A class-template specialization pattern with a trailing template argument expansion matches the remaining resolved semantic template arguments in order after matching the preceding arguments. Each type expansion element is matched using the supported structural type patterns. A direct value-pack expansion matches the remaining value arguments of the corresponding parameter type and deduces the pack elements; arbitrary expressions involving a value pack are not inverted to deduce values. If an expansion in a template argument list is not last, that argument list is a non-deduced context. A pack index is also non-deduced. Deductions from independent contexts must agree in corresponding elements and cardinality. These rules do not establish general deduction of scalar value parameters or inversion of dependent expressions. After deduction and substitution the expanded ordinary parameter list is matched normally.
 
-\begin{openitem}
-Additional expansion patterns, simultaneous expansion of multiple packs, and non-trailing function parameter pack deduction remain to be specified. Defaults on parameter packs also remain to be specified.
-\end{openitem}
+\provision
+Expansion of a function parameter pack in an argument pattern substitutes its corresponding parameter designation at each position. The argument pattern may apply expressions or explicit argument markers to those designations. Expansion alone neither copies nor relocates an argument; each expanded expression is evaluated and bound under the ordinary requirements of the selected operation. Expansion of an empty pack supplies no arguments.
 
 \subsection{Template Aliases}
 
@@ -346,7 +350,12 @@ concept declaration = ["export"], [template head], "concept", identifier,
 inline concept requirement = "concept", "{", {concept requirement}, "}";
 concept requirement = operation requirement | type requirement;
 type requirement = "typename", type, ";";
-operation requirement = ? incomplete ? (* <???> *);
+operation requirement = "fn", requirement operation name, "(", [requirement parameter list], ")",
+    ["->", return form], [failure declaration], ";";
+requirement operation name = identifier | qualified function name | "operator", operator spelling;
+requirement parameter list = requirement parameter, {",", requirement parameter};
+requirement parameter = explicit object parameter | ["mut"], type, [identifier] |
+    ["mut"], type, "...";
 \end{grammarcode}
 
 \provision
@@ -610,11 +619,11 @@ For each target, the initial instantiation worklist contains every defined non-t
 
 At a use, overload and template candidate lookup considers only declarations visible at that source position. Deduction and explicit-constraint checking determine candidate eligibility before selection; explicit constraints are evaluated in the evaluation environment of their concept predicates. The selected declaration and its canonical arguments identify the instance request. Its body is then resolved in the declaration's definition lookup environment, which also governs further requests discovered while processing that body. A failure while validating the selected instance is diagnosed for that instance and does not cause overload resolution to select a different candidate. A candidate that is not visible at the use site cannot be selected or instantiated.
 
-Deduction for value template parameters and packs, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified.
+General value-template-parameter deduction beyond the supported patterns, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified.
 \end{openitem}
 
 \begin{openitem}
-The remaining pack-expansion grammar, parameter-pack placement and defaults, function parameter packs, and simultaneous expansion rules remain open. Partial function specialization declarations are not supported; variable templates remain unspecified. Where such declarations permit a specifier such as \code{implicit}, that specifier precedes the template head.
+Partial function specialization declarations are not supported; variable templates remain unspecified. Where such declarations permit a specifier such as \code{implicit}, that specifier precedes the template head.
 \end{openitem}
 
 \begin{openitem}

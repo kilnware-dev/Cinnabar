@@ -554,7 +554,7 @@ A proposed explicit primitive construction operation would establish an object's
 \end{openitem}
 
 \provision
-If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed subobjects for which the failing constructor is responsible, including virtual bases only for the most-derived constructor, that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. For a constructor other than a move constructor, an unhandled constructor failure raised while evaluating a member or array-element initializer, including a failure from constructing the member or element itself, cancels the enclosing construction and propagates the same typed payload automatically after this cleanup; the enclosing constructor need not raise the payload again. A move constructor shall handle any such failure within that move constructor, including its initializer list; an unhandled failure makes the move constructor ill-formed under \S\ref{sec:relocation-from-temporary-reference}.
+If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed subobjects for which the failing constructor is responsible, including virtual bases only for the most-derived constructor, that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. For any constructor, including a move constructor, an unhandled constructor failure raised while evaluating a base, member or array-element initializer, including a failure from constructing the subobject itself, cancels the enclosing construction and propagates the same typed payload through its compatible explicit or inferred failure interface after the required cleanup; the enclosing constructor need not raise the payload again. Failed move construction additionally discharges the relinquished source responsibility under \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
 After required cleanup, the failed object's occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Subsequent propagation is governed by \S\ref{sec:constructor-failures}. When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
@@ -949,7 +949,7 @@ The representation of the tag, the form of associated data, and the operations t
 \provision
 An enumeration type has named values called enumerators. An unscoped enumeration is declared with \code{enum} and introduces its enumerator names in the enclosing scope. A scoped enumeration is declared with \code{enum class} and introduces its enumerator names in the enumeration’s scope.
 
-\begin{openitem}
+\provision
 Every enumeration declaration, including a forward declaration, shall explicitly specify an underlying integer primitive type. The enumeration is a distinct nominal type with the size, alignment and value representation of its underlying type. Its representable values are the representable values of that type, not just its named enumerators. Boolean, character, floating-point, pointer, reference and qualified types are not permitted as underlying types.
 
 \provision
@@ -963,7 +963,6 @@ The explicit initializer is evaluated as an integer constant expression under th
 
 \begin{openitem}
 Additional forms of integer constant expression and detailed enumerator lookup and collision rules remain to be specified. Enumeration conversions are specified in the expression rules.
-\end{openitem}
 \end{openitem}
 
 \subsubsection{Classes}
@@ -1018,8 +1017,11 @@ additional type composition = ? incomplete ? (* <???> *);
 generic type arguments = template argument list;
 \end{grammarcode}
 
+\provision
+Generic type arguments are specified in \S\ref{sec:templates}. A bracket following an identifier denoting a type parameter pack selects a pack element; otherwise a bracket in a type specifier introduces an array suffix. Pointer suffixes and consecutive groups of array suffixes compose from left to right. A reference suffix designates the resulting type.
+
 \begin{openitem}
-Generic type arguments are specified in \S\ref{sec:templates}. A bracket following an identifier denoting a type parameter pack selects a pack element; otherwise a bracket in a type specifier introduces an array suffix. Pointer suffixes and consecutive groups of array suffixes compose from left to right. A reference suffix designates the resulting type. The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
 \provision
@@ -1059,6 +1061,9 @@ fn select(auto T& a, auto(a) T& b) -> auto(a) T& {
 If the first argument is immutable, either a mutable or immutable second argument can bind. If the first argument is mutable, the second shall permit mutable access.
 \end{example}
 
+\provision
+In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. Qualification of the designated type is distinct from this argument-access requirement; a mutable-pointee pointer does not by itself request mutable access to the pointer object.
+
 \begin{openitem}
-In an ordinary parameter declaration, \code{mut} marks the parameter as requiring mutable access to its argument; a call shall use \code{@} for that argument. The role and binding level of \code{mut} in composed types, including forms such as \code{mut T*}, \code{mut T&}, and nested pointers, remain to be specified.
+Additional composed qualifier forms, including the disambiguation of parameter access markers from type qualifiers in nested pointer and reference declarators, remain to be specified.
 \end{openitem}

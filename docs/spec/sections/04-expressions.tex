@@ -362,8 +362,11 @@ A built-in compound assignment applies its corresponding binary operator, includ
 \provision
 The distinct character types \code{char}, \code{wchar}, and \code{dchar} have widths of 8, 16, and 32 bits. Built-in arithmetic, including addition, subtraction, multiplication, division and remainder, bitwise operations including complement, mask, AND, OR and XOR, and shifts on matching character types use the corresponding unsigned integer semantics, including wrapping, while retaining the character type of the result. Comparisons produce Boolean results. The same-type operator and contextual meta-conversion rules do not introduce general implicit integer-to-character or character-to-integer conversions.
 
+\provision
+A same-type character mask or shift count may be obtained by an explicit conversion, for example \code{c & (char)mask} or \code{c << (char)count}. These forms use the converted operand values and retain the left character type. For a count explicitly converted to a character type, the shift-count validity rule applies to the converted unsigned value, not the pre-conversion value.
+
 \begin{openitem}
-Mixed-width character operations, mixed-character-type operations and any additional character/integer operand combinations beyond established contextual rules remain to be specified. No common promotion hierarchy is implied.
+Mixed-width character operations, mixed-character-type operations and character/integer operand combinations beyond established contextual rules remain to be specified. In particular, the integer shift rule permits an independently typed integer count, while the character rule explicitly covers matching character types. Whether an independently typed integer count is also accepted for a character left operand, and whether a typed integer mask or arithmetic operand may be used directly, are not settled by these provisions. The contextual integer-literal rules do not by themselves establish character context for a literal mask or count. No common promotion hierarchy is implied.
 \end{openitem}
 
 \subsection{Enumeration Conversions}
@@ -603,13 +606,13 @@ When a compound dispatch supplies an explicit result type \(T\), that type deter
 
 \begin{example}
 \begin{cbcode}
-mut char_t* storage = (mut char_t*)(
+mut char* storage = (mut char*)(
     malloc(bytes, alignment) ?? (mut void*) {
         case allocation_failure failure: return alloc_err(bytes, alignment) + failure;
     }
 );
 \end{cbcode}
-The explicit result type makes the dispatch expression produce \code{mut void*}. When \code{malloc} succeeds, its value initializes that result automatically. On allocation failure, the selected branch returns from the enclosing function, so it does not yield a dispatch result. The enclosing cast converts the successful result to \code{mut char_t*}.
+The explicit result type makes the dispatch expression produce \code{mut void*}. When \code{malloc} succeeds, its value initializes that result automatically. On allocation failure, the selected branch returns from the enclosing function, so it does not yield a dispatch result. The enclosing cast converts the successful result to \code{mut char*}.
 \end{example}
 
 \subsubsection{Abbreviated Form}
@@ -729,6 +732,9 @@ fn safe_read(array_view view) -> i32 {
 The overloaded subscript may raise \code{out_of_bounds}. The failure propagates through \code{read}, whose effective failure set includes that type, and \code{safe_read} handles it at the operator call site.
 \end{example}
 
+\provision
+On construction failure, no object is established and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. For a failed ordinary function call, its ordinary result is not established. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules.
+
 \begin{openitem}
-On construction failure, no object is established and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. For a failed ordinary function call, its ordinary result is not established. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules. Abbreviated dispatch for raised failures remains to be specified.
+Abbreviated dispatch for raised failures remains to be specified.
 \end{openitem}

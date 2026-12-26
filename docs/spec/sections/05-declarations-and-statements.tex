@@ -12,12 +12,13 @@ A declarator is the part of a declaration that specifies the declared name and i
 
 \begin{grammarcode}
 ordinary parameter = ["mut"], type, identifier, ["=", expression];
-parameter = ordinary parameter | explicit object parameter;
+parameter = ordinary parameter | function parameter pack | explicit object parameter;
 constant expression = assignment expression;
 array bound = constant expression | identifier;
 explicit object parameter = ["mut" | "auto"], "this";
 parameter list = [parameter, {",", parameter}];
-ordinary parameter list = [ordinary parameter, {",", ordinary parameter}];
+ordinary parameter list = [non-object parameter, {",", non-object parameter}];
+non-object parameter = ordinary parameter | function parameter pack;
 virtual declaration modifiers = "virtual" | "override" | "virtual", "override" | "override", "virtual";
 function declarator = [virtual declaration modifiers], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
 function declaration = [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
@@ -34,7 +35,7 @@ namespace name = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
 
 \provision
-An ordinary parameter may have a default argument expression. Parameters with defaults shall form a trailing sequence; a parameter pack and an explicit object parameter shall not have a default. When a call omits trailing arguments, each omitted parameter's default expression is evaluated at the call site in parameter order, after the explicitly written arguments, and is matched under the same conversion and mutable-access rules as an explicit argument. Default expressions are evaluated in the declaration context and may refer only to names available there. Defaults do not change function identity or overload ranking; a candidate is viable when every omitted parameter has a default. A redeclaration may add a default only where no visible prior declaration has one, and conflicting defaults are ill-formed.
+An ordinary parameter may have a default argument expression. Parameters with defaults shall form a trailing sequence of ordinary parameters, except that a function parameter pack may follow a defaulted parameter; a parameter pack and an explicit object parameter shall not have a default. After expansion each generated parameter has no default, but the template declaration is not invalid solely because a pack follows a defaulted parameter. Omission of an argument does not skip an earlier parameter to initialize a later one. When a call omits trailing arguments, each omitted parameter's default expression is evaluated at the call site in parameter order, after the explicitly written arguments, and is matched under the same conversion and mutable-access rules as an explicit argument. Default expressions are evaluated in the declaration context and may refer only to names available there. Defaults do not change function identity or overload ranking; a candidate is viable when every omitted parameter has a default. A redeclaration may add a default only where no visible prior declaration has one, and conflicting defaults are ill-formed.
 
 \begin{grammarcode}
 constructor declarator = ["implicit"], "fn", type name, "(", ordinary parameter list, ")", [constructor failure declaration];
@@ -44,7 +45,7 @@ constructor declaration = [template head], [requires clause],
 defaulted special member declaration = ["implicit"], "fn", type name,
     "(", ordinary parameter list, ")", "=", "default", ";";
 constructor initializer list = ":", member initializer, {",", member initializer};
-member initializer = base initializer | data member initializer;
+member initializer = base initializer, ["..."] | data member initializer;
 base initializer = type name, "(", [call argument list], ")";
 data member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
 constructor failure declaration = failure declaration;
@@ -63,13 +64,16 @@ typed variable declaration = type, init declarator, {",", init declarator}, ";";
 init declarator = identifier, [initializer];
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
 initializer = "=", assignment expression | "=", braced initializer |
-    "(", [call argument list], ")";
+    "(", [call argument list], ")", [result dispatch suffix];
 braced initializer = "{", [initializer list], "}";
 initializer list = initializer clause, {",", initializer clause};
-initializer clause = assignment expression | braced initializer;
+initializer clause = (assignment expression | braced initializer), ["..."];
 call argument list = call argument, {",", call argument};
-call argument = ["@"], assignment expression;
+call argument = ["@"], assignment expression, ["..."];
 \end{grammarcode}
+
+\provision
+A result-dispatch suffix on a parenthesized direct initializer handles the construction outcome at that destination under \S\ref{sec:constructor-failures}. It does not initialize a separate ordinary result object before the destination. On failure, the destination is not live.
 
 \provision
 An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a nonnegative integer. This rule permits dependent array bounds such as \code{element_t[count] data} in a class template.
@@ -449,7 +453,7 @@ The following productions introduce or redeclare types. The syntax that denotes 
 class declaration = ["export"], [template head], [requires clause], "class", identifier, [template argument list],
     (";" | ["final"], [base clause], "{", class body, "}");
 base clause = ":", base specifier, {",", base specifier};
-base specifier = ([access specifier], ["virtual"] | "virtual", access specifier), type name;
+base specifier = ([access specifier], ["virtual"] | "virtual", access specifier), type name, ["..."];
 access specifier = "public" | "protected" | "private";
 type alias declaration = ["export"], [template head], [requires clause], "using", identifier, "=", type, ";";
 untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
@@ -650,7 +654,7 @@ The base initializer selects move construction from the source object's correspo
 \end{example}
 
 \begin{openitem}
-The syntax of union and enumeration bodies, and additional forms, including any declaration of an unscoped enumeration without a body, remain to be specified.
+Additional union body forms and operations, beyond the established grammar and rules, remain to be specified. Enumeration bodies and forward declarations use the grammar above.
 \end{openitem}
 
 \begin{openitem}
@@ -797,7 +801,7 @@ A \code{switch} selector is evaluated once and shall have an integer type. Each 
 For purposes of checking whether switch entry bypasses initialization, every label in the switch body shall be checked independently of static selector reachability. When execution selects a label, control transfers directly to its associated statement and bypasses intervening statements. A switch is ill-formed if transfer to any label would bypass initialization of a variable whose scope contains that label. Default initialization and reference binding count as initialization. A result-dispatch label belongs to its result dispatch and is not a switch label; a switch outside that dispatch branch cannot transfer control into the branch.
 
 \begin{openitem}
-The conversion from a case constant to the selector type remains to be specified. Switch selectors of enumeration type and case labels naming enumerators are not specified until enumerator values and conversions are specified.
+The conversion from a case constant to the selector type, including enumeration selector and enumerator case-label matching, remains to be specified.
 \end{openitem}
 
 \provision
@@ -959,7 +963,7 @@ fn make() -> Foo {
     return $foo;
 }
 \end{cbcode}
-The returned \code{Foo} is constructed from the object designated by the temporary reference. On successful move construction, the source ceases to occupy its storage without invocation of its destructor.
+The returned \code{Foo} is constructed from the object designated by the temporary reference. On successful move construction the relinquished source responsibility is discharged under the selected move operation. A trivial generated move abandons the source without invoking its destructor; a user-defined move may instead allow its source reference to destroy the source.
 \end{example}
 
 \begin{openitem}
@@ -1038,8 +1042,11 @@ fn recover(bool fail) ! var {
 The effective failure set of \code{forward} is \code{i32 | bool}. The effective failure set of \code{recover} is empty because its only possible failure is handled before returning.
 \end{example}
 
+\provision
+Ordinary object-valued use of a case binding follows the same copy, move, access and lifetime rules as any other corresponding designation. A failure payload has no failure-specific ownership restriction; explicit lifetime transfers follow the ordinary relocation rules.
+
 \begin{openitem}
-The representation of effective failure sets in interfaces imported from other targets remains to be specified. Ordinary object-valued use of a case binding follows the same copy, move, access and lifetime rules as any other corresponding designation. A failure payload has no failure-specific ownership restriction; explicit lifetime transfers follow the ordinary relocation rules.
+The representation of effective failure sets in interfaces imported from other targets remains to be specified.
 \end{openitem}
 
 
