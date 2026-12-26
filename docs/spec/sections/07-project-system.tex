@@ -48,6 +48,26 @@ The standardized target types initially include executables, static libraries, s
 \provision
 Unrelated targets do not implicitly inherit source files, import environments, dependency bindings, search paths, or build actions from one another. A project client selects a target and resolved variant; the compiler owns the authoritative interpretation of its source registration, semantic dependencies, and build graph.
 
+\subsection{Executable Entry Point}\label{sec:executable-entry-point}
+
+\provision
+A Cinnabar executable target shall define a global ordinary function named \code{main} with the semantic return type \code{i32} and exactly two ordinary parameters of semantic types \code{i32} and \code{char**}, respectively. It shall not declare a raised failure interface. Parameter identifiers are not part of this signature. A zero-parameter declaration is not a valid executable entry point.
+
+\begin{example}
+\begin{cbcode}
+fn main(i32 argc, char** argv) -> i32 {
+    return 0;
+}
+\end{cbcode}
+\end{example}
+
+\provision
+The execution environment supplies the argument count and argument vector to the entry point. Returning zero indicates successful program termination; the mapping of other returned values to the host's termination status is subject to the target environment.
+
+\begin{openitem}
+Precise argument encoding, argument-vector storage duration and the additional restrictions on executable entry-point declarations and host startup remain to be specified.
+\end{openitem}
+
 \subsection{Manifest Extensions}\label{sec:manifest-extensions}
 
 \provision

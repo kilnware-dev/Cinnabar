@@ -148,6 +148,9 @@ At namespace scope, \code{extern} without an ABI string declares native external
 An external native declaration may omit its body. A definition in another target may supply that body when the declaration is visible to the provider and the canonical qualified name and signature match. The definition shall preserve the declaration's type identity, calling convention, and native symbol identity. A mismatched definition shall not satisfy the declaration. Each required external identity shall have exactly one compatible definition in the selected link closure.
 
 \provision
+An ordinary target-local function declaration need not provide a definition if the function is not called and its address is not formed. A selected call or address formation for such a function requires its matching definition in the target. A missing definition is diagnosed during compilation of the target, rather than deferred to native linking. External, foreign and intrinsic linkage are governed by their respective rules.
+
+\provision
 Native symbol identities shall be deterministic across compatible compilation targets and shall distinguish distinct overloads, template specializations, receiver qualifiers and semantically distinct parameter types, including pointer mutability. Source registration order and declaration ordinals shall not determine external identity. The interface encoding and native symbol naming scheme are independent. The exact native ABI and mangling grammar remain to be specified.
 
 \begin{example}
@@ -198,7 +201,7 @@ extern "C" {
 }
 extern "C" fn identity(i32 value) -> i32 { return value; }
 
-fn main() -> i32 {
+fn main(i32 argc, char** argv) -> i32 {
     transform = &identity;
     i32 result = transform(42);
     transform = nullptr;
@@ -389,7 +392,7 @@ Assume a definition of \code{puts} is visible in this translation unit and a str
 \begin{cbcode}
 fn puts(const char* str) -> discard i32;
 
-fn main() -> i32 {
+fn main(i32 argc, char** argv) -> i32 {
     puts("Hello from Cinnabar!");
     return 0;
 }
@@ -795,13 +798,16 @@ An \code{if} condition is evaluated once and shall have type \code{bool}. The th
 A \code{while} condition is evaluated before each iteration. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition is true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
 
 \provision
-A \code{switch} selector is evaluated once and shall have an integer type. Each \code{case} label shall contain an integer or character constant expression convertible to the selector's type. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Every reachable path through a selected case or default shall explicitly terminate or transfer control. It is ill-formed if a path reachable under \S\ref{sec:static-reachability} can reach another label of the same switch by normal completion of statements, or can reach the end of the switch body from a case or default by normal completion of statements. Implicit fallthrough and implicit case completion are prohibited. Explicit \code{fallthrough} transfers control to the next label belonging to that switch; an explicit transfer leaving the case, such as a \code{break} targeting that switch, also satisfies this requirement. A transfer within a nested construct that leaves control in the same case does not satisfy this requirement.
+A \code{switch} selector is evaluated once and shall have an integer or enumeration type. Each \code{case} label shall contain a constant expression that satisfies the case-value rules below. After conversion, all case values in one switch shall be distinct, and at most one \code{default} label may occur. Execution begins at the matching case label, or at the default label if no case matches; if neither matches, the switch body is skipped. Every reachable path through a selected case or default shall explicitly terminate or transfer control. It is ill-formed if a path reachable under \S\ref{sec:static-reachability} can reach another label of the same switch by normal completion of statements, or can reach the end of the switch body from a case or default by normal completion of statements. Implicit fallthrough and implicit case completion are prohibited. Explicit \code{fallthrough} transfers control to the next label belonging to that switch; an explicit transfer leaving the case, such as a \code{break} targeting that switch, also satisfies this requirement. A transfer within a nested construct that leaves control in the same case does not satisfy this requirement.
 
 \provision
 For purposes of checking whether switch entry bypasses initialization, every label in the switch body shall be checked independently of static selector reachability. When execution selects a label, control transfers directly to its associated statement and bypasses intervening statements. A switch is ill-formed if transfer to any label would bypass initialization of a variable whose scope contains that label. Default initialization and reference binding count as initialization. A result-dispatch label belongs to its result dispatch and is not a switch label; a switch outside that dispatch branch cannot transfer control into the branch.
 
+\provision
+For an integer selector, an integer or character case constant shall be convertible to the selector's type, and its value before that conversion shall be representable in the selector's type. The implicit conversion of the case value shall not wrap or otherwise change its mathematical value. For a scoped enumeration selector, each case constant shall have that same scoped enumeration type. A raw integer constant or a constant of a different enumeration type is ill-formed, even when its value matches the selector's underlying representation. An explicit conversion establishing the selector's enumeration type is permitted. An explicit cast in the case expression is evaluated according to the ordinary conversion rules before these requirements are applied.
+
 \begin{openitem}
-The conversion from a case constant to the selector type, including enumeration selector and enumerator case-label matching, remains to be specified.
+The remaining conversion rules for case constants, including matching an unscoped enumeration selector and enumerators of unscoped enumeration types, remain to be specified.
 \end{openitem}
 
 \provision
@@ -932,13 +938,16 @@ In a function returning \code{i16 | i32}, \code{return 1;} is ambiguous. The for
 \end{example}
 
 \provision
-A function with an ordinary return type returns the result of its operand, if present, according to that type. In a return operand, \code{return foo;} expresses ordinary access, whereas \code{return @foo;} requests mutable access without removing constness. Exact enforcement of this distinction remains open below. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
+A function with an ordinary return type returns the result of its operand, if present, according to that type. In a return operand, \code{return foo;} expresses ordinary access, whereas \code{return @foo;} requests mutable access without removing constness. A function of return type \code{void} delivers no value, and any operand in its return statement shall complete without supplying a value. A non-void ordinary return requires an operand.
 
 \provision
 A function with a single \code{void} return type may complete normally at the end of its body; this completion produces the void result as if by a return statement without an operand. A function with an alternative return form containing \code{void} may complete normally in the same way, selecting that alternative. A reachable normal completion contributes \code{void} when the return form contains \code{var}. A function with a resolved return form containing no \code{void} result is ill-formed if the end of its body is reachable under \S\ref{sec:static-reachability}. A \code{yield} statement completes only its target result-dispatch expression; it does not by itself return from the function. A constructor completes construction at the end of its body, and a destructor may complete normally without a result.
 
 \provision
 For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
+
+\provision
+For an ordinary-reference result, including a reference alternative of a tagged result, a return operand that supplies a mutable reference shall explicitly request mutable access with \code{@}. The source designation shall independently permit mutable access. The requirement applies after resolution of deduced and dependent qualifiers. A return operand may contain this marker when the selected result is a read-only reference, including a read-only specialization of the same declaration; the marker does not upgrade the source's access. An invocation's receiver marker is governed by \S\ref{sec:function-calls}; to mark the result of an invocation rather than its receiver, the invocation may be parenthesized as the operand of the access marker.
 
 \provision
 For an ordinary reference result, the return statement establishes the returned reference before scope exit. An ordinary reference may designate a temporary object, including one created by the caller. Returning it neither transfers destruction responsibility nor extends the object’s lifetime or storage duration. If the object’s lifetime ends before an access through the returned reference, that access violates an execution requirement (\S\ref{sec:lifetime-and-access}).
@@ -967,7 +976,7 @@ The returned \code{Foo} is constructed from the object designated by the tempora
 \end{example}
 
 \begin{openitem}
-The remaining initialization and conversion rules for object and ordinary reference returns remain to be specified. In particular, when \code{@} is mandatory for a declared mutable reference or value result, how a missing marker affects validity, and how mixed mutable and immutable paths affect result inference, including templates and dependent qualifiers, are unresolved. No additional enforcement is established by this open item.
+The remaining initialization and conversion rules for object and ordinary reference returns remain to be specified. In particular, any marker requirement for a value result and how mixed mutable and immutable paths affect result inference, including templates and dependent qualifiers, remain unresolved.
 \end{openitem}
 
 

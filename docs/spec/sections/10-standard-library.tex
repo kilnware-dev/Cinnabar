@@ -1,7 +1,7 @@
 \section{Standard Library}\label{sec:standard-library}
 
 \provision
-A standard library facility is subject to the ordinary language rules for name visibility, object construction and destruction, mutability, and failure handling. A facility does not acquire special language semantics merely because its declarations are associated with the standard library.
+A standard library facility is subject to the ordinary language rules for name visibility, object construction and destruction, mutability, and failure handling. A facility does not acquire special language semantics merely because its declarations are associated with the standard library. A recoverable error reported by an ordinary named standard-library function is an ordinary result alternative; a recoverable error reported by an overloaded standard-library operator is a raised failure. This convention does not change the core language's available function and operator declarations, constructor failure semantics, or expressly specified execution-termination requirements.
 
 \subsection{Contiguous Views}\label{sec:contiguous-views}
 
@@ -20,7 +20,7 @@ A span is constructed from a pointer designating mutable objects of the element 
 \code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} and \code{begin()} return the start designation; \code{end()} returns the designation of the past-the-end position. These operations have constant complexity.
 
 \provision
-\code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. Subscript notation, \code{front()}, and \code{back()} access the corresponding elements and raise \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
+\code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. The named functions \code{front()} and \code{back()} return the corresponding ordinary element reference or the ordinary result alternative \code{std::out_of_range} for an empty span. Subscript notation accesses the corresponding element and raises \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
 
 \provision
 \code{subspan(offset, count)} on a mutable receiver returns another span designating the indicated subrange. The single-argument form selects the remainder beginning at the offset. If the offset exceeds the size or the requested count exceeds the remaining size, the operation returns \code{std::out_of_range}. An offset equal to the size is valid for an empty subrange. No referenced object is constructed, destroyed or relocated. Subspan construction has constant complexity.
@@ -55,10 +55,10 @@ The \code{std::constructible<value_t, argument_t...>} concept is exposed by the 
 The \code{std::optional<value_t>} type is exposed by the \code{std::optional} and aggregate \code{std} modules. Its payload storage is an ordinary tagged union \code{value_t | void}. Default construction selects the void alternative, and payload construction initializes the value alternative. A disengaged instance has no live payload; an engaged instance has exactly one. The duplicate alternative rule excludes \code{std::optional<void>}. Ordinary tagged-union lifetime rules govern destruction, copying and relocation.
 
 \provision
-\code{has_value()} tests whether the payload alternative is active. \code{value()} returns an ordinary reference with the receiver's mutability or reports \code{std::out_of_range} if disengaged. \code{value_or(fallback)} returns a value copied from the payload if engaged or from the fallback otherwise. \code{reset()} selects the void alternative. The value-taking form of \code{emplace(value)} replaces the current alternative with the supplied value. \code{take()} transfers the payload to the result and leaves the instance disengaged, or reports \code{std::out_of_range} when empty. \code{swap(other)} exchanges alternatives and does nothing for self-swap. These operations have constant overhead in addition to the required payload operations.
+\code{has_value()} tests whether the payload alternative is active. \code{std::no_value} is the failure alternative for an empty optional. \code{value()} returns an ordinary reference with the receiver's mutability or the ordinary result alternative \code{std::no_value} if disengaged; it does not raise that failure. \code{value_or(fallback)} returns a value copied from the payload if engaged or from the fallback otherwise. \code{reset()} selects the void alternative. The value-taking form of \code{emplace(value)} replaces the current alternative with the supplied value. \code{take()} transfers the payload to the ordinary result and leaves the instance disengaged, or returns the ordinary result alternative \code{std::no_value} when empty; it does not raise that failure. \code{swap(other)} exchanges alternatives and does nothing for self-swap. These operations have constant overhead in addition to the required payload operations.
 
 \begin{openitem}
-Generalized emplacement uses ordinary constructor requirements and argument pack expansion. Dereference and assignment facilities, and the final failure contract remain to be established.
+Generalized emplacement uses ordinary constructor requirements and argument pack expansion. Dereference and assignment facilities, and the remaining generalized-emplacement failure contract remain to be established.
 \end{openitem}
 
 \subsection{Unique Ownership}\label{sec:standard-unique}

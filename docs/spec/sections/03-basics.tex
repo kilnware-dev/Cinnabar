@@ -274,7 +274,7 @@ export fn add(i32 a, i32 b) -> i32 {
 
 // application.cb
 import <math>;
-fn main() -> i32 {
+fn main(i32 argc, char** argv) -> i32 {
     return twice(3);
 }
 \end{cbcode}
@@ -295,7 +295,7 @@ module namespace amalgam {
     fn foo() -> i32 { return size(); }
 }
 import <amalgam>;
-fn main() -> i32 {
+fn main(i32 argc, char** argv) -> i32 {
     return amalgam::foo();
 }
 \end{cbcode}
@@ -314,7 +314,7 @@ module namespace std {
     }
 }
 import <std::vector>;
-fn main() -> i32 { return std::size(); }
+fn main(i32 argc, char** argv) -> i32 { return std::size(); }
 \end{cbcode}
 The declaration of \code{size} has the qualified name \code{std::size}, not \code{std::vector::size}. The declaration of \code{width} has the qualified name \code{std::bytes::width}, but is not made visible by importing \code{std::vector}. Importing \code{std} exposes both declarations through the nested-module aggregation rule.
 \end{example}
@@ -676,9 +676,8 @@ Every object type has a destructor. Destruction begins when the destructor is in
 \provision
 After execution of the destructor body of a class object, if present, its object-valued non-static data members shall be destroyed in reverse order of construction, followed by its non-virtual direct base-class subobjects in reverse base-clause order. The most-derived destructor then destroys virtual bases once in reverse virtual-base order. Array elements shall be destroyed in descending order of index. Outside the expressly specified partial construction and failed-move cleanup rules, attempting to destroy a subobject that does not exist within its lifetime has undefined behavior; an unoccupied member is not skipped. During failed-move cleanup a source subobject whose destruction responsibility has already been discharged or transferred is not destroyed again.
 
-\begin{openitem}
-The destruction-order position of a member reestablished after member relocation, including whether it retains its previous position or is ordered by its later construction, remains to be specified consistently with reverse construction order and the enclosing object's ordinary destruction obligations.
-\end{openitem}
+\provision
+An instance data member reconstructed in its original member storage after member relocation resumes the enclosing object's destruction obligation at its original member position. Its reconstruction does not change the enclosing object's member destruction order. The most recent construction time of the replacement member does not establish a new destruction-order position.
 
 \provision
 Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).
@@ -901,7 +900,7 @@ The value sets and encodings of \code{f32} and \code{f64} shall conform to the b
 The object representation of \code{bool} is implementation-defined and shall provide distinct representations for \code{false} and \code{true}.
 
 \provision
-The character primitive types \code{char}, \code{wchar}, and \code{dchar} are distinct types, not aliases of integer types. They have signless 8-, 16-, and 32-bit code-unit representations associated with UTF-8, UTF-16, and UTF-32, respectively. Their numeric code-unit values are nonnegative; a representation of width \(N\) encodes a code-unit number from 0 through \(2^N-1\). A single code unit need not represent a complete Unicode character or scalar value. Arithmetic does not require automatic Unicode validation after every operation. The validity requirements for individual code-unit representations and malformed encoded sequences remain open. Character arithmetic and conversions are specified in \S\ref{sec:character-arithmetic}.
+The character primitive types \code{char}, \code{wchar}, and \code{dchar} are distinct types, not aliases of integer types. They have signless 8-, 16-, and 32-bit code-unit representations associated with UTF-8, UTF-16, and UTF-32, respectively. Their numeric code-unit values are nonnegative; a representation of width \(N\) encodes a code-unit number from 0 through \(2^N-1\). A single code unit need not represent a complete Unicode character or scalar value. Arithmetic does not require automatic Unicode validation after every operation. Every bit pattern of the specified width is a valid character code-unit value. Validation of encoded text is separate; requirements for malformed encoded sequences remain open. Character arithmetic and conversions are specified in \S\ref{sec:character-arithmetic}.
 
 \begin{openitem}
 Padding for implementation-defined integer types, treatment of invalid Boolean representations, floating-point operation and rounding rules, and literal encoding details and malformed Unicode handling in literals and text operations remain to be specified.
@@ -956,10 +955,10 @@ Every enumeration declaration, including a forward declaration, shall explicitly
 A named enumeration declaration introduces or redeclares an enumeration identity in its declaration scope. Redeclarations shall agree on whether the enumeration is scoped and on its underlying type. A body defines the enumeration, including an empty body; there shall be at most one definition of an identity in a target. A forward declaration does not define any enumerator names, but establishes the enumeration's representation and permits by-value use without a visible definition. Ordinary source and import visibility determine whether an enumeration declaration and its enumerators are available; an exported forward declaration does not export a non-exported definition. Within a source symbol context, the declaration or definition need not precede its use.
 
 \provision
-The rules for enumerator initialization are identical for scoped and unscoped enumerations. Each enumerator name shall be distinct within its enumeration. An explicit initializer shall be an integer constant expression. Earlier enumerators of the same enumeration are available by their unqualified names in these initializers. An omitted initializer gives zero to the first enumerator, and otherwise gives the value of the preceding enumerator plus one. Each enumerator value shall be representable in the declared underlying type. An omitted initializer that would exceed that range is ill-formed; an explicitly initialized enumerator following the maximum value need not exceed it.
+The rules for enumerator initialization are identical for scoped and unscoped enumerations. Each enumerator name shall be distinct within its enumeration. An explicit initializer shall be a constant expression with an integral mathematical value. Earlier enumerators of the same enumeration are available by their unqualified names in these initializers. An omitted initializer gives zero to the first enumerator, and otherwise gives the value of the preceding enumerator plus one. Each enumerator value shall be representable in the declared underlying type. An omitted initializer that would exceed that range is ill-formed; an explicitly initialized enumerator following the maximum value need not exceed it.
 
 \provision
-The explicit initializer is evaluated as an integer constant expression under the meta-expression rules. Earlier enumerators supply their established mathematical values. Arithmetic and bitwise expressions are supported; implicit conversion of the final result to the underlying type shall be representable, and enumeration initialization does not introduce modular wrapping. Invalid constant operations, including division by zero, are ill-formed. Explicit casts retain the ordinary conversion semantics. The implicit successor of a preceding enumerator is computed without wrapping.
+The explicit initializer is evaluated under the meta-expression rules; its final value shall be integral. Earlier enumerators supply their established mathematical values. Arithmetic and bitwise expressions are supported; implicit conversion of the final result to the underlying type shall be representable, and enumeration initialization does not introduce modular wrapping. Invalid constant operations, including division by zero, are ill-formed. Explicit casts retain the ordinary conversion semantics. The implicit successor of a preceding enumerator is computed without wrapping.
 
 \begin{openitem}
 Additional forms of integer constant expression and detailed enumerator lookup and collision rules remain to be specified. Enumeration conversions are specified in the expression rules.
