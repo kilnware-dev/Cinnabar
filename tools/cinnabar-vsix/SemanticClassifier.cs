@@ -19,6 +19,9 @@ namespace Cinnabar.Tools
         internal string Fingerprint;
         internal string[] Legend;
         internal int[] Data;
+        // null means an older server that did not publish folding ranges.
+        // An empty array from a current server is authoritative.
+        internal JArray FoldingRanges;
         internal long Revision;
         internal bool Complete;
 
@@ -66,6 +69,7 @@ namespace Cinnabar.Tools
                     Fingerprint = message.Value<string>("fingerprint"),
                     Legend = message["legend"]?.ToObject<string[]>(),
                     Data = message["data"]?.ToObject<int[]>(),
+                    FoldingRanges = message["foldingRanges"] as JArray,
                     Revision = message.Value<long>("revision"),
                     Complete = message.Value<bool?>("complete") ?? true
                 };
@@ -171,6 +175,20 @@ namespace Cinnabar.Tools
         }
     }
 
+    internal sealed class OutliningRegion
+    {
+        internal readonly SnapshotSpan Span;
+        internal readonly string CollapsedForm;
+        internal readonly bool IsImplementation;
+
+        internal OutliningRegion(SnapshotSpan span, string collapsedForm, bool isImplementation = false)
+        {
+            Span = span;
+            CollapsedForm = collapsedForm;
+            IsImplementation = isImplementation;
+        }
+    }
+
     internal sealed class SemanticClassifier : IClassifier
     {
         private readonly ITextBuffer buffer;
@@ -178,7 +196,7 @@ namespace Cinnabar.Tools
         private readonly object gate = new object();
         private ITextSnapshot snapshot;
         private ClassificationSpan[] spans = Array.Empty<ClassificationSpan>();
-        private SnapshotSpan[] outlines = Array.Empty<SnapshotSpan>();
+        private OutliningRegion[] outlines = Array.Empty<OutliningRegion>();
         public event EventHandler<ClassificationChangedEventArgs> ClassificationChanged;
 
         internal SemanticClassifier(ITextBuffer buffer, string path, IClassificationTypeRegistryService types)
@@ -212,16 +230,22 @@ namespace Cinnabar.Tools
                 }
                 snapshot = current;
                 spans = kept.ToArray();
-                var regions = new List<SnapshotSpan>(outlines.Length);
+                var regions = new List<OutliningRegion>(outlines.Length);
                 foreach (var old in outlines)
                 {
-                    var next = old.TranslateTo(current, SpanTrackingMode.EdgeExclusive);
-                    if (next.Length > 1 && current[next.Start.Position] == '{' &&
-                        current[next.End.Position - 1] == '}' &&
+                    // Preserve unaffected regions while the compiler checks
+                    // the edited snapshot. Do not retain edited ranges merely
+                    // because a brace or comment delimiter survived.
+                    bool touched = false;
+                    if (old.Span.Snapshot == edit.Before)
+                        foreach (var change in edit.Changes)
+                            if (change.OldPosition <= old.Span.End.Position &&
+                                change.OldEnd >= old.Span.Start.Position) { touched = true; break; }
+                    if (touched) continue;
+                    var next = old.Span.TranslateTo(current, SpanTrackingMode.EdgeExclusive);
+                    if (next.Length > 1 &&
                         current.GetLineNumberFromPosition(next.Start.Position) != current.GetLineNumberFromPosition(next.End.Position - 1))
-                    {
-                        regions.Add(next);
-                    }
+                        regions.Add(new OutliningRegion(next, old.CollapsedForm, old.IsImplementation));
                 }
                 outlines = regions.ToArray();
             }
@@ -234,7 +258,7 @@ namespace Cinnabar.Tools
             {
                 snapshot = current;
                 spans = Array.Empty<ClassificationSpan>();
-                outlines = Array.Empty<SnapshotSpan>();
+                outlines = Array.Empty<OutliningRegion>();
             }
             ClassificationChanged?.Invoke(this, new ClassificationChangedEventArgs(new SnapshotSpan(current, 0, current.Length)));
         }
@@ -265,6 +289,39 @@ namespace Cinnabar.Tools
                     token == "function" || token == "method" ? "method name" : "identifier");
         }
 
+        private static bool TryPosition(ITextSnapshot snapshot, int? line, int? character, out int position)
+        {
+            position = 0;
+            if (!line.HasValue || line.Value < 0 || line.Value >= snapshot.LineCount)
+                return false;
+            var textLine = snapshot.GetLineFromLineNumber(line.Value);
+            // The LSP default for omitted character positions is line-end.
+            int column = character ?? textLine.Length;
+            if (column < 0 || column > textLine.Length) return false;
+            position = textLine.Start.Position + column;
+            return true;
+        }
+
+        private static bool TryFoldingRange(ITextSnapshot snapshot, JToken range, out OutliningRegion region)
+        {
+            region = null;
+            if (!(range is JObject)) return false;
+            if (!TryPosition(snapshot, range.Value<int?>("startLine"), range.Value<int?>("startCharacter"), out int start) ||
+                !TryPosition(snapshot, range.Value<int?>("endLine"), range.Value<int?>("endCharacter"), out int end) ||
+                end <= start || snapshot.GetLineNumberFromPosition(start) == snapshot.GetLineNumberFromPosition(end - 1))
+                return false;
+
+            string placeholder = "...";
+            if (range.Value<string>("kind") == "comment")
+                placeholder = end - start >= 2 && snapshot[start] == '/' && snapshot[start + 1] == '*'
+                    ? "/*...*/" : "//...";
+            else if (snapshot[start] == '{' && snapshot[end - 1] == '}')
+                placeholder = "{...}";
+            region = new OutliningRegion(new SnapshotSpan(snapshot, start, end - start),
+                placeholder, range.Value<bool?>("implementation") == true);
+            return true;
+        }
+
         internal void Apply(SemanticPacket packet)
         {
             var current = buffer.CurrentSnapshot;
@@ -272,7 +329,7 @@ namespace Cinnabar.Tools
             if (SemanticPacket.Hash(current.GetText()) != packet.Fingerprint) return;
 
             var result = new List<ClassificationSpan>(packet.Data.Length / 5);
-            var regions = new List<SnapshotSpan>();
+            var regions = new List<OutliningRegion>();
             var braces = new Stack<int>();
             int line = 0, column = 0;
             for (int i = 0; i < packet.Data.Length; i += 5)
@@ -286,10 +343,10 @@ namespace Cinnabar.Tools
                 if (dc > textLine.Length - column) return;
                 column += dc;
                 if (length > textLine.Length - column) return;
-                // Only real compiler lexer punctuation is eligible. Braces inside
-                // strings (including raw strings) and comments are never paired.
+                // Older compiler builds do not supply FoldingRanges. Retain
+                // the prior brace-only fallback based on actual lexer tokens.
                 int position = textLine.Start.Position + column;
-                if (packet.Legend[kind] == "operator" && length == 1)
+                if (packet.FoldingRanges == null && packet.Legend[kind] == "operator" && length == 1)
                 {
                     if (current[position] == '{')
                     {
@@ -302,13 +359,31 @@ namespace Cinnabar.Tools
                         {
                             // Include both brace characters and the intervening
                             // newlines. The closing brace cannot remain on its own line.
-                            regions.Add(new SnapshotSpan(current, start, position - start + 1));
+                            regions.Add(new OutliningRegion(new SnapshotSpan(current, start, position - start + 1), "{...}"));
                         }
                     }
                 }
                 var type = TypeFor(packet.Legend[kind]);
                 if (type != null)
                     result.Add(new ClassificationSpan(new SnapshotSpan(current, textLine.Start.Position + column, length), type));
+            }
+            if (packet.FoldingRanges != null)
+            {
+                foreach (var range in packet.FoldingRanges)
+                {
+                    try
+                    {
+                        if (TryFoldingRange(current, range, out var region))
+                            regions.Add(region);
+                    }
+                    catch (Exception ex) when (ex is FormatException || ex is OverflowException ||
+                        ex is InvalidCastException || ex is ArgumentException ||
+                        ex is Newtonsoft.Json.JsonException)
+                    {
+                        // Ignore a malformed optional region; classification
+                        // remains available for the matching snapshot.
+                    }
+                }
             }
             lock (gate)
             {
@@ -331,17 +406,21 @@ namespace Cinnabar.Tools
                 }
                 snapshot = current;
                 spans = result.ToArray();
-                regions.Sort((a, b) => a.Start.Position.CompareTo(b.Start.Position));
+                regions.Sort((a, b) =>
+                {
+                    int start = a.Span.Start.Position.CompareTo(b.Span.Start.Position);
+                    return start != 0 ? start : b.Span.Length.CompareTo(a.Span.Length);
+                });
                 outlines = regions.ToArray();
             }
             ClassificationChanged?.Invoke(this, new ClassificationChangedEventArgs(new SnapshotSpan(current, 0, current.Length)));
         }
 
-        internal SnapshotSpan[] GetOutliningSpans(ITextSnapshot requested)
+        internal OutliningRegion[] GetOutliningRegions(ITextSnapshot requested)
         {
             lock (gate)
             {
-                return snapshot == requested ? outlines : Array.Empty<SnapshotSpan>();
+                return snapshot == requested ? outlines : Array.Empty<OutliningRegion>();
             }
         }
 

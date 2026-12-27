@@ -54,16 +54,19 @@ namespace Cinnabar.Tools
                 yield break;
             }
 
-            foreach (var region in classifier.GetOutliningSpans(spans[0].Snapshot))
+            foreach (var region in classifier.GetOutliningRegions(spans[0].Snapshot))
             {
                 foreach (var requested in spans)
                 {
-                    if (!region.IntersectsWith(requested))
+                    if (!region.Span.IntersectsWith(requested))
                     {
                         continue;
                     }
-                    yield return new TagSpan<IOutliningRegionTag>(region,
-                        new OutliningRegionTag(false, false, "{...}", region.GetText()));
+                    // VS owns the outline state and its standard Collapse All,
+                    // Expand All and Collapse to Definitions commands.
+                    yield return new TagSpan<IOutliningRegionTag>(region.Span,
+                        new OutliningRegionTag(false, region.IsImplementation,
+                            region.CollapsedForm, region.Span.GetText()));
                     break;
                 }
             }
