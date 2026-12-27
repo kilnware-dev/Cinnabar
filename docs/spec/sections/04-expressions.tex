@@ -81,7 +81,7 @@ boolean literal = "true" | "false";
 null pointer literal = "nullptr";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:construction-expression}
 When an expression of the form \code{T(arguments...)} names a type \code{T}, it is a construction expression, not a cast or ordinary function call. Constructor selection and argument matching follow \S\ref{sec:declarations}; the allowed nonempty argument forms for non-class types remain to be specified. When a type is followed by empty parentheses in an expression, the form performs default construction of that type. The type shall be an object type. It performs the same default initialization as an object definition without an initializer; there is no separate value-initialization behavior. Thus \code{char()} produces the default value of \code{char}, and \code{T()} produces a value of type \code{T} by default construction. A class type uses its zero-argument constructor; other types follow the default-construction rules in \S\ref{sec:construction}. Any object materialized to represent the result is default-constructed. A type name in this form is parsed as a type, not as a function name.
 
 \provision
@@ -334,13 +334,13 @@ Additional initializer-list overload ranking and deduction rules, the representa
 
 \subsection{Integer Arithmetic}
 
-\provision
+\provision\label{prov:meta-numeric-context}
 Integer and floating literal spellings denote exact mathematical numeric values of the same meta numeric type, without an arbitrary default concrete numeric type. A literal-only arithmetic, bitwise or comparison expression is a compile-time meta expression; evaluate its mathematical value before any contextual conversion. Literal-only division computes the exact mathematical quotient regardless of operand spelling. Division by zero in a meta expression is ill-formed. Bitwise operations require integral mathematical operands. Context supplies a concrete numeric type only where independently established. An implicit conversion to an integer type requires an integral mathematical value representable in the destination, whether signed or unsigned; for example, \code{1.0} converts to \code{i32}, but \code{1.5} and \code{1 / 2} do not. Inferred runtime variables and unconstrained generic deduction cannot establish a concrete numeric type from an untyped literal alone. A literal-only comparison may produce a Boolean meta value without selecting a concrete numeric type. An explicit cast supplies its target context; explicit unsigned narrowing of integral values follows the modulo conversion rules below.
 
 \provision
 Integer arithmetic does not implicitly promote or convert integer operands. For the built-in binary integer operators \code{+}, \code{-}, \code{*}, \code{/}, and \texttt{\%}, the operands shall have the same semantic integer type, and the result has that type. An operation on operands of different integer types is ill-formed; an explicit conversion may be used to establish matching operand types. These rules also apply to \code{usize} and \code{ptrdiff}. Where an operand is a meta expression and the other operand has an independently established integer type, contextual conversion is applied before comparing concrete operand types. Literal-only expressions are evaluated before any concrete conversion. Built-in unary integer arithmetic likewise retains the integer operand type without promotion.
 
-\provision
+\provision\label{prov:explicit-integer-conversion}
 An explicit integer conversion preserves the source value when representable in the target type. Conversion to an unsigned type of width \(N\) yields the least nonnegative residue modulo \(2^N\). Integer division yields the quotient truncated toward zero. Integer remainder is \(a-qb\), where \(q\) is the quotient truncated toward zero. Division or remainder by zero has undefined behavior. If the quotient is not representable in the result type, both division and remainder have undefined behavior.
 
 \begin{example}
@@ -374,10 +374,10 @@ i32 bits = wide & (i32)narrow;
 Each explicit cast establishes matching operand types. Without the casts, the arithmetic, comparison, and bitwise expressions would be ill-formed.
 \end{example}
 
-\provision
+\provision\label{prov:floating-context-conversion}
 A meta numeric value may convert to either \code{f32} or \code{f64} when the context independently establishes that type, regardless of the literal spelling. An explicit conversion to either type supplies such a context. Conversion from an already typed floating-point value to an integer type requires an explicit conversion. The conversion discards the fractional part toward zero; if the truncated value cannot be represented in the destination integer type, including a non-finite source value, the behavior is undefined. An explicit conversion of a fractional meta numeric value to an integer type likewise truncates the fraction toward zero, subject to the applicable destination integer conversion rules.
 
-\provision
+\provision\label{prov:concrete-numeric-conversion}
 Already typed integer and floating-point values do not implicitly convert to a different concrete numeric type, including between \code{f32} and \code{f64} or between an integer and floating-point type. An explicit cast is required. Built-in arithmetic and comparisons on concrete floating-point operands require the same semantic floating-point type; a meta numeric operand may convert to the independently established concrete type under the meta-expression rules. For concrete operands of the same floating-point type, the arithmetic operators \code{+}, \code{-}, \code{*}, and \code{/} and the comparisons \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, and \code{>=} have the corresponding C++ floating-point semantics. Arithmetic retains the operand type and comparison produces \code{bool}; no integer promotion follows from this rule.
 
 \begin{openitem}
@@ -390,7 +390,7 @@ Remaining details of integer arithmetic, including division and remainder edge c
 \provision
 No implicit conversion between \code{bool} and any other value type is permitted, including through a user-defined conversion. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A class may provide a conversion function to \code{bool}, usable by an explicit cast such as \code{(bool)value} but never by an implicit conversion.
 
-\provision
+\provision\label{prov:boolean-logic}
 The logical operators \code{!}, \code{&&}, and \code{||} require operands of type \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition shall have type \code{bool}.
 
 \provision
@@ -399,7 +399,7 @@ The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer 
 \provision
 Shift operators require integer operands without implicit integer promotions or common-type conversions and produce the left operand's type. The shift count retains its own integer type; shifting does not establish a common operand type. A negative shift count or a count greater than or equal to the width of the left operand has undefined behavior. Left shift produces the residue of the shifted value modulo the width's power of two. Right shift of a signed integer is arithmetic; right shift of an unsigned integer is logical.
 
-\provision
+\provision\label{prov:meta-integer-shift}
 A literal-only shift instead operates on unbounded mathematical integers, without selecting a left-operand width. Both values shall be integral and the count nonnegative; otherwise the meta expression is ill-formed. Left shift multiplies by the corresponding power of two; right shift divides by that power of two and rounds toward negative infinity. Only the final implicit conversion to a concrete type checks representability. For example, \code{(1 << 8) >> 1} converts to \code{u08} with value 128, whereas \code{1 << 8} does not.
 
 \provision
@@ -410,10 +410,10 @@ Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable 
 
 \subsection{Character Arithmetic}\label{sec:character-arithmetic}
 
-\provision
+\provision\label{prov:character-arithmetic}
 The distinct character types \code{char}, \code{wchar}, and \code{dchar} have widths of 8, 16, and 32 bits. Built-in arithmetic, including addition, subtraction, multiplication, division and remainder, bitwise operations including complement, mask, AND, OR and XOR, and shifts on matching character types use the corresponding unsigned integer semantics, including wrapping, while retaining the character type of the result. Comparisons produce Boolean results. The same-type operator and contextual meta-conversion rules do not introduce general implicit integer-to-character or character-to-integer conversions.
 
-\provision
+\provision\label{prov:character-shift-mask}
 A same-type character mask or shift count may be obtained by an explicit conversion, for example \code{c & (char)mask} or \code{c << (char)count}. These forms use the converted operand values and retain the left character type. For a count explicitly converted to a character type, the shift-count validity rule applies to the converted unsigned value, not the pre-conversion value. A shift with a character left operand may also use an independently typed integer count, which retains its integer type and is subject to the same shift-count validity rule. The operation retains the left character type and uses the corresponding unsigned shift semantics.
 
 \begin{openitem}
@@ -476,7 +476,7 @@ The remaining qualification and pointer-conversion rules, including the result o
 \provision
 There are no implicit integer promotions in this language. The conversion model does not provide implicit common-type conversions for integer operands of built-in arithmetic, comparison, or bitwise operators. Their operand-type requirements apply independently of the conversion sequences permitted for other purposes. The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, permitted numeric conversions, pointer conversions, and qualification conversions. The explicit-only conversion rule for distinct concrete numeric types and the contextual meta numeric rules apply to viability and conversion sequences. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. An explicitly declared conversion function provides a user-defined conversion from its object type to its result type. A constructor marked \code{implicit} may provide a user-defined conversion from an expression of another type to its class type when it is viable with that expression as its single supplied argument. Matching that expression to the constructor parameter shall use only permitted standard conversions; the constructor itself is the one user-defined conversion in the sequence. Selection is static; no dynamic type check or dispatch selects a conversion function or constructor. Conversion functions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. The prohibition on implicit conversions to or from \code{bool} applies even to a conversion function or constructor marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
-\provision
+\provision\label{prov:call-candidate-viability}
 For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For an ordinary instance member-function call on an existing object, the receiver marker shall be present exactly when the selected object parameter requires mutable access. An owned mutable temporary is exempt from the explicit marker requirement, and a mutable-receiver candidate is preferred over an otherwise equally good immutable-receiver candidate. Applying the prefix operator to a const reference as an expression does not grant mutable access; an attempted mutable call remains ill-formed. The implicit receiver of a constructor or destructor is not a supplied argument or an explicitly declared object parameter for overload matching or marker checking. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
 
 Subject to the owned-temporary receiver preference above, among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and object parameter and better for at least one. When all conversion sequences tie, explicit constraints are compared as specified in \S\ref{sec:templates}. If the constraints are equivalent, a non-template declaration is better than a function-template specialization. Tied function-template specializations are compared by the parameter-pattern ordering rules in \S\ref{sec:templates}; remaining incomparable patterns are unordered. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate makes the call ill-formed; the absence of one unique best candidate makes it ambiguous.

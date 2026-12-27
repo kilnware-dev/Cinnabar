@@ -39,7 +39,7 @@ The keyword \code{implicit} permits implicit use of an explicitly declared conve
 
 \subsection{Comments and Literal Tokens}
 
-\provision
+\provision\label{prov:comment-delimiters}
 The line comment begins with \code{//} and ends immediately before the next line terminator or at the end of the source file. The block comment begins with \code{/*} and ends at the first subsequent \code{*/}; block comments do not nest. Comment delimiters inside a character or string literal are literal contents and do not begin a comment.
 
 \provision
@@ -96,7 +96,7 @@ multiline string literal = ? three consecutive double-quote characters ?,
     ? three consecutive double-quote characters ?;
 \end{grammarcode}
 
-\provision
+\provision\label{prov:integer-radix-literals}
 \begin{grammarcode}
 integer literal = decimal integer | octal integer | hexadecimal integer | binary integer;
 decimal integer = "0" | nonzero decimal digit, { [digit separator], decimal digit};
@@ -380,7 +380,7 @@ The complete grammar and project mapping for generation actions, lifecycle actio
 
 \subsection{Scopes}\label{sec:scopes}
 
-\provision
+\provision\label{prov:declaration-visibility}
 A scope is a region of program text used to determine the visibility of declarations. The global scope is the outermost namespace scope. Name lookup determines which declaration a name denotes. A use designates an object only if the binding established by that declaration and the applicable designation rules permit it.
 
 \subsubsection{Namespace Scope}
@@ -404,7 +404,7 @@ namespace A {
 \end{cbcode}
 \end{example}
 
-\provision
+\provision\label{prov:call-candidate-lookup}
 Candidate formation for a function call or overloaded operator expression shall use only declarations found in the applicable lexical, class, and namespace scopes, together with declarations made available to that lookup environment by the applicable import rules. It shall not add candidates by searching namespaces associated with argument types (argument-dependent lookup). A declaration in another symbol context shall not be a candidate solely because it belongs to the same source file, namespace or target; it is a candidate only if the applicable import rules make it visible.
 
 \provision
@@ -417,10 +417,10 @@ A class definition introduces a class scope. Unless otherwise specified, the nam
 
 \subsubsection{Block Scope}
 
-\provision
+\provision\label{prov:block-scope}
 A compound statement introduces a block scope for its statements (\S\ref{sec:statement-grammar}). The body of a function definition and each branch of a compound result dispatch expression introduce block scopes. The scope of a dispatch branch includes its payload binding, if any, and its entire statement sequence, whether or not those statements contain compound statements. Names declared in a block scope shall not be used before their declarations. Local class, union, enumeration and alias declarations are permitted in block scope (\S\ref{sec:local-types}). The scope of a local type name ends with its enclosing block scope; lookup within that scope follows the ordinary rules of this clause. A local nominal type declaration introduces its type identity in that lexical scope, rather than a new type each time the block executes. Declarations in distinct block scopes are not redeclarations merely because their names coincide.
 
-\provision
+\provision\label{prov:controlled-substatement-scope}
 A controlled substatement that is not a compound statement introduces a scope limited to that substatement. A declaration in that scope is visible only within it. Initialization of an ordinary local variable occurs when execution reaches the declaration. Each execution of such a substatement begins a new execution of the scope; objects subject to scope-exit cleanup that are successfully initialized during that execution are cleaned up when the scope exits. Shared block variables follow the persistent-storage rules of \S\ref{sec:program-storage}. In particular, an unbraced loop body begins a new scope execution on each iteration, and cleanup completes before the next iteration expression or condition check.
 
 \begin{openitem}
@@ -564,7 +564,7 @@ Array elements shall be constructed in ascending order of index.
 \provision
 A constructor has no return type. All constructors, including implicit and generated constructors and base, member and array-element construction, participate in ordinary raised failure semantics. A constructor may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime (\S\ref{sec:lifetime-and-access}). A canceled construction produces the selected failure instead.
 
-\provision
+\provision\label{prov:default-object-construction}
 Default construction of an object performs default initialization and shall establish an initialized value. An integer or floating-point scalar or character code unit is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-constructed. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, construction is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, default construction is ill-formed; it never leaves an object indeterminate. An object definition with no initializer and an empty-parentheses construction both perform this same default construction.
 
 \begin{openitem}
@@ -917,7 +917,7 @@ The value sets and encodings of \code{f32} and \code{f64} shall conform to the b
 \provision
 The object representation of \code{bool} is implementation-defined and shall provide distinct representations for \code{false} and \code{true}.
 
-\provision
+\provision\label{prov:character-code-unit-types}
 The character primitive types \code{char}, \code{wchar}, and \code{dchar} are distinct types, not aliases of integer types. They have signless 8-, 16-, and 32-bit code-unit representations associated with UTF-8, UTF-16, and UTF-32, respectively. Their numeric code-unit values are nonnegative; a representation of width \(N\) encodes a code-unit number from 0 through \(2^N-1\). A single code unit need not represent a complete Unicode character or scalar value. Arithmetic does not require automatic Unicode validation after every operation. Every bit pattern of the specified width is a valid character code-unit value. Validation of encoded text is separate; requirements for malformed encoded sequences remain open. Character arithmetic and conversions are specified in \S\ref{sec:character-arithmetic}.
 
 \begin{openitem}
