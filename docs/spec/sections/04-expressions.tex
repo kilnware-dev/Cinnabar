@@ -247,7 +247,7 @@ The contexts that materialize temporary objects, and expression-specific boundar
 \provision
 A function pointer may be used as the callee of a function call. The parameter types, ordinary and raised result interfaces and calling convention are those of its designated function type. Calling through a null pointer or a pointer that does not designate a callable function of that type has undefined behavior.
 
-\provision
+\provision\label{prov:call-evaluation-order}
 The receiver and argument expressions of a function call shall be evaluated in this sequence: the receiver, when present, then each argument in lexical order. Evaluation of each receiver or argument expression, including its side effects and transfers of destruction responsibility, shall complete before evaluation of the next expression begins. If evaluation terminates before the call can be performed, later argument expressions shall not be evaluated. Temporary-reference parameters bind in lexical parameter order and consume their corresponding arguments and assume their destruction responsibility. At call completion those parameter references expire in reverse binding order. Responsibilities already established remain subject to the applicable cleanup rules (\S\ref{sec:full-expressions} and \S\ref{sec:scope-exit}).
 
 \provision
@@ -307,13 +307,13 @@ Sequencing of expression forms other than function-call receivers and arguments,
 \provision
 The language supplies the type \code{initializer_list<T>} for a list of element values of type \code{T}. The element type shall be an object type; reference types, \code{void}, and function types themselves are not object types. A pointer type is an object type. It is a non-owning, read-only view over the materialized list elements; it does not confer ownership of the backing elements or extend their lifetimes. The type is supplied by the language rather than defined by an ordinary user class template.
 
-\provision
+\provision\label{prov:initializer-list-context}
 A braced list in a parenthesized argument list supplies one argument, not a sequence of function arguments. Its element type \code{T} is supplied by a receiving parameter of type \code{initializer_list<T>} for which the element type is independently established. The braced list alone does not deduce a missing element type. An empty list is permitted with the same type context.
 
-\provision
+\provision\label{prov:initializer-list-elements}
 The elements are evaluated and initialized as values of the established element type in their order of appearance, using ordinary initialization rules. Their backing storage contains the corresponding element objects in contiguous order. They are accessible through the initializer-list value only with read-only access. The elements remain live throughout evaluation of the enclosing receiving full expression, including execution of the called function or constructor. Cleanup of initialized backing elements, including when evaluation exits through a raised failure, follows the ordinary full-expression cleanup rules (\S\ref{sec:full-expressions}). Copying or retaining the list value does not extend the storage duration or lifetime of its backing elements.
 
-\provision
+\provision\label{prov:initializer-list-access}
 The operation \code{size()} returns the element count as \code{usize}. The operation \code{data()} returns a read-only pointer of type \code{T*} designating the first element if the list is nonempty. These operations do not transfer destruction responsibility. For an empty list, \code{size()} returns zero and \code{data()} returns \code{nullptr}. Default construction produces an empty list. Copy construction and initialization from a list of the same type copy the view, not its backing elements.
 
 \provision
@@ -698,7 +698,7 @@ Only an alternative of the same type is propagated by the rule stated here. Conv
 
 \subsubsection{Compound Form}
 
-\provision
+\provision\label{prov:compound-dispatch-matching}
 In compound dispatch on a function result represented by a tagged union, a case label identifies an alternative by its type. A \code{return default:} covers remaining ordinary alternatives, a \code{raise default:} covers remaining raised alternatives, and an unqualified \code{default:} covers remaining alternatives in either channel. Two defaults shall not overlap in their covered channel; a return default and a raise default may coexist. Explicit cases take precedence over defaults. When exactly one label applies, execution begins at the corresponding branch.
 
 A compound dispatch may handle ordinary tagged-union alternatives and raised failures in the same body. An explicit case type matches the associated value by semantic type in either channel. If the same type occurs in both interfaces, a single explicit case handles both occurrences; the case body observes the corresponding value under the ordinary case-binding rules, and its yields establish the same dispatch result under the ordinary yield rules. This matching does not merge the channels of an unhandled outcome. Each ordinary alternative of a tagged-union result shall match an explicit case or an applicable default. A single ordinary result may pass through an otherwise failure-only dispatch unchanged. Raised alternatives that have no matching case or applicable default propagate automatically, subject to the enclosing explicit or inferred failure interface. A duplicate explicit case type is ill-formed, including when that type occurs in both interfaces.
@@ -737,7 +737,7 @@ Initialization from a relocated payload follows \S\ref{sec:relocation-expression
 
 \subsubsection{Handling Raised Failures}\label{sec:constructor-failures}
 
-\provision
+\provision\label{prov:raised-failure-propagation}
 A raised failure is a typed returned outcome of the called operation, not a thrown exception. After the call completes its ordinary scope-exit or construction-failure cleanup, the caller examines the returned outcome. Unless compound dispatch handles the failure at that call site, it propagates by returning the failure outcome from the enclosing function or canceling the enclosing construction, as applicable. This is ordinary result-based control flow, not exception throwing, catching or exception-stack unwinding. Raised failures and ordinary results are distinct semantic channels of a returned outcome, with no prescribed physical representation or ABI: a declared or inferred \code{!} payload propagates automatically through compatible enclosing functions and must be handled when it cannot propagate, while a \code{|} result alternative is an ordinary returned value that is handled only when the caller explicitly dispatches on it. A raised failure from an ordinary function propagates through each enclosing ordinary function whose effective failure set contains that exact payload type, including a type inferred by \code{var}; it becomes the caller's raised outcome and does not select an ordinary return alternative. A raised failure from a call in a constructor cancels that constructor and propagates when its payload type is in the constructor's effective failure set. A constructor selected for an implicit conversion participates in the same construction-failure and propagation rules as any other constructor. In particular, if construction of a converted argument fails, the target function is not invoked. A failure from a base, member or array-element initializer propagates through an enclosing constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A constructor failure from construction within an ordinary function propagates when its payload type is in the function's effective failure set. A raised type absent from the enclosing context's effective failure set shall be handled at the call or construction site, except that an unhandled raised outcome escaping program-duration initialization at global, namespace or shared class scope terminates execution under \S\ref{sec:program-storage}; only ordinary alternatives require exhaustive handling. The payload and its destruction responsibility propagate without conversion or reinitialization. A handled failure does not propagate from that site. A failure declaration containing \code{var} infers unhandled outcomes that return from the enclosing operation under \S\ref{sec:raise-statements}; it does not infer a failure merely because the callee can produce it if all such outcomes are handled.
 
 \provision

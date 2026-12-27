@@ -381,7 +381,7 @@ return alternative = type | "var";
 \provision
 A function’s return form specifies either one return type, a tagged union return type, or a request to infer the return form using \code{var}. In an alternative return form, each listed type is an alternative of the tagged union returned by the function. A function shall not declare a temporary reference as its return type or as an alternative type. The type \code{void} is permitted as an alternative type (\S\ref{sec:void-type}).
 
-\provision
+\provision\label{prov:function-result-channels}
 The possible ordinary result and raised failure interfaces are established at compile time. An execution selects an outcome in exactly one channel. After inference and alias resolution the two interfaces may share a semantic type. Types remain unique within each interface. A transparent alias does not create a distinct type. Returning and raising a value of the shared type select their respective channels, not a common channel. An omitted raised interface is empty. This rule does not prescribe a physical representation or ABI.
 
 \provision
@@ -793,7 +793,7 @@ declaration statement = variable declaration | shared block declaration | local 
 local type declaration = class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
 \end{grammarcode}
 
-\provision
+\provision\label{prov:expression-statement-results}
 A statement that completes normally produces no value. The expression of an expression statement, if present, an expression used as a \code{for} initializer, and a \code{for} iteration expression shall have type \code{void}, except that (1) after removing any enclosing parentheses, an expression whose outermost operator is prefix or postfix \code{++} or \texttt{-\kern0pt-}, assignment, or compound assignment may have a non-\code{void} type; (2) after removing any enclosing parentheses, the expression is a direct function call, direct member call, or overloaded-operator expression for which overload resolution selects a function declaration marked \code{discard}; or (3) after removing any enclosing parentheses, the expression is a direct new-expression. In each exception, the expression result is discarded as if by an explicit \code{discard} statement. Discarding a new-expression result does not end the constructed object's lifetime or release its supplied storage. A relocation expression beginning with \code{$} does not grant implicit discard permission. To discard a relocation result explicitly, write \code{discard $object;}; this ends the temporary-reference lifetime and discharges its destruction responsibility according to the ordinary full-expression rules, without itself selecting a move constructor for a directly named complete object. Explicit abandonment remains governed by its own rules. The permission for a discard-marked function does not apply to a call through a function-pointer or function-reference value, even if that value designates a function declared with \code{discard}, because the marker is not part of the function type. An assignment, marked call, or new-expression nested inside a larger expression does not grant permission to discard that larger expression.
 
 \begin{example}

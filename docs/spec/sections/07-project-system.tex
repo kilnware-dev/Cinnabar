@@ -50,7 +50,7 @@ Unrelated targets do not implicitly inherit source files, import environments, d
 
 \subsection{Executable Entry Point}\label{sec:executable-entry-point}
 
-\provision
+\provision\label{prov:executable-main-signature}
 A Cinnabar executable target shall define a global ordinary function named \code{main} with the semantic return type \code{i32} and exactly two ordinary parameters of semantic types \code{i32} and \code{char**}, respectively. It shall not declare a raised failure interface. Parameter identifiers are not part of this signature. A zero-parameter declaration is not a valid executable entry point.
 
 \begin{example}
