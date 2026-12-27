@@ -75,7 +75,7 @@ call argument = (["@"], assignment expression | braced initializer), ["..."];
 \provision
 A result-dispatch suffix on a parenthesized direct initializer handles the construction outcome at that destination under \S\ref{sec:constructor-failures}. It does not initialize a separate ordinary result object before the destination. On failure, the destination is not live.
 
-\provision
+\provision\label{prov:array-bound-context}
 An \code{array bound} that uses its \code{identifier} alternative shall name a single value template parameter visible at that declaration. Every supplied array bound shall evaluate, after substitution where applicable, to a nonnegative integer. This rule permits dependent array bounds such as \code{element_t[count] data} in a class template.
 
 \begin{openitem}
@@ -304,7 +304,7 @@ Each array type suffix with a bound gives a nonnegative constant element count. 
 The remaining detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including unresolved constructor selection for braced-list arguments (\S\ref{sec:initializer-list-arguments}).
 \end{openitem}
 
-\provision
+\provision\label{prov:inferred-value-initialization}
 A \code{var} declaration infers the declared type from its required initializer. The initializer shall be present, and its expression shall have a type independently of the declaration’s inferred type. A numeric literal by itself does not determine an inferred type; consequently, a declaration such as \code{var x = 32;} is ill-formed. The inferred type is the initializer expression’s type, excluding a top-level reference and top-level \code{const}; the initializer is evaluated once to initialize the declared object. \code{const var} makes the declared object const. No other qualifier may precede \code{var}.
 
 \begin{example}
@@ -324,19 +324,19 @@ Every ordinary instance member function declares its object parameter explicitly
 \provision
 The explicit object parameter, when present, shall be the first parameter and shall occur exactly once. It is not written at a member-call site; the receiver supplies it. Constructors and destructors do not declare an explicit object parameter; each implicitly receives a mutable reference to the object through \code{this}. Destructor receiver mutability is independent of the object's ordinary mutability (\S\ref{sec:destruction}). A member function declared in a base class may be called on a derived-class object when the receiver can bind to the function's object parameter through an accessible, unambiguous derived-to-base conversion.
 
-\provision
+\provision\label{prov:constructor-implied-this}
 A constructor is declared as \code{fn} followed by the class name and has no return type. Its implicit mutable \code{this} reference designates the destination object being constructed. A constructor may declare one or more distinct direct failure payload types after \code{!}, separated by \code{|}. Repeating a payload type in the declaration is ill-formed. A constructor failure declaration containing \code{var} retains its explicitly listed types and infers the additional failure outcomes of its construction, including propagated failures from calls and subobject initialization, under \S\ref{sec:raise-statements}. The existing rules for automatically propagated subobject construction failures apply independently of whether \code{var} is present. A constructor may initialize members in a colon-separated initializer list before its body. Initializers are comma-separated and are evaluated in member declaration order, regardless of their textual order. A constructor may instead assign members in its body. Construction supplies the destination object through the implicit mutable \code{this} reference; \code{@} does not mark that destination. In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
-\provision
+\provision\label{prov:failure-declaration-form}
 An ordinary function or operator function may declare failure alternatives after \code{!}, separated by \code{|}. Each concrete type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. Repeating an explicitly listed type is ill-formed. The failure declaration may contain \code{var} as its only alternative, or once at any position among concrete types. Its position has no semantic significance. It requests inference under \S\ref{sec:raise-statements}, not an additional payload type. The effective failure set is part of the function type and declaration interface and shall agree across redeclarations. Functions shall not be distinguished solely by their raised failure interfaces; overload identity does not use this set. An omitted failure declaration denotes an empty direct failure set.
 
 \provision
 In a declaration with \code{var} and a corresponding definition, the effective failure set is determined from that definition, not from the absence of a body at the declaration. The inferred set shall be available when needed to check a caller's interface. Operation requirements use the matching rules in \S\ref{sec:concepts} instead of body inference.
 
-\provision
+\provision\label{prov:default-constructor-selection}
 A zero-argument constructor can be called without ordinary arguments, either because it has no ordinary parameters or because all of them have defaults. A public default constructor is implicitly declared only if the class has no user-declared constructor other than a copy or move constructor. A user-declared constructor with other parameters suppresses implicit default construction; a user-declared zero-argument constructor is selected under ordinary overload rules. When it is declared \code{= default}, it requests the same generated initialization. The generated default constructor default-initializes each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base in base-clause order, then each instance data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization of a class and empty-parentheses construction, as in \code{Foo()}, use this same constructor; empty-parentheses construction of other object types follows the default-construction rules in \S\ref{sec:construction}.
 
-\provision
+\provision\label{prov:constructor-argument-marker}
 When a constructor is selected, each argument corresponding to an ordinary parameter declared \code{mut} shall be prefixed with \code{@}; an argument corresponding to any other parameter shall not be prefixed with \code{@}. The implicit \code{this} destination is supplied by construction and is never marked. This rule applies to constructor-call expressions, parenthesized direct initialization, and new-expression construction arguments wherever the construction operand uses a supported constructor-call form. Copy initialization and braced/list initialization do not provide marked constructor-argument slots, so they cannot select a constructor requiring mutable access to an argument. An explicit ordinary function call nested in a constructor argument follows the ordinary function-call rules.
 
 \provision
@@ -403,13 +403,13 @@ The declaration permits the call to \code{puts} as an expression statement witho
 \provision
 If a function declarator omits the return form, its return type is \code{void}. This applies to ordinary functions and operator overloads. Omitting the return form is equivalent to explicitly declaring \code{-> void}.
 
-\provision
+\provision\label{prov:inferred-return-alternatives}
 The explicitly listed types in an alternative return form shall be distinct. Each type identifies exactly one alternative. A return form containing \code{var} retains every explicitly listed type and additionally infers the distinct types of values returned from the function, including alternatives returned by propagation through abbreviated result dispatch (\S\ref{sec:result-dispatch}). The inference marker may occur alone or once at any position in the alternative list; it is not itself a type. A valueless return and reachable normal completion at the end of the function body contribute \code{void}. Ordinary result alternatives of called functions that are consumed, discarded or handled without returning them from the enclosing function do not contribute merely because a call occurs. Without \code{var}, every returned or propagated alternative shall match a listed type. A program that needs multiple alternatives carrying values of the same type shall wrap those values in distinct class types.
 
-\provision
+\provision\label{prov:inferred-single-result}
 For a function whose resolved ordinary interface contains exactly one distinct semantic type, including a mixed explicit/inferred return form, that type is its ordinary return type, not a one-alternative union. Multiple distinct types establish a tagged union return form with those alternatives. A lambda follows the same result-inference rules as an ordinary function. If no normal result can be inferred because all paths diverge or return failure outcomes, the ordinary return type is \code{void}; this does not establish a normal return on any such path. The ordinary return form and the failure declaration are inferred independently. A returned temporary reference supplies its designated object type under \S\ref{sec:return-statements}, not a temporary-reference return type.
 
-\provision
+\provision\label{prov:return-inference-cycle}
 Return inference uses values established by all return statements, ordinary reachable normal completion and outgoing alternatives of abbreviated result dispatch. Ordinary unreachable return statements still participate; branches discarded by compile-time selection do not. The same distinction applies to failure inference. Recursive result inference is permitted when independently determined concrete result types supply a sufficient inference seed; an unresolved cycle requires explicit type information. A returned operand shall obtain a semantic type under the ordinary expression typing rules; \code{var} by itself supplies no target type for a context-dependent literal. When a declaration with an inferred return form has a corresponding definition, the return form is inferred from that definition. For a function template, inference is performed for the substituted specialization. If a call requires an inferred return form, that form shall be determined before any checking that depends on its type. Inference does not cause overload selection to depend on the caller's expected result type.
 
 \begin{example}
@@ -959,7 +959,7 @@ A function with a single \code{void} return type may complete normally at the en
 \provision
 For a result of object type, the operand shall initialize the returned object by the ordinary initialization rules. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}. If the operand yields a temporary reference, the result shall be of object type and shall be constructed from the designated object. If this initialization selects move construction, \S\ref{sec:relocation-from-temporary-reference} applies. The returned object is established before cleanup of the return operand and the function scope.
 
-\provision
+\provision\label{prov:reference-return-marker}
 For an ordinary-reference result, including a reference alternative of a tagged result, a return operand that supplies a mutable reference shall explicitly request mutable access with \code{@}. The source designation shall independently permit mutable access. The requirement applies after resolution of deduced and dependent qualifiers. A return operand may contain this marker when the selected result is a read-only reference, including a read-only specialization of the same declaration; the marker does not upgrade the source's access. An invocation's receiver marker is governed by \S\ref{sec:function-calls}; to mark the result of an invocation rather than its receiver, the invocation may be parenthesized as the operand of the access marker.
 
 \provision
@@ -1042,10 +1042,10 @@ Both raise sites may produce the same declared failure type. Repeating \code{Err
 \provision
 In a constructor, after establishing the failure and its associated value, the statement cancels construction. The constructor exits, required cleanup is performed, and the failure value becomes available at the construction site (\S\ref{sec:construction}). This transfer conveys a constructor failure to the construction site rather than returning a function result. Subsequent propagation follows \S\ref{sec:constructor-failures}.
 
-\provision
+\provision\label{prov:effective-failure-inference}
 A function's effective failure set includes its explicitly listed failure types and any failures included by the existing subobject-construction rules. If the failure declaration contains \code{var}, the set also includes every payload type of an explicit \code{raise} and every failure outcome that can propagate from a call or construction to the enclosing function's caller under \S\ref{sec:constructor-failures}. A propagated payload retains its semantic type. A failure handled at its call or construction site does not contribute through that site, but a failure produced or propagated by a handler contributes under the same rules. Merely producing or consuming an ordinary return alternative does not contribute to the failure set.
 
-\provision
+\provision\label{prov:failure-inference-fixed-point}
 Inference uses the effective failure sets of selected operations and the outgoing failure outcomes of the definition, rather than those observed in one execution. Ordinary unreachable raise statements participate, but compile-time discarded branches do not. Where definitions depend on one another, the inferred sets shall contain the least set of payload types satisfying these requirements; recursive calls do not introduce new types by themselves. Explicit and inferred occurrences of the same semantic type identify one failure alternative. If there are no explicit or inferable failures, the inferred set is empty. Without \code{var}, an explicit raise or propagated failure shall be covered by the effective failure set or handled where permitted by the ordinary failure rules.
 
 \begin{example}

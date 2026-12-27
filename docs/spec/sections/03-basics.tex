@@ -609,7 +609,7 @@ implicitly_copyable other_copy = other;
 The unmarked declared copy constructor permits direct initialization but not copy initialization. The \code{implicit} marker permits copy initialization. In contrast, a class with no user-defined destructor or declared copy constructor and exclusively implicitly copyable members, such as a class containing only two \code{i32} coordinates, has an implicitly callable generated copy constructor.
 \end{example}
 
-\provision
+\provision\label{prov:generated-copy}
 A generated or explicitly defaulted copy constructor first copy-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. It copies primitive and pointer values by value, preserves the designation of an ordinary reference member, copies array elements in ascending index order, and copy-constructs class subobjects using their selected copy constructors. For a tagged union, the generated copy preserves the active tag and copy-constructs only its active payload; every payload alternative shall be copyable for the generated operation to be available. An untagged union has no generated copy operation because the active member is not recorded. Each base and member copy operation shall be accessible from the generated constructor's class context.
 
 \provision
@@ -635,7 +635,7 @@ For each physical relocation performed by member relocation (\S\ref{sec:relocati
 \provision
 When a move operation selects a user-defined move constructor, binding its source parameter consumes the argument reference and transfers destruction responsibility to the parameter. Move constructors may declare and propagate raised failures. If destination construction fails, destroy the successfully constructed destination subobjects in reverse applicable construction order and clean up the relinquished source according to its remaining lifetime state. Ownership is not restored to the caller; the former bearer must not destroy the object again. No automatic rollback is required. Source parameter cleanup follows ordinary temporary-reference lifetime rules. On success destination destruction responsibility follows the initialization context.
 
-\provision
+\provision\label{prov:generated-move}
 A user-defined move constructor defines how the destination value is established and may repair relationships within that value. A generated move constructor first move-constructs each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base-class subobject in base-clause order, then initializes non-static data members in declaration order. Primitive and pointer members are transferred by value, ordinary reference members preserve their designation, array elements are handled in ascending index order, and a tagged union preserves its active tag and moves only its active payload. An untagged union has no generated move constructor because the active member is not recorded. For a class subobject, the generated move follows the same rules recursively. For each object-valued subobject move, an independent temporary reference assumes responsibility for the source subobject from the enclosing destruction obligation. A selected user-defined move constructor receives that reference under the ordinary parameter rules. Generated subobject moves abandon their source after establishing the destination. Shared virtual bases are moved only by the most-derived move operation. On successful completion the generated move abandons the root source through its source reference, ending any remaining live subobject lifetimes without destructor invocation. The default move model is representation transfer, establishment of the destination, and abandonment of the source; for types with nontrivial subobject operations, the generated steps above preserve the corresponding custom move behavior. The compiler may transfer an object representation only when doing so is observationally equivalent to these generated steps and does not bypass a selected user-defined move. If a generated move fails, clean up successfully established destination subobjects in reverse applicable construction order and clean up only the remaining live source subobjects for which destruction responsibility has not already been discharged or transferred. This failure-cleanup rule does not require resurrecting a consumed subobject or returning ownership to the caller. The generated move is unavailable if any required base or member subobject move is unavailable, inaccessible from the generated constructor's class context, or otherwise cannot be selected. Its effective failure interface contains the failures propagated by the required operations. Availability is checked for every possible tagged-union payload. It does not fall back to copying.
 
 \provision
@@ -706,7 +706,7 @@ Destruction completes when the destructor has finished, including the destructio
 \provision
 A destructor shall not declare a raised failure interface or propagate a raised failure. Any potential failure that would escape a destructor is statically ill-formed, including failures from implicit cleanup operations. A destructor may invoke fallible operations only when every raised outcome is handled within it. These requirements apply to explicit and implicit destruction, including cleanup after failed construction; runtime termination is not a substitute for static enforcement.
 
-\provision
+\provision\label{prov:destructor-mutable-this}
 A destructor is declared with a destructor name following \code{fn} and an empty parameter list, for example \code{fn ~Foo()}. It implicitly receives a mutable reference to the object through \code{this}, regardless of the object's ordinary mutability. This is a destructor-specific exception to ordinary mutability rules and applies to both explicit and implicit destructor invocation. No receiver parameter is declared.
 
 \begin{example}
@@ -769,7 +769,7 @@ The inner relocation creates a temporary reference that bears destruction respon
 \provision
 The size of an object is the number of bytes in its object representation, including any padding. Ordinary complete objects have size of at least one byte, except arrays whose size is determined by the array-size formula. In particular, a complete empty class object has size of at least one byte. An empty base-class subobject or an empty non-static data member subobject may have a size of zero bytes; no special attribute is necessary to permit this layout. A subobject that requires live value or implementation-managed representation bytes shall retain those required bytes.
 
-\provision
+\provision\label{prov:array-size-and-zero}
 An array type may have a nonnegative number of elements. Each element has the size of a complete object of the element type. Consecutive elements shall occupy consecutive storage, with padding included in the size of each element. The stride between consecutive elements shall be a multiple of the alignment required of the elements. The size of an array is its element count multiplied by the size of one element, including when either factor is zero. A zero-length array has size zero even as a complete object, requires no dummy element, and has no element construction, copying, movement, or destruction. Its array-object lifetime and alignment requirements remain distinct from those of elements.
 
 \provision
@@ -825,7 +825,7 @@ Two objects overlap in occupancy if they occupy at least one common byte at the 
 \provision
 A program shall ensure that an earlier object’s occupancy has ended before replacing that object or constructing another object in its storage, except where simultaneous occupancy is expressly permitted. Ending lifetime alone does not make storage reusable while destruction or construction-failure cleanup is in progress. After occupancy ends, the storage may be reused subject to the occupancy of any other object.
 
-\provision
+\provision\label{prov:pointer-lifetime-provenance}
 Pointers and ordinary references designating an object carry provenance associated with that object. Ending its lifetime invalidates those designations, including upon abandonment or physical relocation. Construction of a replacement object at the same address does not renew their validity. Ending the designated object's lifetime does not by itself prohibit evaluation of the stored pointer value: copying it, assigning it to another pointer object, comparing pointer addresses or overwriting it remain permitted with respect to that lifetime invalidation. Access through a pointer with invalidated provenance or through an invalidated ordinary reference has undefined behavior. A pointer to a destroyed object may compare equal to a pointer to a new object at the same address without designating the new object. Evaluating a pointer does not restore provenance. A pointer designating available storage may be used for construction under \S\ref{sec:new-expressions}; construction does not grant that pointer provenance for the new object. The result of the new-expression designates the newly constructed object. These execution requirements do not require static lifetime or provenance tracking.
 
 \provision
@@ -1045,7 +1045,7 @@ The remaining lookup rules, permissible operand types of type constructors, and 
 \provision
 A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, complete ordinary result interface, complete raised failure interface, and calling convention. The interfaces shall be resolved concrete types under the same type-equivalence rules as function declarations. They may share a semantic type; the ordinary and raised interfaces remain separate components of function-type identity. Omission of the result or failure interface denotes void or no failures respectively. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
 
-\provision
+\provision\label{prov:function-pointer-identity}
 A function type may be named by a type alias. A pointer to a function type is an object type and may be formed through that alias or by applying a pointer suffix to a parenthesized function type. Function pointers are nullable and default-initialize to null. Function pointer arithmetic is ill-formed. Implicit conversions between pointers to distinct function types are not permitted, including widening or dropping either result interface. No implicit adaptation thunk is introduced. A function type itself shall not be used as an object type.
 
 \begin{example}
@@ -1061,13 +1061,13 @@ using Native = (extern "system" fn(i32) -> i32)*;
 Function references, variadic function types, and the remaining syntax for foreign ABI definitions remain to be specified.
 \end{openitem}
 
-\provision
+\provision\label{prov:object-qualification}
 The qualifier \code{mut} or \code{const} applies to the type immediately following it. A value binding is mutable by default; \code{const T} makes that value non-mutable, and \code{mut T} explicitly makes it mutable. An ordinary reference or pointer designates a const object unless its designated type is qualified by \code{mut}. The pointer value itself is mutable by default, independently of whether its designated object is const. A type shall not be qualified with both \code{mut} and \code{const} at the same level.
 
-\provision
+\provision\label{prov:deduced-dependent-mutability}
 In a function declaration, \code{auto this} or a parameter of ordinary-reference type with qualifier \code{auto} introduces independently deduced mutability. A dependent qualifier \code{auto(source)} derives mutability from an accessible object designator, including an accessible variable, parameter, member or designated pointee. A function is not itself an object with mutability; a function pointer object is. \code{auto(ptr)} refers to the pointer object and \code{auto(*ptr)} refers to the pointee. Deduction precedes qualification conversions and cannot remove constness. A dependent parameter does not independently deduce mutability. Ordinary binding rules then apply.
 
-\provision
+\provision\label{prov:mutability-specialization}
 Each combination of deduced parameter mutabilities determines a distinct function specialization. Its body and result alternatives are checked with substituted qualifiers. A dependent result qualifier does not participate in argument deduction. A bare deduced qualifier in a result or a dependent qualifier naming an inaccessible source or a source with no object mutability is ill-formed. Ordinary lifetime and access requirements remain in force. The exact additional expression forms beyond established object designators remain open.
 
 \begin{example}

@@ -93,7 +93,7 @@ The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} use ordinary t
 \provision
 In an ordinary member function that declares an explicit object parameter, \code{this} denotes that reference parameter. In a constructor or destructor, \code{this} denotes the implicit mutable reference to the object being constructed or destroyed (\S\ref{sec:declarations} and \S\ref{sec:destruction}). In each case \code{this} is a reference, not a pointer, and is a primary expression. Within a scope block, \code{this} denotes its associated object (\S\ref{sec:scope-blocks}). In other contexts, \code{this} is not an expression.
 
-\provision
+\provision\label{prov:mutable-receiver-prefix}
 The prefix operator \code{@} requests mutable access to the designation produced by its operand. It never removes constness. For a member invocation, the marker applies to the receiver of the first member invocation reached in the postfix chain, including any preceding member and subscript designators. It does not mark subsequent invocations. The receiver is evaluated exactly once, including all index expressions and side effects. Thus \code{@items[index].update()}, \code{@holder.field.write(42)}, and \code{@foo.bar().baz()} are permitted subject to ordinary access checks; the last marks only the invocation of \code{bar}. A parenthesized receiver is also permitted.
 
 \provision
@@ -244,7 +244,7 @@ The contexts that materialize temporary objects, and expression-specific boundar
 
 \subsection{Function Calls}\label{sec:function-calls}
 
-\provision
+\provision\label{prov:indirect-call-signature}
 A function pointer may be used as the callee of a function call. The parameter types, ordinary and raised result interfaces and calling convention are those of its designated function type. Calling through a null pointer or a pointer that does not designate a callable function of that type has undefined behavior.
 
 \provision\label{prov:call-evaluation-order}
@@ -259,7 +259,7 @@ In an explicit function call, \code{@} before an argument requests mutable acces
 \provision
 For an ordinary instance member call, the receiver is supplied implicitly as the explicitly declared object parameter. Construction supplies the implicit mutable \code{this} reference to the destination and does not mark it; constructor arguments follow the rules in \S\ref{sec:declarations}. Destructor invocation likewise supplies an implicit mutable \code{this} reference and does not require a receiver marker, regardless of the object's ordinary mutability (\S\ref{sec:destruction}). In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
 
-\provision
+\provision\label{prov:temporary-mutable-receiver}
 An owned mutable temporary may invoke a mutable member function without an explicit marker. If both mutable and immutable receiver overloads are otherwise eligible, the mutable overload is preferred for that temporary; if unavailable, the immutable overload may be selected. A reference result retains its access capability and is not treated as an owned mutable temporary. Applying \code{@} to a const reference does not itself make the expression ill-formed, but does not permit a mutable operation.
 
 \begin{example}
@@ -387,7 +387,7 @@ Remaining details of integer arithmetic, including division and remainder edge c
 
 \subsection{Logical and Bitwise Operators}
 
-\provision
+\provision\label{prov:no-implicit-bool}
 No implicit conversion between \code{bool} and any other value type is permitted, including through a user-defined conversion. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A class may provide a conversion function to \code{bool}, usable by an explicit cast such as \code{(bool)value} but never by an implicit conversion.
 
 \provision\label{prov:boolean-logic}
@@ -428,10 +428,10 @@ An explicit conversion may convert an integer to an enumeration or an enumeratio
 
 \subsection{Pointer Differences}\label{sec:pointer-differences}
 
-\provision
+\provision\label{prov:pointer-difference-null}
 Pointer subtraction shall have operands of the same pointer-to-object type. The result has type \code{ptrdiff}. Two null pointers yield zero.
 
-\provision
+\provision\label{prov:pointer-difference-array}
 Otherwise the operands shall identify positions in the same array of the pointed-to type. The result is the first position’s index minus the second position’s index. For this purpose, a pointer one past the last element has index equal to the element count, and an object that is not an array element is treated as the sole element of an array.
 
 \provision
@@ -444,23 +444,23 @@ The remaining pointer conversion and arithmetic rules remain to be specified.
 
 \subsection{Pointer Conversions}\label{sec:pointer-conversions}
 
-\provision
+\provision\label{prov:null-pointer-literal}
 The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. Explicit conversion to \code{bool} yields \code{false}. No implicit conversion to \code{bool} is permitted.
 
 \begin{openitem}
 The spelling of the null pointer literal type when named in a type specifier, its representation, and conversion and comparison details not specified above remain to be specified. Its interaction with pointer-to-member types remains open with those types.
 \end{openitem}
 
-\provision
+\provision\label{prov:pointer-cast-qualification}
 An explicit pointer conversion uses cast syntax, for example \code{(T*)p}. An ordinary cast uses static type information; it shall not perform dynamic type checking or remove readonly qualification (\code{const} qualification or the default readonly designation of a reference or pointer). Removal of readonly qualification requires a separate intrinsic. The cast performs the conversion specified by this document for the target type.
 
-\provision
+\provision\label{prov:void-pointer-conversion}
 A pointer to an object type may implicitly convert to \code{void*}, subject to the applicable qualification restrictions. The conversion preserves the pointer value. Conversion from \code{void*} to a pointer to an object type requires an explicit conversion. Explicitly converting the converted value back to its original pointer type recovers the original pointer value.
 
 \provision
 A null \code{void*} converts explicitly to a null pointer of the target object pointer type. A non-null \code{void*} explicitly converted to a pointer to an object type retains its storage address if that address satisfies the target type’s alignment requirement. Object access through the result is subject to \S\ref{sec:lifetime-and-access} and \S\ref{sec:object-alignment}.
 
-\provision
+\provision\label{prov:integer-pointer-conversion}
 A conversion between a pointer type and an integer type shall be explicit. Converting a pointer value to an integer type documented as sufficiently wide for that pointer type and then converting the resulting integer back to the original pointer type recovers the original pointer value. The numerical address mapping is otherwise implementation-defined. Conversion of the integer value zero to a pointer is not required to produce a null pointer; use \code{nullptr} to obtain a null pointer portably. Conversion of a valid pointer to an integer produces a value independent of the designated object’s lifetime. Conversion of an integer to a pointer does not by itself establish object provenance, even if a live object occupies the corresponding address. The implementation shall document the supported integer types and which are sufficiently wide for each pointer type.
 
 \provision
@@ -473,7 +473,7 @@ The remaining qualification and pointer-conversion rules, including the result o
 
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
-\provision
+\provision\label{prov:user-defined-conversion-sequence}
 There are no implicit integer promotions in this language. The conversion model does not provide implicit common-type conversions for integer operands of built-in arithmetic, comparison, or bitwise operators. Their operand-type requirements apply independently of the conversion sequences permitted for other purposes. The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, permitted numeric conversions, pointer conversions, and qualification conversions. The explicit-only conversion rule for distinct concrete numeric types and the contextual meta numeric rules apply to viability and conversion sequences. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. An explicitly declared conversion function provides a user-defined conversion from its object type to its result type. A constructor marked \code{implicit} may provide a user-defined conversion from an expression of another type to its class type when it is viable with that expression as its single supplied argument. Matching that expression to the constructor parameter shall use only permitted standard conversions; the constructor itself is the one user-defined conversion in the sequence. Selection is static; no dynamic type check or dispatch selects a conversion function or constructor. Conversion functions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. The prohibition on implicit conversions to or from \code{bool} applies even to a conversion function or constructor marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision\label{prov:call-candidate-viability}
@@ -481,7 +481,7 @@ For an overloaded function call, constructor invocation, or operator expression,
 
 Subject to the owned-temporary receiver preference above, among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and object parameter and better for at least one. When all conversion sequences tie, explicit constraints are compared as specified in \S\ref{sec:templates}. If the constraints are equivalent, a non-template declaration is better than a function-template specialization. Tied function-template specializations are compared by the parameter-pattern ordering rules in \S\ref{sec:templates}; remaining incomparable patterns are unordered. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate makes the call ill-formed; the absence of one unique best candidate makes it ambiguous.
 
-\provision
+\provision\label{prov:conversion-rank}
 Conversion sequences are ranked in this order: exact match, conversion, then user-defined conversion. Sequences of different ranks are ordered by this list. Sequences with the same rank are indistinguishable unless a more specific rule in this specification orders them. Operator overload resolution uses these candidate and ranking rules; operator notation fixes the operator token, operand count, precedence, and associativity.
 
 \provision
