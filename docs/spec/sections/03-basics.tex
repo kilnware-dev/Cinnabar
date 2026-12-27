@@ -216,40 +216,40 @@ The remaining rules for matching declarations, including generic declarations, r
 
 \subsection{Source Files, Modules, and Imports}\label{sec:source-files-and-modules}
 
-\provision
+\provision\label{prov:source-registration-identity}
 A target is a compilation and artifact-production boundary. Its registered Cinnabar source files form one Cinnabar translation unit. Each source file remains a separate parsing unit with its own import environment. The compiler resolves Cinnabar declarations and definitions across registered source files within that translation unit. Registration order does not affect program meaning, and an implementation may parse files concurrently. A source file is registered at most once per target and build variant; repeated registration does not compile its definitions more than once. Registration cycles are evaluated as an idempotent graph traversal. Foreign source files retain their frontend's translation-unit semantics.
 
-\provision
+\provision\label{prov:source-registration-effect}
 The directive \code{include "file.cb";} registers the named Cinnabar or foreign source file with the current target. The directive \code{include <library>;} registers a library dependency with the current target. Registration does not perform textual substitution, establish module membership, or by itself make declarations visible. The compiler shall resolve and validate the registered source and dependency graph.
 
-\provision
+\provision\label{prov:source-path-resolution}
 A quoted path in a source-registration directive or file-import declaration is resolved first relative to the containing source file's canonical directory, then through the target's configured \code{source-paths} in declared order. An absolute path identifies the path directly. The first existing candidate is canonicalized according to the host filesystem and identifies the source file. A file import shall identify a file in the completed registration closure for the target and build variant; registration and import meaning do not depend on parse order. A file import does not register a source file. A source-path directory does not implicitly register its contents. These path-resolution and completed-registration-closure rules also apply to quoted imports inside a module body. Generated paths whose outputs do not yet exist are subject to the separate open item below.
 
 \provision
 A \emph{symbol context} determines the declarations available to name lookup and the declaration identities exposed when that context is imported. A source file has an ordinary file symbol context. A module declaration establishes a separate, named symbol context; a declaration inside a module does not belong to the enclosing file's symbol context merely because it appears in the same source file. Namespace scopes determine the qualification of declarations within a symbol context, and do not themselves establish module visibility.
 
-\provision
+\provision\label{prov:import-target-visibility}
 The directive \code{import "file.cb";} introduces the exported declarations of the identified registered source file into the receiving symbol context. The directive \code{import <module>;} introduces the declarations exposed by the named module's symbol context. Importing either kind of context does not register a source or library. Library identifiers and module identifiers are distinct, even where they have the same spelling. A library shall be registered with a target before its interface can be imported. Within the receiving context, imports affect declarations at or after their point of appearance.
 
-\provision
+\provision\label{prov:imported-identity-visibility}
 Name lookup considers declarations in the applicable symbol context and declarations made available by its imports. Registration with the target does not by itself make another file's declarations visible. Making the same declaration identity available through multiple imports introduces it into lookup only once. Declarations inside a module are not accessible from outside that module solely because they share a source file or namespace with the use; the module or an interface that exposes its declarations shall be imported.
 
-\provision
+\provision\label{prov:exported-context-interfaces}
 The specifier \code{export} makes a declaration in an ordinary file symbol context available to importers of that file. The directive \code{export import} makes the imported declarations part of the exporting source file's interface. Ordinary file imports are not transitive unless re-exported. In contrast, the visible symbol set of a module comprises its direct declarations and the interfaces introduced by its imports and nested-module aggregation. A direct declaration in a module does not require \code{export}, and an import in a module does not require \code{export import}, to contribute to this set. Neither rule exposes declarations hidden by the imported context's own interface. Re-export and module-aggregation cycles are evaluated as the least fixed point of the union of imported declaration identities. Cycles do not create declarations on their own or cause unbounded processing.
 
 \provision
 Qualified declarations are subject to ordinary symbol-context, export, and import rules. Registering a source file does not make its externally introduced members or type-associated declarations available in other symbol contexts. See \S\ref{sec:qualified-function-definitions}.
 
-\provision
+\provision\label{prov:module-context}
 A module body may contain declarations, namespace declarations, nested module declarations, source-registration directives, and imports. A registration directive inside a module registers the identified source or library with the target but does not contribute its declarations to the module interface. A module name is not a namespace name and does not qualify declarations. Module imports and file imports inside a module do not introduce declarations into the surrounding file context. The complete visible symbol set of a module is independent of parsing and registration order.
 
-\provision
+\provision\label{prov:namespace-import-placement}
 A quoted file import within a namespace places the imported file's exposed declarations in the receiving namespace context, as if their namespace declarations were enclosed by that namespace. The file's private declarations remain unavailable to importers. A file need not repeat the receiving namespace in its own declarations. Importing a named module, by contrast, retains the namespace qualification established by that module.
 
-\provision
+\provision\label{prov:module-namespace-placement}
 The declaration \code{module namespace N \{ D \}} establishes a module named \code{N} and an associated namespace placement. Its direct declarations and imports are interpreted as though enclosed by a namespace named \code{N}. A nested module inherits the namespace placement of its enclosing module, independently of its own module name. A nested \code{module namespace} declaration extends the inherited placement by its declared identifier. Each nested module nevertheless establishes a distinct symbol context; inheritance of namespace placement does not grant visibility to the enclosing module or to sibling modules. For a body containing no nested modules, the shorthand has the same meaning as \code{module N \{ namespace N \{ D \} \}}. Declaring a module within an explicit namespace declaration remains unspecified by this revision.
 
-\provision
+\provision\label{prov:module-interface-availability}
 A module interface is available when its declaring source file is registered with the target or when a registered library or foreign frontend provides it. Repeated registration of the same module identity is deduplicated per target and build variant. Distinct module interfaces that expose the same fully qualified module name are ambiguous when that name is imported. A declaration collision within an imported interface is not silently discarded and remains subject to ordinary lookup, redeclaration, ambiguity, and overload-resolution rules.
 
 \begin{grammarcode}
@@ -267,7 +267,7 @@ library name = identifier;
 module name = identifier, {"::", identifier};
 \end{grammarcode}
 
-\provision
+\provision\label{prov:nested-module-identity}
 These productions specify the spelling and structure of the shown source directives. A top-level module has the name of its declared identifier. A nested module has the fully qualified name of its enclosing module followed by \code{::} and its declared identifier. Module imports resolve the complete name exactly, without relative lookup or fallback to a final component. Module names do not denote filesystem paths or namespaces. A module body exposes its direct declarations, its explicit imports and the interfaces of its immediately nested modules; this aggregation is recursive. Importing a nested module does not implicitly import its parent or siblings. An import of a named module is valid only when that module is available through the target's registered source, library, or frontend interfaces.
 
 \begin{example}
@@ -388,7 +388,7 @@ A scope is a region of program text used to determine the visibility of declarat
 \provision
 Within a source file’s applicable lookup environment, names declared in namespace scope may be used before their declarations. Declarations from another source file enter that environment only through the applicable import rules. The effects of declaration order on definitions, incomplete types, overload sets, and initialization remain subject to rules not yet specified.
 
-\provision
+\provision\label{prov:namespace-qualification}
 The scope resolution operator is \code{::}. A namespace declaration may use this operator between identifiers to introduce nested namespaces in a single declaration.
 
 \begin{example}
@@ -969,7 +969,7 @@ An enumeration type has named values called enumerators. An unscoped enumeration
 \provision
 Every enumeration declaration, including a forward declaration, shall explicitly specify an underlying integer primitive type. The enumeration is a distinct nominal type with the size, alignment and value representation of its underlying type. Its representable values are the representable values of that type, not just its named enumerators. Boolean, character, floating-point, pointer, reference and qualified types are not permitted as underlying types.
 
-\provision
+\provision\label{prov:opaque-enum-identity}
 A named enumeration declaration introduces or redeclares an enumeration identity in its declaration scope. Redeclarations shall agree on whether the enumeration is scoped and on its underlying type. A body defines the enumeration, including an empty body; there shall be at most one definition of an identity in a target. A forward declaration does not define any enumerator names, but establishes the enumeration's representation and permits by-value use without a visible definition. Ordinary source and import visibility determine whether an enumeration declaration and its enumerators are available; an exported forward declaration does not export a non-exported definition. Within a source symbol context, the declaration or definition need not precede its use.
 
 \provision

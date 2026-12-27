@@ -212,10 +212,10 @@ fn main(i32 argc, char** argv) -> i32 {
 
 \subsubsection{Qualified Function Definitions}\label{sec:qualified-function-definitions}
 
-\provision
+\provision\label{prov:qualified-function-scope}
 A qualified function definition shall occur at namespace scope and shall name a function in an established namespace or class scope. A namespace is established in the current target when it is declared by a Cinnabar source registered with that target. A class qualifier shall resolve, after alias resolution and template substitution, to a complete Cinnabar class whose primary complete definition belongs to the target's registered Cinnabar source set. A class whose only definition comes from a foreign frontend or library interface does not satisfy this requirement. Visibility through a same-target import does not disqualify a class whose primary definition belongs to the target's registered source set. A dependent class-template qualifier is checked after substitution. A qualified declaration may instead end in a semicolon. For a primitive type qualifier the complete-class requirement does not apply; an ordinary qualified declaration associates a function with that primitive type without changing its layout.
 
-\provision
+\provision\label{prov:qualified-function-identity}
 A qualified function definition introduces a declaration and definition in the named scope when no matching function declaration exists there. If a matching function declaration exists, the qualified definition defines that function under the ordinary identity, overload, and redeclaration rules. No prior declaration is required. The canonical namespace or class identity and the function signature determine the function's identity across the target. Declarations and definitions in different registered sources remain subject to the target-wide one-definition rule.
 
 \provision
@@ -676,7 +676,7 @@ A class forward declaration ends with a semicolon. A class definition ends with 
 
 \subsubsection{Nested Types}\label{sec:nested-types}
 
-\provision
+\provision\label{prov:nested-type-declaration}
 A class body may declare nested classes, unions, enumerations and aliases. The nested declaration belongs to the enclosing class scope and follows its current access space. Its name is available by qualified lookup through the enclosing class; the nested type is not an instance subobject. Ordinary member lookup and access rules apply, including lexical access to enclosing class declarations; no enclosing-class receiver is implicitly supplied.
 
 \provision
@@ -699,13 +699,13 @@ Classes, unions, enumerations and aliases may be declared within a block. Their 
 
 \subsubsection{Class Declarations and Definitions}\label{sec:class-definitions}
 
-\provision
+\provision\label{prov:class-declaration-identity}
 A class declaration ending in a semicolon introduces or redeclares a class identity. It supplies neither members nor base relationships nor object representation. Compatible declarations may be repeated. A class declaration containing a class body is a definition, including when that body is empty. A second definition of the same class in a target violates the one-definition rule even if its contents are identical.
 
-\provision
+\provision\label{prov:class-completeness-visibility}
 A class definition shall be visible through ordinary source or import visibility before a use requiring its completeness, including member lookup, inheritance, size, alignment and by-value storage. A forward declaration alone does not grant visibility of a definition. Exporting a definition exports the complete class definition under ordinary member access rules. Importing it does not introduce another definition. No implicit allocation or indirection is introduced.
 
-\provision
+\provision\label{prov:build-variant-class-definition}
 Different build variants may select different dependencies exporting classes with the same qualified names. No equivalence of their declarations, members, inheritance or representations is required across variants. Each consumer is analyzed against the actual selected definitions. A native linkage dependency alone does not make a class definition visible. All artifacts using the same class identity in a resolved build shall agree on its definition and ABI; incompatible changes require rebuilding affected consumers.
 
 \begin{example}
@@ -762,7 +762,7 @@ A complete \code{D} has one shared \code{A} subobject. A virtual call through th
 \end{example}
 
 
-\provision
+\provision\label{prov:function-overload-declarations}
 Member name lookup and redeclaration are governed by the rules of this specification. Remaining cases, including the open template-related redeclaration rules in \S\ref{sec:templates}, remain to be specified; C++ interoperability is a design objective, not a normative fallback to C++ rules. Overload resolution is governed by \S\ref{sec:conversions} and \S\ref{sec:templates}; any aspect those clauses do not specify remains open and is not supplied automatically by C++ rules. Functions with the same name may form distinct overloads when their parameter lists differ. Explicit constraints may distinguish candidates during overload resolution as specified in \S\ref{sec:templates}. Constraint equivalence and its effect on declaration identity are specified in \S\ref{sec:templates}. A declaration classified there as a redeclaration shall satisfy the applicable redeclaration rules. A declaration classified there as a distinct overload is governed by the applicable declaration and overload rules.
 
 \provision

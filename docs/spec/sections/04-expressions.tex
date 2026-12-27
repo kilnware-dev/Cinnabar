@@ -90,7 +90,7 @@ An explicit cast is written as \code{(T) expression}, where \code{T} is the targ
 \provision
 The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} use ordinary type-qualified lookup. The standard library provides the declarations described in \S\ref{sec:standard-integer-limits}; they are available only when visible under ordinary symbol-context and import rules. There is no privileged primitive limit expression.
 
-\provision
+\provision\label{prov:this-designation}
 In an ordinary member function that declares an explicit object parameter, \code{this} denotes that reference parameter. In a constructor or destructor, \code{this} denotes the implicit mutable reference to the object being constructed or destroyed (\S\ref{sec:declarations} and \S\ref{sec:destruction}). In each case \code{this} is a reference, not a pointer, and is a primary expression. Within a scope block, \code{this} denotes its associated object (\S\ref{sec:scope-blocks}). In other contexts, \code{this} is not an expression.
 
 \provision\label{prov:mutable-receiver-prefix}
@@ -194,13 +194,13 @@ A lambda expression creates an object of a distinct closure type associated with
 
 \subsection{Scope Blocks}\label{sec:scope-blocks}
 
-\provision
+\provision\label{prov:scope-block-target}
 A scope block attaches a compound statement to an owned class object established by its associated expression. The object is constructed before the block executes. Within each scope block \code{this} designates that same object, with its applicable access capabilities; it does not grant class-private or protected access. Block-local names follow ordinary block scope rules. A borrowed reference, pointer, scalar or void result is not an owned class object for this purpose.
 
-\provision
+\provision\label{prov:scope-block-result-lifetime}
 A retained scope block establishes the object in the enclosing initialization destination where ordinary initialization permits. A standalone scope block destroys its associated object after block-local cleanup at the end of the associated full expression. Chained scope blocks execute in order on the same constructed object without reconstructing it. Calls that borrow the associated object use ordinary reference binding. Neither form changes the ordinary lifetime or mutability of the resulting object.
 
-\provision
+\provision\label{prov:scope-block-transfer-cleanup}
 Both retained and standalone scope blocks allow early return, raise, and other applicable control transfers. If such a transfer interrupts the enclosing initialization, first clean up block-local objects, then destroy the already-constructed associated object, then complete the transfer. No partially established retained binding survives. Explicit relocation or destruction of the associated object within the block is ill-formed; the block does not transfer destruction responsibility from the enclosing initialization.
 
 \subsection{Full Expressions and Temporaries}\label{sec:full-expressions}
