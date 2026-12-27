@@ -33,7 +33,7 @@ An overloadable suffix for numeric literals is a possible addition. Its declarat
 
 \subsection{Raised Values and Error Contracts}
 
-Ordinary result alternatives and raised values are distinct outcomes. Selecting an ordinary result alternative completes the call normally. Raising a value interrupts normal evaluation and propagates through callers unless handled. A type has no intrinsic error status and may be used as an ordinary result type or a raised payload type, subject to the restrictions in \S\ref{sec:declarations}.
+Ordinary result alternatives and raised values are distinct outcomes. Selecting an ordinary result alternative completes the call normally. Raising a value interrupts normal evaluation and propagates through callers unless handled. A type has no intrinsic error status and may be used as an ordinary result type, a raised payload type, or both in the same function interface, subject to the restrictions in \S\ref{sec:declarations}. A compound dispatch can handle either occurrence of a shared type with one typed case; without handling, the distinction between ordinary completion and raised propagation remains.
 
 Ordinary functions and operator functions declare raised payload types in their interfaces using \code{!}, and their bodies may use \code{raise}. For example, \code{fn read() -> Value ! ReadError;} declares a function that can either return a \code{Value} or raise a \code{ReadError}.
 

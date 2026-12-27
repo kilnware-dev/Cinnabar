@@ -101,6 +101,25 @@ The hash map has a constructor taking \code{initializer_list<hash_map_entry<key_
 The remaining map interface, key policies, and operation contracts remain to be specified.
 \end{openitem}
 
+\subsection{Hash Set}\label{sec:standard-hash-set}
+
+\provision
+The type \code{std::hash_set<key_t, policy_t>} is exposed through the \code{std::hash_set} and aggregate \code{std} modules. Its default key policy is \code{std::hash_map_policy<key_t>}. It owns unique keys; the policy's equality determines membership and equivalent keys shall have equal hashes, including heterogeneous queries. A default-constructed set is empty. The initializer-list constructor takes \code{initializer_list<key_t>}, establishes owned copies of its elements in list order, and raises \code{std::allocation_failure} or \code{std::overflow} on the corresponding failure. An equivalent key already present is not replaced.
+
+\provision
+\code{size()} returns the number of stored keys and \code{empty()} is true exactly when the size is zero. \code{contains(query)} returns whether an equivalent key is present. \code{insert(key)} transfers the supplied key value to the set when no equivalent key is present and returns true; insertion of an equivalent key leaves the existing key unchanged and returns false. Allocation and overflow failures are ordinary alternatives \code{std::allocation_failure} and \code{std::overflow}.
+
+\subsection{Deque}\label{sec:standard-deque}
+
+\provision
+The type \code{std::deque<element_t>} is exposed through the \code{std::deque} and aggregate \code{std} modules. It owns a dynamically sized sequence of element objects, initially empty. Copy construction is deleted. Its storage is released at destruction after destroying its elements. Growth is implemented using infallible element relocation and does not guarantee a contiguous sequence of live elements or preserve element designations across a reallocation.
+
+\provision
+\code{size()}, \code{capacity()}, and \code{empty()} report the number of live elements, the available element capacity, and whether the sequence is empty. \code{max_size()} gives the maximum element count representable by the byte-count calculation; for a zero-size element type it returns zero in the specified interface. \code{reserve(count)} ensures at least the requested capacity, preserving sequence order. \code{push_back(value)} and \code{push_front(value)} transfer the supplied element value into the corresponding end of the sequence. These three operations return void on success or the ordinary alternatives \code{std::allocation_failure} and \code{std::overflow} on failure.
+
+\provision
+\code{pop_back()} and \code{pop_front()} destroy and remove the corresponding end element, and have no effect when empty. \code{clear()} destroys all remaining elements, retaining the allocation. \code{at(index)}, \code{front()}, and \code{back()} return an ordinary reference with the receiver's mutability or ordinary alternative \code{std::out_of_range} if no such element exists. Subscript notation likewise supplies access with the receiver's mutability but raises \code{std::out_of_range} on invalid access. No iterator representation is specified.
+
 \subsection{Construction Concept}\label{sec:standard-constructible}
 
 \provision
