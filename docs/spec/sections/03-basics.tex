@@ -204,7 +204,7 @@ The full key/value expression and compile-time object syntax, remaining detailed
 \provision
 A function declaration that supplies a body defines the function; a compiler-defined function instead has its definition supplied by the implementation (\S\ref{sec:intrinsic-bindings}). A compile-time constant declaration with an initializer defines the constant. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
 
-\provision
+\provision\label{prov:one-definition-per-target}
 A declaration and its definition may appear in different registered source files of a target. Namespace and class scopes are shared across the target for determining entity identity. Declarations in the same scope that match under the applicable redeclaration rules denote the same entity across source files. Visibility of the declarations at a use is governed by \S\ref{sec:source-files-and-modules}. Each entity shall have at most one definition in the target, regardless of whether it emits native code. Identical repeated definitions are violations of this rule. Importing or repeatedly reaching the same definition does not create another definition.
 
 \provision
@@ -550,7 +550,7 @@ A designated storage position identifies the starting address of an object, whet
 \provision
 Occupancy ends when destruction or construction-failure cleanup completes. Abandonment, physical relocation by move construction, and relocation of a tagged-union payload can end occupancy without invoking the object's destructor (\S\ref{sec:abandon-statements}, \S\ref{sec:relocation-from-temporary-reference}, and \S\ref{sec:relocation-expressions}).
 
-\provision
+\provision\label{prov:object-phase-independence}
 Phases apply to individual objects, including zero-size subobjects and arrays. They establish object lifetime and occupancy state at a storage position even when no bytes are occupied. An enclosing object and its subobjects can be in different phases concurrently. An unoccupied region has no bytes occupied by an object. A zero-size object supplies no memory location merely by designating a storage position. The end of occupancy by one object does not itself release storage or end occupancy by another object.
 
 \subsubsection{Construction}\label{sec:construction}
@@ -571,7 +571,7 @@ Default construction of an object performs default initialization and shall esta
 A proposed explicit primitive construction operation would establish an object's lifetime and occupancy without initializing its representation, rather than merely reserving raw storage. Reading the uninitialized value would be prohibited until a valid representation is established. The proposed spelling uses a special construction argument, for example \code{i32 value = void;} or \code{i32(void)}, distinct from initialized forms \code{i32()} and \code{i32(42)}. This proposal is not an approved grammar production or a value of type \code{void}. How the argument participates in construction syntax, eligibility of primitive types and user-defined constructors, propagation to arrays, and subsequent writes that establish a valid representation remain open. Ordinary default construction remains initialized as specified above; no additional keyword or uninitialized default construction is introduced.
 \end{openitem}
 
-\provision
+\provision\label{prov:failed-construction-cleanup}
 If construction fails, the object shall neither enter its lifetime nor have its destructor invoked. Except for explicitly managed members of an untagged union, successfully constructed subobjects for which the failing constructor is responsible, including virtual bases only for the most-derived constructor, that remain within their lifetimes shall be destroyed in reverse order of successful construction. Each such destruction is governed by \S\ref{sec:destruction}. Explicitly managed members are governed by \S\ref{sec:untagged-unions}. For any constructor, including a move constructor, an unhandled constructor failure raised while evaluating a base, member or array-element initializer, including a failure from constructing the subobject itself, cancels the enclosing construction and propagates the same typed payload through its compatible explicit or inferred failure interface after the required cleanup; the enclosing constructor need not raise the payload again. Failed move construction additionally discharges the relinquished source responsibility under \S\ref{sec:relocation-from-temporary-reference}.
 
 \provision
@@ -583,10 +583,10 @@ The remaining constructor selection, conversion ranking, and initialization rule
 
 \subsubsection{Copy Construction}\label{sec:copy-construction}
 
-\provision
+\provision\label{prov:copy-constructor-form}
 A constructor of class \(C\) is a copy constructor when its declared parameter list consists of one ordinary-reference parameter designating an object of semantic type \(C\), after alias resolution. Its source parameter shall not require the \code{@} argument marker. Ordinary references designate const by default, so the canonical source parameter is written \code{C& source}. The parameter name is illustrative. Its \code{implicit} marker determines whether it may be selected by implicit copy initialization, including initialization of an object-valued result or failure payload; explicit direct construction may select it whether or not the marker is present.
 
-\provision
+\provision\label{prov:copy-operation-availability}
 A class that declares no copy constructor and no user-defined destructor has a generated copy constructor. An unrelated constructor does not suppress it. The generated constructor is implicitly callable if every required subobject can be copied implicitly; otherwise it is callable only by explicit construction, provided every required copy is available. A user-defined destructor suppresses this automatic declaration as a conservative indication that ownership may not be inferable from member representations, even if each member is copyable. The programmer may supply a copy constructor or explicitly request one with \code{= default}. A declared copy constructor replaces the automatic declaration and is explicit unless marked \code{implicit}; that marker is permitted on a user-defined body as well as a defaulted declaration. If a generated or explicitly defaulted operation cannot copy every required subobject, the operation is unavailable. A user-defined copy constructor may provide copying even when a member cannot be copied by the generated operation. Copy construction and move construction are provided independently; declaring one does not suppress the other.
 
 \begin{example}
@@ -615,7 +615,7 @@ A generated or explicitly defaulted copy constructor first copy-constructs each 
 \provision
 The effective failure set of a generated copy constructor includes the failure types of every required base-class, member, and array-element copy and of every possible tagged-union payload copy. A failure during copying a selected base, member, or payload cancels construction under the ordinary construction-failure rules.
 
-\provision
+\provision\label{prov:copy-preserves-source}
 Copy construction leaves the source object's lifetime, occupancy, and destruction responsibility in place. If destination construction fails, cleanup is governed by \S\ref{sec:construction}. The selected user-defined base or member copy may have effects that are not rolled back.
 
 \subsubsection{Construction from Temporary References}\label{sec:relocation-from-temporary-reference}
@@ -623,16 +623,16 @@ Copy construction leaves the source object's lifetime, occupancy, and destructio
 \provision
 A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime. Initialization constructs a separate destination object from that source. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
-\provision
+\provision\label{prov:move-constructor-form}
 A constructor of class \(C\) is a move constructor when its declared parameter list consists of one parameter whose semantic type, after alias resolution, is the temporary-reference type corresponding to \(C\). Its source parameter shall not require the \code{@} argument marker. In source form, this signature is written \code{fn C(C$ source)}; the parameter name is illustrative. The optional \code{implicit} marker does not alter move-construction selection. Unless a class declares a move constructor, the compiler implicitly declares one. A user-declared move constructor, including a deleted declaration, replaces that implicit operation; a declaration with \code{= default} requests the generated move operation. Copy and move construction are provided independently.
 
-\provision
+\provision\label{prov:move-constructor-selection}
 Initializing an object of type \(C\) from one temporary reference that designates a live object of semantic type \(C\) selects move construction. This move path applies to constructor-call expressions, parenthesized direct initialization, copy-initialization syntax, and object-valued returns. It uses the move-construction selection rules above regardless of the \code{implicit} marker. If the selected move constructor is inaccessible or unavailable, initialization is ill-formed; copy construction is not a fallback.
 
 \provision
 For each physical relocation performed by member relocation (\S\ref{sec:relocation-expressions}), ordinary move-construction selection applies, including selection of a user-defined move constructor that overrides default move construction. The member-relocation-specific requirements for normal completion, source lifetime and occupancy, source destruction, source-reference responsibility, and destination responsibility are specified in \S\ref{sec:relocation-expressions}.
 
-\provision
+\provision\label{prov:failed-user-move-cleanup}
 When a move operation selects a user-defined move constructor, binding its source parameter consumes the argument reference and transfers destruction responsibility to the parameter. Move constructors may declare and propagate raised failures. If destination construction fails, destroy the successfully constructed destination subobjects in reverse applicable construction order and clean up the relinquished source according to its remaining lifetime state. Ownership is not restored to the caller; the former bearer must not destroy the object again. No automatic rollback is required. Source parameter cleanup follows ordinary temporary-reference lifetime rules. On success destination destruction responsibility follows the initialization context.
 
 \provision\label{prov:generated-move}
@@ -691,19 +691,19 @@ The permitted accesses to an object during its own construction or destruction r
 \provision
 Every object type has a destructor. Destruction begins when the destructor is invoked (\S\ref{sec:lifetime-and-access}). Any destructor body executes during destruction.
 
-\provision
+\provision\label{prov:class-array-destruction-order}
 After execution of the destructor body of a class object, if present, its object-valued non-static data members shall be destroyed in reverse order of construction, followed by its non-virtual direct base-class subobjects in reverse base-clause order. The most-derived destructor then destroys virtual bases once in reverse virtual-base order. Array elements shall be destroyed in descending order of index. Outside the expressly specified partial construction and failed-move cleanup rules, attempting to destroy a subobject that does not exist within its lifetime has undefined behavior; an unoccupied member is not skipped. During failed-move cleanup a source subobject whose destruction responsibility has already been discharged or transferred is not destroyed again.
 
-\provision
+\provision\label{prov:member-reconstruction-order}
 An instance data member reconstructed in its original member storage after member relocation resumes the enclosing object's destruction obligation at its original member position. Its reconstruction does not change the enclosing object's member destruction order. The most recent construction time of the replacement member does not establish a new destruction-order position.
 
-\provision
+\provision\label{prov:tagged-union-destruction}
 Destruction of a tagged union shall destroy its active member, if any. The members of an untagged union are managed explicitly (\S\ref{sec:untagged-unions}).
 
 \provision
 Destruction completes when the destructor has finished, including the destruction of the subobjects specified in this subclause. Destruction does not release storage.
 
-\provision
+\provision\label{prov:destructor-failure-rule}
 A destructor shall not declare a raised failure interface or propagate a raised failure. Any potential failure that would escape a destructor is statically ill-formed, including failures from implicit cleanup operations. A destructor may invoke fallible operations only when every raised outcome is handled within it. These requirements apply to explicit and implicit destruction, including cleanup after failed construction; runtime termination is not a substitute for static enforcement.
 
 \provision\label{prov:destructor-mutable-this}
@@ -731,7 +731,7 @@ Destruction responsibility is the obligation to destroy an object when the lifet
 \provision
 The identity of an object created by an ordinary block-scope variable definition initially bears destruction responsibility, established upon successful construction. Construction order and establishment order of responsibility ordinarily coincide but are distinct. Automatic destruction on scope exit is ordered as specified in \S\ref{sec:scope-exit}. A new-expression does not schedule destruction of the object it constructs (\S\ref{sec:new-expressions}).
 
-\provision
+\provision\label{prov:destruction-responsibility-transfer}
 Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. The new bearing reference or binding establishes responsibility in its own ordering position for cleanup; transfer alone does not physically relocate the designated object or change its construction time. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object and consumes any temporary reference bearing it. Abandonment, including abandonment performed by generated move construction, discharges responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
 
 \provision
@@ -746,7 +746,7 @@ The remaining categories of variables that schedule automatic destruction remain
 
 \subsubsection{Temporary Reference Lifetime}\label{sec:temporary-reference-lifetime}
 
-\provision
+\provision\label{prov:temporary-parameter-responsibility}
 A temporary reference’s lifetime begins when it is created. It bears destruction responsibility throughout that lifetime. A temporary reference is an expression result and shall not be stored in a local variable. Binding a temporary-reference parameter consumes the argument reference and transfers its responsibility to the parameter for the duration of the call. Parameter references expire in reverse binding order, independently of the original construction order of their designated objects.
 
 \provision
@@ -766,7 +766,7 @@ The inner relocation creates a temporary reference that bears destruction respon
 
 \subsubsection{Size}
 
-\provision
+\provision\label{prov:complete-object-size}
 The size of an object is the number of bytes in its object representation, including any padding. Ordinary complete objects have size of at least one byte, except arrays whose size is determined by the array-size formula. In particular, a complete empty class object has size of at least one byte. An empty base-class subobject or an empty non-static data member subobject may have a size of zero bytes; no special attribute is necessary to permit this layout. A subobject that requires live value or implementation-managed representation bytes shall retain those required bytes.
 
 \provision\label{prov:array-size-and-zero}

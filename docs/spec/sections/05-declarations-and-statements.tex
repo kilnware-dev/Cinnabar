@@ -72,7 +72,7 @@ call argument list = call argument, {",", call argument};
 call argument = (["@"], assignment expression | braced initializer), ["..."];
 \end{grammarcode}
 
-\provision
+\provision\label{prov:constructor-dispatch-destination}
 A result-dispatch suffix on a parenthesized direct initializer handles the construction outcome at that destination under \S\ref{sec:constructor-failures}. It does not initialize a separate ordinary result object before the destination. On failure, the destination is not live.
 
 \provision\label{prov:array-bound-context}
@@ -98,10 +98,10 @@ A variable declared at global or namespace scope has persistent storage independ
 \provision\label{prov:thread-local-shared-required}
 The \code{thread_local} modifier associates persistent storage with an individual thread instead of the program as a whole. Global and namespace-scope variables may be declared \code{thread_local} without \code{shared}. At block scope and for class data members, \code{thread_local} shall be accompanied by \code{shared}; a declaration that omits it is ill-formed. Each thread has its own corresponding object for each such variable. Executions of a shared block declaration in the same thread refer to the same object; all instances of a class in the same thread refer to the same shared thread-local data member. Such a member is not a subobject of an instance.
 
-\provision
+\provision\label{prov:program-storage-initialization}
 Storage for variables with program storage duration is reserved for the duration of the program. Global variables and shared class data members with program storage duration are initialized before entry to \code{main}. Within a source file, initialization follows declaration order; initialization order between source files is unspecified. If a raised failure escapes initialization of a global, namespace-scope or shared class object with program storage duration, execution terminates before entry to \code{main}. No diagnostic or orderly termination cleanup is required. A shared block variable with program storage duration is initialized when control first reaches its declaration. Once initialization completes successfully, subsequent executions of the declaration do not evaluate its initializer again. If initialization propagates a failure, later execution of the declaration attempts initialization again. Recursive entry into a shared declaration during its own initialization has undefined behavior. Concurrent initialization or mutation requires external synchronization.
 
-\provision
+\provision\label{prov:program-storage-destruction}
 Successfully initialized objects of program storage duration are automatically destroyed on normal program termination, in reverse order of completion of initialization, including initialization that occurs during the initialization of another program-duration object. Scope exit does not destroy these objects. The lifetime of a program-duration object begins upon completion of its initialization and ends according to the ordinary destruction rules. The storage modifier does not override the ordinary rules governing access to an object before its lifetime begins or after its lifetime ends.
 
 \provision\label{prov:thread-local-block-lifetime}
@@ -274,7 +274,7 @@ An explicitly typed variable declaration gives the type first, followed by one o
 \provision
 Initialization of a class object from a same-type named object uses copy construction. Explicit direct construction, including a construction expression, parenthesized direct initialization, a base initializer, or a new-expression, may select a declared copy constructor whether or not it is marked \code{implicit}. All other such initialization, including copy initialization, object-valued returns, yields, and failure payloads, may select the copy constructor only when it is marked \code{implicit}. A class with no declared copy constructor has no copy operation. This rule does not apply when the initializer produces a value directly or yields a temporary reference: a value-producing construction establishes the destination directly where permitted, and a temporary reference selects move construction under \S\ref{sec:relocation-from-temporary-reference}. No copy or move fallback is performed when the selected special member is unavailable.
 
-\provision
+\provision\label{prov:deleted-operation-selection}
 A deleted function declaration uses leading \code{delete} and a declaration ending in a semicolon, without a body or constructor initializer list. Any function, including constructors, conversion functions and operators, may be deleted. A deleted declaration participates in ordinary lookup and overload resolution; selecting it makes the program ill-formed.
 
 \provision\label{prov:deleted-redeclaration}
@@ -536,7 +536,7 @@ Implicit derived-to-base conversions are provided only for pointers and referenc
 \provision
 Ordinary identifier-named data members and member functions belong to the public, protected, or private declaration space designated by their access label. Repeated labels of the same access contribute to the same space. The declaration space is part of member declaration identity: declarations in different spaces may share an identifier, and ordinary redeclaration and overload rules apply within each space.
 
-\provision
+\provision\label{prov:identifier-member-lookup}
 Without an access qualifier, identifier-named member lookup within a class or a definition of one of its members searches that class's private, protected, then public declaration spaces. If no declaration is found in the class, lookup searches its base classes according to the inheritance lookup rules. A declaration in the derived class hides base-class declarations of the same name. Base lookup results are merged under the subobject dominance and ambiguity rules above. Accessibility is checked after lookup and does not cause lookup to retry in a base class or declaration space. Locals and parameters retain lexical precedence in unqualified lookup. Outside the class and its friend contexts, unqualified member lookup searches public members only. An explicit qualifier selects an access space, subject to ordinary scope and import visibility and the applicable access rules. This permits explicit private access outside the class for members of that class; it does not bypass access restrictions imposed by an inheritance path.
 
 \provision
@@ -865,7 +865,7 @@ A function that always raises returns control through its raised channel; this i
 \provision
 An execution of a scope ends upon normal completion or when control leaves it by a transfer of control. When control leaves nested scopes, exit processing shall proceed from the innermost scope being exited to the outermost.
 
-\provision
+\provision\label{prov:scope-cleanup-order}
 Within each scope being exited, automatic destruction of objects subject to scope-exit cleanup shall occur in reverse order of establishment of the bindings that currently bear destruction responsibility, irrespective of the construction order of their designated objects. A binding whose responsibility has been transferred or discharged does not cause destruction. Required destruction shall complete before execution continues at the destination of the transfer. Objects with program or thread storage duration are not destroyed merely because the declaring block is exited (\S\ref{sec:program-storage}).
 
 \provision
@@ -899,10 +899,10 @@ The treatment of materialized objects representing discarded temporary values fo
 abandon statement = "abandon", expression, ";";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:abandon-operand}
 An abandon statement evaluates its operand. The operand shall yield a temporary reference that bears destruction responsibility for an object within its lifetime at the point of consumption.
 
-\provision
+\provision\label{prov:abandon-recursive}
 The statement consumes the reference and discharges its destruction responsibility. It ends the lifetime and occupancy of the designated object and recursively of its remaining live subobjects without invoking any destructor or clearing their storage. Subobjects whose lifetimes have already ended are not ended again. Independently constructed complete objects nested by storage provision are not subobjects and are unaffected. For arrays and class objects, no remaining live element or member survives abandonment of its containing object. Move any required subobject to independent storage before abandonment. Abandonment is permitted even if it omits resource release; resource correctness remains the programmer's responsibility.
 
 \provision
@@ -1002,10 +1002,10 @@ raise statement = "raise", expression, ";";
 \provision
 A raise statement shall occur in a constructor or in an ordinary function body, subject to the applicable failure interface. Each declared raised payload type shall be an object type; \code{void}, ordinary-reference types, and temporary-reference types are not permitted. A raise operand that designates an object has that object's type as its payload type; an operand that produces a value has the value's type as its payload type. A temporary reference operand uses its designated object's type. The resulting payload type shall exactly match an explicitly listed type or be included by \code{var} inference in the enclosing function's failure declaration; no conversion chooses a different payload type. A function may have any number of raise sites for the same declared type. Duplicate types in the declaration are ill-formed (\S\ref{sec:declarations}).
 
-\provision
+\provision\label{prov:raise-payload-initialization}
 The payload is initialized as an object of its selected type under the ordinary object-initialization rules before cleanup that would invalidate its source. A same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}; if the program intends to move from it, it shall write a relocation expression such as \code{raise $error;}. When the operand is a temporary reference, move construction initializes the payload and consumes that reference. When the operand produces a value, the payload is initialized directly where ordinary initialization permits. A constructor failure while initializing the payload is handled or propagated from the payload-initialization construction site; the original failure is not established, and no partial payload escapes.
 
-\provision
+\provision\label{prov:raised-payload-lifetime}
 An established raised failure conveys an ordinary value, with its lifetime and destruction responsibility governed by the ordinary object rules; the semantic transport preserves the designation and does not prescribe a physical reference representation. This reference remains valid through handling or propagation. A case binding borrows the payload and does not copy it or assume its responsibility. Propagation is governed by \S\ref{sec:constructor-failures}. The payload is not reinitialized solely to transport the failure; its responsibility is transferred internally and the temporary reference is not returned as a function value. If control explicitly leaves a handler without transferring the payload, its internal reference expires under the full-expression cleanup rules.
 
 \begin{example}
@@ -1081,7 +1081,7 @@ yield statement = "yield", [expression], ";";
 \provision
 A yield statement shall occur within a branch of a compound result dispatch expression in the same function. Its target is the innermost such expression whose branch encloses the statement.
 
-\provision
+\provision\label{prov:yield-result-cleanup}
 With an operand, the statement establishes the result of the target expression according to the result type determined under \S\ref{sec:result-dispatch}. For an object result, the operand initializes the result object in its destination under the ordinary initialization rules; a same-type named class object is copied only under the copy-construction rules in \S\ref{sec:copy-construction}. No separate object is introduced solely to move the yielded result again. For an ordinary-reference result, the operand binds that reference to an ordinary designation. A temporary reference cannot be bound as an ordinary-reference result; for an object result its designated object is the source under ordinary initialization, and a same-type source selects move construction. Without an operand, the target expression shall have result type \code{void}; the statement establishes its valueless result. Result establishment shall complete before scope-exit cleanup ends the lifetimes of branch locals or other entities whose scopes the transfer exits (\S\ref{sec:scope-exit}). A constructor failure while evaluating the operand or initializing the result propagates from that construction site and is not handled again by the dispatch whose branch contains the \code{yield}; an enclosing or nested result dispatch may handle it under its own rules.
 
 \provision
