@@ -189,7 +189,7 @@ The complete lexical grammar (including escaping, literal braces, and any format
 
 \subsection{Lambda Expressions}\label{sec:lambda-expressions}
 
-\provision
+\provision\label{prov:lambda-closure-expression}
 A lambda expression creates an object of a distinct closure type associated with its lexical expression. The parameter list, optional template head, ordinary result and raised interfaces, and body describe its call operation. Inference, including heterogeneous ordinary results, follows the ordinary function model. Explicit value captures establish closure members by ordinary initialization; reference captures borrow the designated objects and do not extend their lifetimes. A default capture of \code{=} or \code{&} supplies the corresponding capture mode for otherwise captured names. An explicit \code{$name} capture establishes a closure member from the relinquished object under ordinary move rules; there is no default relinquishment capture. A capture initializer follows ordinary type deduction. Closure members follow the ordinary access, copy, move and destruction rules. A use of a local automatic object of an enclosing function shall be captured, explicitly or by an applicable default. Duplicate captures are ill-formed. A named closure follows ordinary mutable receiver access, and captureless closures can convert to compatible function pointers when the selected call specialization matches the complete function type. Captureful closures have no such implicit pointer conversion.
 
 \subsection{Scope Blocks}\label{sec:scope-blocks}
@@ -304,7 +304,7 @@ Sequencing of expression forms other than function-call receivers and arguments,
 
 \subsection{Initializer-list Arguments}\label{sec:initializer-list-arguments}
 
-\provision
+\provision\label{prov:initializer-list-element-type}
 The language supplies the type \code{initializer_list<T>} for a list of element values of type \code{T}. The element type shall be an object type; reference types, \code{void}, and function types themselves are not object types. A pointer type is an object type. It is a non-owning, read-only view over the materialized list elements; it does not confer ownership of the backing elements or extend their lifetimes. The type is supplied by the language rather than defined by an ordinary user class template.
 
 \provision\label{prov:initializer-list-context}

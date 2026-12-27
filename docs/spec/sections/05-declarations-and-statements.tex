@@ -82,7 +82,7 @@ An \code{array bound} that uses its \code{identifier} alternative shall name a s
 Function-type declarators, the full namespace declaration grammar, qualified constructor, destructor, and operator definitions remain to be specified.
 \end{openitem}
 
-\provision
+\provision\label{prov:namespace-meta-constant}
 A compile-time constant declaration of the form \code{meta const T name = expression;} introduces a constant of the declared value type in the enclosing namespace scope (including global scope). A declaration of the form \code{meta const T U::name = expression;} introduces a type-associated constant of the declared value type. The initializer shall be a constant expression that contextually converts to the declared value type. The declaration supplies a value, not a separately allocated runtime instance or a privileged expression. Lookup, redeclaration, export and import obey the ordinary rules for the declaration's scope; a use without a visible declaration is ill-formed.
 
 \subsubsection{Program and Thread Storage Duration}\label{sec:program-storage}
@@ -92,10 +92,10 @@ namespace variable declaration = ["export"], ["thread_local"], variable declarat
 shared block declaration = ["thread_local"], "shared", variable declaration;
 \end{grammarcode}
 
-\provision
+\provision\label{prov:shared-specialization-storage}
 A variable declared at global or namespace scope has persistent storage independently of any function invocation or class instance and does not require \code{shared}. A class data member declared with \code{shared} has storage belonging to the class, rather than to each instance. A block declaration prefixed by \code{shared} has storage independent of executions of the declaration, with ordinary block scope. In the absence of \code{thread_local}, these variables have program storage duration. For a templated entity, each specialization has its own shared variables. Storage modifiers affect storage and lifetime, not mutability, visibility or access control. Namespace variables follow the ordinary export and import rules. Shared data members follow the ordinary member lookup and access rules.
 
-\provision
+\provision\label{prov:thread-local-shared-required}
 The \code{thread_local} modifier associates persistent storage with an individual thread instead of the program as a whole. Global and namespace-scope variables may be declared \code{thread_local} without \code{shared}. At block scope and for class data members, \code{thread_local} shall be accompanied by \code{shared}; a declaration that omits it is ill-formed. Each thread has its own corresponding object for each such variable. Executions of a shared block declaration in the same thread refer to the same object; all instances of a class in the same thread refer to the same shared thread-local data member. Such a member is not a subobject of an instance.
 
 \provision
@@ -104,7 +104,7 @@ Storage for variables with program storage duration is reserved for the duration
 \provision
 Successfully initialized objects of program storage duration are automatically destroyed on normal program termination, in reverse order of completion of initialization, including initialization that occurs during the initialization of another program-duration object. Scope exit does not destroy these objects. The lifetime of a program-duration object begins upon completion of its initialization and ends according to the ordinary destruction rules. The storage modifier does not override the ordinary rules governing access to an object before its lifetime begins or after its lifetime ends.
 
-\provision
+\provision\label{prov:thread-local-block-lifetime}
 Thread-storage objects have storage available for the lifetime of the associated thread. A shared thread-local block variable follows the shared block initialization rules independently in each thread: initialization occurs on first execution of the declaration in that thread, and a successfully initialized object is retained across subsequent executions. Successfully initialized thread-local objects are automatically destroyed at termination of their associated thread in reverse applicable order of completion of construction, including objects initialized during another thread-local initialization. Scope exit and destruction of a class instance do not by themselves destroy thread-local storage objects. Ordinary access, lifetime and destruction-responsibility rules continue to apply.
 
 \begin{openitem}
@@ -685,7 +685,7 @@ A class may also be declared with a qualified name at namespace scope, for examp
 \provision
 For a dependent associated class name, the substitution retains the source-file and import visibility of the template argument or class-id's formation context. An accessible associated class declaration visible there may be resolved through its exact substituted semantic owner, even where its declaration is not otherwise visible in the generic definition. This does not introduce its unqualified name or grant general lookup in the caller's scope.
 
-\provision
+\provision\label{prov:dependent-operation-result-types}
 A selected operation on such a resolved dependent type can expose the exact semantic types of its declared ordinary and raised result alternatives. For example, a type-specific associated parser's declared failure alternatives can be converted in the generic command implementing that parser protocol; if an alternative's class definition is visible in the same formation context, that resolved identity may be used for layout and its own ordinary member operations within the dependent instantiation. This rule does not make arbitrary names or unrelated caller-only operations visible and does not change ordinary access control.
 
 \begin{openitem}

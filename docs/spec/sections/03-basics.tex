@@ -183,16 +183,16 @@ A grouped \code{export} declaration applies export to the enclosed declarations 
 
 \subsubsection{Attributes}\label{sec:attributes}
 
-\provision
+\provision\label{prov:attribute-leading-placement}
 An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]}. An attribute is written in leading position immediately before the annotated declaration or entity. More than one attribute may precede the same declaration or entity. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
 
-\provision
+\provision\label{prov:attribute-compiletime-values}
 Both the key and the value are stored as references to compile-time values. Values may be supplied inline, including by creating compile-time objects, or through identifiers that refer to existing compile-time values. References through the same identifier preserve the identity of the referenced compile-time value. These references describe compile-time metadata, not necessarily pointers or references to runtime objects.
 
-\provision
+\provision\label{prov:attribute-key-comparison}
 Attribute keys follow Lua-style comparison: table references compare by identity, scalar keys by value, and string keys by their contents rather than their object identities. Attribute values and keys can contain arbitrary compile-time data.
 
-\provision
+\provision\label{prov:attribute-semantic-identity}
 Metadata attaches to the semantic identity of the annotated entity, rather than to an individual syntax occurrence. Declarations that denote the same entity, including a forward declaration and its corresponding definition, contribute to the same metadata. Attributes with different keys compose on that identity. Specifying an attribute key more than once for the same entity is ill-formed, including when the duplicate keys occur on separate declarations of that entity or have distinct spellings but compare equal under the attribute-key comparison rules.
 
 \begin{openitem}
@@ -952,7 +952,7 @@ The syntax for explicit destruction of a union member, whether a member may rema
 
 \subsubsection{Tagged Unions}
 
-\provision
+\provision\label{prov:tagged-union-alternative-identity}
 A tagged union type is declared with \code{union class}. It distinguishes alternatives by a tag identifying the active alternative. An alternative may have associated data. Destruction of an active member is governed by \S\ref{sec:destruction}.
 
 Each alternative is a type, without an associated identifier. A type may occur at most once in a tagged union. To represent multiple alternatives carrying values of the same type, a program shall wrap the values in distinct class types. The active alternative is selected by the type of the value used to initialize it.

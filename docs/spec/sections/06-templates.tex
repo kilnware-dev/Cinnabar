@@ -15,7 +15,7 @@ template parameter = type parameter | value parameter;
 type parameter = "typename", (identifier, ["=", type] | "...", identifier);
 value parameter = type, (identifier, ["=", assignment expression] | "...", identifier);
 \end{grammarcode}
-\provision
+\provision\label{prov:template-parameterized-declarations}
 
 A template head may precede a function, constructor, operator, class, or type alias declaration. Constructor and operator templates use ordinary template deduction and overload selection with their corresponding invocation syntax. A concept declaration may also begin with a template head. A variable template is not specified in this language version. An empty template head shall declare an explicit specialization, not a primary template. A template parameter introduces a name whose meaning is determined by its corresponding template argument. A template parameter does not itself introduce a runtime object. Template parameters are visible in later parameter declarations in the same head and throughout the declaration to which the head applies. Parameters of an enclosing template declaration remain visible in nested declarations.
 
@@ -41,7 +41,7 @@ fn add(type_t a, type_t b) -> type_t {
 
 \subsubsection{Type Parameters}
 
-\provision
+\provision\label{prov:template-type-parameter}
 A bare identifier is not a type parameter declaration. A type parameter is introduced by the keyword \code{typename} followed by an identifier, with an optional pack marker and default type as specified by the template-parameter grammar. It denotes the type supplied as its corresponding template argument. Within a specialization, a type parameter may be used wherever its substituted type is permitted.
 
 \begin{example}
@@ -58,7 +58,7 @@ public:
 
 \subsubsection{Value Parameters}
 
-\provision
+\provision\label{prov:template-value-parameter}
 A value parameter is introduced by a type followed by an identifier, with an optional pack marker and default value as specified by the template-parameter grammar. Its corresponding argument shall be determinable at compile time and shall satisfy the requirements of the declared parameter type. The parameter denotes its substituted value; it does not designate a runtime object and has no address or storage duration. Its declared type may depend on preceding template parameters. A value parameter may be used as an array bound under \S\ref{sec:declarations}.
 
 \begin{example}
@@ -83,10 +83,10 @@ using size_limit = constant<size_t, size_t::max>;
 \end{cbcode}
 \end{example}
 
-\provision
+\provision\label{prov:character-template-argument}
 The permitted value parameter types include \code{char*} designating read-only character data at compile time. String-valued template arguments may supply names used for compile-time identifier generation (\S\ref{sec:generated-identifiers}).
 
-\provision
+\provision\label{prov:string-template-identity}
 For read-only \code{char*} value template arguments supplied by string literals, semantic equality is determined by the complete sequence of encoded character code units in the literal contents, including any embedded zero code units and the units following them. Both the length and corresponding code-unit values shall be equal. An implicit terminating zero, if provided by the literal representation, is not part of the literal contents. Pointer identity does not distinguish these template arguments: equal string contents in corresponding arguments of the same template identify the same specialization. For example, \code{flag<"a\0b">} and \code{flag<"a">} identify distinct specializations. This rule governs compile-time template argument equality and does not change ordinary runtime pointer comparison or require literal storage pooling.
 
 \begin{openitem}
@@ -95,7 +95,7 @@ The remaining permitted types of value parameters, compile-time evaluation requi
 
 \subsection{Template Arguments and Specializations}
 
-\provision
+\provision\label{prov:explicit-template-specialization}
 A template specialization is an entity obtained by substituting template arguments for the parameters of a template declaration. An empty head \code{template<>} introduces an explicit specialization, not a new primary template. A function specialization names its primary template and supplies or deduces its complete argument list; it shall match the instantiated signature, and its declaration shall be visible before the use requiring its definition. Function template partial specialization is not permitted; overloads and constraints provide the ordinary alternatives. An explicit template argument list follows the name of the template and is enclosed in angle brackets; it may be empty.
 
 \begin{grammarcode}
@@ -115,7 +115,7 @@ buffer<(8 >> 1)> small_buffer;
 The first declaration closes two nested template argument lists. In the second, the parentheses make the shift part of the template argument.
 \end{example}
 
-\provision
+\provision\label{prov:template-argument-kind}
 Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion.
 
 \provision
@@ -124,18 +124,18 @@ For a function template candidate, explicitly supplied template arguments bind t
 \provision
 Before deduction, the type template parameters not supplied explicitly shall be identified. For each function parameter and corresponding independently typed argument, only a supported type pattern containing an occurrence of one of those unbound parameters participates in deduction. All such occurrences are examined before any agreement between deductions is checked. An explicitly supplied template parameter and every fixed or non-deduced part of a pattern supply no deduction; those parts remain subject to ordinary argument matching after substitution.
 
-\provision
+\provision\label{prov:template-structural-deduction}
 In this language version, a supported deducible type pattern is an undetermined type parameter used as a complete type, a pointer to a supported deducible type pattern, or a class-template specialization pattern containing an unbound type parameter in a corresponding type argument. An undetermined type parameter used as a complete type is deduced as the corresponding argument's semantic type. Pointer patterns are matched recursively against pointer argument types. For a class-template specialization pattern, structural matching requires the argument type and the pattern to designate specializations of the same primary class template after alias resolution; corresponding type-template arguments are matched recursively. Value-template argument positions supply no deductions except for the direct value-pack expansion described in \S\ref{sec:pack-expansion}. A mismatch in a pattern containing an eligible unbound parameter makes the candidate nonviable. A pattern with no eligible unbound parameter is checked only by ordinary argument matching after substitution.
 
-\provision
+\provision\label{prov:template-consistent-deduction}
 All deductions of the same template parameter shall produce the same semantic type. Conflicting deductions make the candidate nonviable; the implementation shall not form a common type to reconcile them. After deduction, defaults are applied to parameters that remain unbound. A required parameter that remains unbound makes the candidate nonviable. After substitution, ordinary argument matching checks the complete parameter type, and implicit conversions shall not alter a deduction.
 
-\provision
+\provision\label{prov:template-contextual-literals}
 The expected result type, explicit constraints, and an argument expression that has no type independently of its context do not supply deductions. A context-dependent numeric literal may be matched after another source determines the parameter type. A function template argument is not deduced from the expected result type or from the current truth of a constraint.
 
 \subsubsection{Function Template Ordering}\label{sec:function-template-ordering}
 
-\provision
+\provision\label{prov:pointer-template-ordering}
 When two function-template specializations have equivalent conversion rankings and equivalent explicit constraints, the more specialized parameter pattern is preferred. In particular, a pattern consisting of a pointer to a deducible type parameter is more specialized than a pattern consisting only of a deducible type parameter: the pointer pattern accepts a proper subset of the types accepted by the unrestricted pattern. With otherwise equivalent candidates of these forms, the pointer pattern is preferred. This is function-template partial ordering; it uses declaration parameter patterns, not the fact that their instantiated parameter types match the current arguments.
 
 \begin{example}
@@ -158,7 +158,7 @@ Both candidates have an exact conversion sequence for \code{pointer} and equival
 The full partial-ordering algorithm for other parameter patterns, packs, multiple parameters, and qualifiers, and the ordering relationship when conversion quality, pattern specificity, explicit constraint implication or non-template preference conflict, remain to be specified. Partial ordering does not replace the logical constraint implication and equivalence model below.
 \end{openitem}
 
-\provision
+\provision\label{prov:template-semantic-identity}
 Specialization identity is determined by the template declaration and its resolved semantic template arguments, rather than by their spelling. Different resolved arguments to a class template identify distinct class types. Substitution of template arguments into a type alias denotes the resulting type; a type alias does not introduce a distinct type.
 
 \begin{example}[breakable=false]
@@ -177,7 +177,7 @@ The two variable declarations name distinct specializations of \code{vector}.
 
 \subsection{Class Template Specialization Declarations}
 
-\provision
+\provision\label{prov:class-specialization-pattern}
 A class declaration with a template argument list following its name declares a specialization of a previously declared primary class template in the same declaration space. A nonempty template head declares a partial specialization; an empty template head declares an explicit specialization. The argument list shall match the primary parameter list after accounting for any primary parameter pack and any pattern expansion, of the corresponding argument kind. Each parameter of a partial specialization shall be deducible from its argument patterns. Packs in specialization heads and patterns follow the pack expansion rules; defaults are supplied by the primary template, not the specialization. A specialization does not introduce a separate class name or a separate identity for the same resolved primary arguments.
 
 \begin{example}
@@ -197,15 +197,15 @@ class dim<num_t, 3> {
 The partial specialization defines the representation of \code{dim<f32, 3>} and other matching types. The primary remains incomplete for unmatched arguments.
 \end{example}
 
-\provision
+\provision\label{prov:class-specialization-selection}
 After resolving primary arguments and checking the primary constraint, the compiler shall consider visible specialization declarations. A type parameter pattern binds the corresponding semantic type; a value parameter pattern binds the corresponding canonical compile-time value. Concrete patterns require semantic equality; pointer and nested class-template patterns match recursively. Repeated bindings shall agree. A candidate is viable only if all its parameters are deduced and its constraint is satisfied in its definition environment. An explicit specialization is preferred to a matching partial specialization. Among partial specializations, a pattern is more specialized if the other pattern accepts its symbolic arguments but not conversely. For equivalent patterns, a strictly stronger constraint is preferred under the constraint implication rules. If no unique best viable specialization exists, the use is ambiguous. If none is viable, the primary is selected. An incomplete selected declaration does not cause fallback.
 
-\provision
+\provision\label{prov:class-specialization-redeclaration}
 Compatible redeclarations of a specialization shall have equivalent patterns and constraints, allowing renaming of template parameters. A second definition is ill-formed. A specialization shall be visible before a use requiring its definition; selecting a different definition for an already instantiated primary argument list in the same target is ill-formed. Members, bases and representation are supplied by the selected definition, not merged with the primary. Qualified out-of-class member definitions of specialization declarations remain unspecified.
 
 \subsection{Default Template Arguments}
 
-\provision
+\provision\label{prov:template-defaults}
 A template parameter other than a parameter pack may declare a default template argument following the \code{=} token. When an argument is neither explicitly supplied nor otherwise determined under the applicable deduction rules, its declared default argument shall be used, if present. A default template argument may depend on preceding template parameters.
 
 \begin{example}
@@ -222,7 +222,7 @@ vector<i32, allocator<i32> > b;
 Both declarations name the same specialization.
 \end{example}
 
-\provision
+\provision\label{prov:template-omitted-defaults}
 In a context requiring a type, the template argument list may be omitted if every template parameter can be satisfied by a default argument or an empty parameter pack. In that context, omitting the list is equivalent to supplying an explicitly empty list. Omission of the template argument list does not itself initiate template argument deduction.
 
 \begin{example}[breakable=false]
@@ -243,7 +243,7 @@ The objects \code{a}, \code{b}, and \code{c} have the same type. The object \cod
 
 \subsection{Template Parameter Packs}
 
-\provision
+\provision\label{prov:template-pack-declaration}
 A template parameter containing the token \code{...} immediately before its identifier declares a template parameter pack. A template parameter pack shall not have a default argument. In a primary class, alias or concept template, a template parameter pack shall be last in the template parameter list. In a function template (including a constructor or operator template), a pack may precede other template parameters only if each following parameter can be deduced from the function parameter types or has a default argument. In a partial specialization the parameters shall instead satisfy the deducibility requirements of that specialization; an expansion in its specialization argument list shall be last. A pack represents an ordered sequence of zero or more template arguments. A type parameter pack contains types; a value parameter pack contains compile-time values satisfying its declared parameter type. A pack is a compile-time entity, not a runtime object, and occupies no storage.
 
 \begin{example}
@@ -262,15 +262,15 @@ public:
 
 \subsubsection{Pack Cardinality}
 
-\provision
+\provision\label{prov:template-pack-cardinality}
 The cardinality of a template parameter pack is its number of elements, including zero for an empty pack. The introspection intrinsic \texttt{\#countof(pack)} yields this count as a compile-time value of type \code{usize} (\S\ref{sec:compiler-query-functions}). The count of a pack containing \code{i32}, \code{f32}, and \code{bool} is three.
 
 \subsubsection{Pack Indexing}
 
-\provision
+\provision\label{prov:template-pack-index}
 A pack may be indexed by subscript notation as specified by the \code{pack index} production in \S\ref{sec:type-specifiers}. In a type context, the identifier shall denote a type parameter pack and the pack index denotes the selected type. In an expression context, the identifier shall denote a value parameter pack and the subscript expression denotes the selected compile-time value. Ordinary subscripting of an array or pointer retains its specified meaning.
 
-\provision
+\provision\label{prov:template-pack-index-bounds}
 The index shall be a nonnegative integer determinable at compile time and less than the cardinality of the pack. An index that violates these requirements makes the program ill-formed. Indexing does not modify the pack or expand its remaining elements.
 
 \begin{example}
@@ -289,13 +289,13 @@ The member \code{first} has type \code{i32}, and the member \code{second} has ty
 
 \subsubsection{Pack Expansion}\label{sec:pack-expansion}
 
-\provision
+\provision\label{prov:template-pack-expansion}
 A pack expansion consists of a pattern and the token \code{...}. The pattern is determined by the enclosing grammar production, with the ellipsis removed. It shall contain at least one unexpanded pack name. An occurrence belongs to the innermost expansion whose pattern contains it; a pack used as an operand of \texttt{\#countof}, as the pack in a pack index, or as the sequence of a meta iteration does not thereby constitute an unexpanded occurrence. Apart from those specified uses, an unexpanded pack name outside an expansion pattern is ill-formed.
 
-\provision
+\provision\label{prov:template-pack-zip}
 All packs expanded by the same pattern shall have the same cardinality. Expansion produces one substituted instance of the entire pattern for each index, in increasing index order, replacing each expanded pack by its corresponding element. It does not form a Cartesian product. An empty expansion contributes no list elements or separators; enclosing parentheses, braces or angle brackets remain. In a base clause consisting only of empty expansions, the class has no direct bases. An empty expansion does not itself evaluate an expression or perform a conversion. Nested expansions are resolved independently; an outer expansion shall have an unexpanded occurrence not consumed by an inner expansion.
 
-\provision
+\provision\label{prov:template-pack-contexts}
 Expansion is permitted in template argument lists (type or value patterns), function parameter lists, call and construction argument lists, braced initializer lists, base clauses, base constructor initializer lists and operation-requirement parameter type lists, using their respective grammar productions. After expansion each generated element is subject to the ordinary rules of its context, including access markers, argument evaluation order, base uniqueness, initialization and overload matching. A pack of types may appear in a dependent type pattern, for example \code{T*...}; a value pack may appear in an assignment-expression pattern. This does not introduce fold expressions, template-template parameters, pack capture or expansion in arbitrary token sequences. A value parameter pack with a declared type pattern expanding an earlier pack has one corresponding declared type per element; its cardinality must match that earlier pack, and each argument must satisfy its corresponding type.
 
 \begin{example}[breakable=false]
@@ -316,18 +316,18 @@ using forwarded_tuple = tuple<types_t...>;
 function parameter pack = ["mut"], type, "...", identifier;
 \end{grammarcode}
 
-\provision
+\provision\label{prov:function-pack-parameters}
 A function parameter pack declares a sequence of ordinary parameters by expanding its declared type pattern. The pattern shall contain at least one unexpanded template parameter pack, and the declaration shall not have a default argument. Each expanded parameter participates independently in reference binding, explicit mutable access, conversion, construction and destruction. The parameter pack name denotes the ordered sequence of these parameter designations, not a separate object or storage. A function parameter pack is not an explicit object parameter.
 
-\provision
+\provision\label{prov:function-pack-deduction}
 For a trailing function parameter pack, deduction matches each remaining independently typed argument against the pack's parameter type pattern, using the supported ordinary deduction patterns and binding the expanded template packs at the corresponding index. Explicitly supplied pack elements form a prefix, which is matched after substitution and may be extended by deduction. A non-trailing function parameter pack is a non-deduced context: its elements must be determined explicitly or by deduction from another context; deduction does not guess the division of call arguments. A template pack with no supplied or deduced elements is empty when it is a trailing template parameter pack. Inconsistent deductions of an element or cardinality make the candidate nonviable. An argument without an independently determined type cannot deduce a missing pack element, but may be converted when the element type is otherwise known. A class-template specialization pattern with a trailing template argument expansion matches the remaining resolved semantic template arguments in order after matching the preceding arguments. Each type expansion element is matched using the supported structural type patterns. A direct value-pack expansion matches the remaining value arguments of the corresponding parameter type and deduces the pack elements; arbitrary expressions involving a value pack are not inverted to deduce values. If an expansion in a template argument list is not last, that argument list is a non-deduced context. A pack index is also non-deduced. Deductions from independent contexts must agree in corresponding elements and cardinality. These rules do not establish general deduction of scalar value parameters or inversion of dependent expressions. After deduction and substitution the expanded ordinary parameter list is matched normally.
 
-\provision
+\provision\label{prov:function-pack-forwarding}
 Expansion of a function parameter pack in an argument pattern substitutes its corresponding parameter designation at each position. The argument pattern may apply expressions or explicit argument markers to those designations. Expansion alone neither copies nor relocates an argument; each expanded expression is evaluated and bound under the ordinary requirements of the selected operation. Expansion of an empty pack supplies no arguments.
 
 \subsection{Template Aliases}
 
-\provision
+\provision\label{prov:template-alias-substitution}
 A template head preceding a type alias declaration introduces a parameterized type alias. Substituting template arguments into a template alias denotes the resulting type; the alias does not introduce a distinct type. Type alias declaration syntax is specified in \S\ref{sec:declarations}.
 
 \begin{example}
@@ -390,19 +390,19 @@ concept addable {
 The first concept requires a member function named \code{to_string} belonging to \code{type_t}. An unrelated free function named \code{to_string} does not satisfy that requirement. The last concept requires an addition operation between \code{lhs_t} and \code{rhs_t} producing \code{result_t}.
 \end{example}
 
-\provision
+\provision\label{prov:concept-witness}
 A type need not name a concept it satisfies. An operation requirement may be satisfied by an eligible declared operation or by a built-in operation where consistent with the rules for that operation. A constrained generic operation may satisfy a requirement when its own explicit constraint is satisfied. Equally eligible distinct operations make satisfaction ambiguous; declaration order shall not resolve the ambiguity. An unavailable or deleted operation is not a satisfying witness. A deleted declaration participates in candidate selection normally; if selected, the requirement is unsatisfied, and satisfaction does not fall back to a worse candidate. Failure of a selected construction operation does not trigger fallback.
 
-\provision
+\provision\label{prov:concept-exact-operation}
 After substituting the concept arguments, a declared operation satisfies a requirement only if it is accessible in the applicable lookup environment and its parameter types and return form match those specified by the requirement. Matching compares semantic types. For a member function requirement, compare ordinary parameters separately from the receiver; the explicit object parameter is checked by the receiver rule below. A parameter's mutable-access requirement shall also match. Concept matching does not perform implicit conversions. A built-in operation may satisfy a requirement only when its specified operand and result types match the requirement.
 
-\provision
+\provision\label{prov:concept-failure-match}
 A failure declaration in an operation requirement describes the permitted effective failure set of the matching operation. Without \code{var}, the effective failure set shall match the explicitly listed types, or be empty if the requirement has no failure declaration. With \code{var}, the explicitly listed types, if any, shall be present, and additional failure types are permitted. A requirement consisting of \code{! var} therefore accepts any effective failure set, including the empty set. This applies also to construction requirements. No body is inferred or executed by checking a requirement, and satisfaction does not change the selected operation's actual failure interface.
 
-\provision
+\provision\label{prov:concept-receiver-match}
 An ordinary function requirement (other than a construction requirement) whose qualified name designates a type-qualified operation shall specify whether it requires a static or instance function through the presence or absence of an explicit object parameter. Without an explicit object parameter, the matching declaration shall be a static member function or a visible type-associated static function targeted at the substituted type, and shall not declare an explicit object parameter. With \code{this}, it shall be an instance member function whose receiver does not require mutable access. With \code{mut this}, it shall be an instance member function whose receiver requires mutable access. A type-associated static function cannot satisfy either instance requirement. The explicit object parameter shall precede all ordinary parameters and is checked separately from them; ordinary parameter types, return form, and mutable-access requirements shall match exactly under the preceding rules. This applies uniformly to concrete and dependent type qualifiers; substitution does not introduce an implicit receiver. A requirement qualified by a namespace, or an unqualified free-function requirement, shall not declare an explicit object parameter. A generic operation candidate is deduced from the required ordinary parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
 
-\provision
+\provision\label{prov:concept-evaluation-environment}
 Lookup of a concept name follows ordinary lookup at the occurrence of the concept predicate. The semantic context of that occurrence is the evaluation environment for the concept. In a \code{requires} clause the evaluation environment is the context of the clause, not the context of a later call or instantiation of the constrained entity, nor the definition context of the concept. Template substitution supplies the semantic template arguments without replacing the evaluation environment. Declarations that are visible only at the call or instantiation site, or merely registered elsewhere in the target, shall not be added to that environment. The rules for resolving an exact dependent associated class identity with its formation context (\S\ref{sec:nested-types}) do not replace this evaluation environment.
 
 \provision
@@ -420,7 +420,7 @@ Satisfying an operation requirement does not guarantee that a later ordinary exp
 
 \subsubsection{Construction Requirements}
 
-\provision
+\provision\label{prov:concept-construction-requirement}
 A requirement written with a dependent type parameter as both the qualifier and the name, as in \code{fn value_t::value_t(argument_t...);}, describes construction of an object of the substituted type, rather than a static member function. It has no explicit object parameter or result type, consistent with the implicit mutable receiver of constructors. A parameter pack expansion supplies the corresponding sequence of argument types. Constructor lookup and overload resolution use the concept predicate's evaluation environment. Unlike an ordinary operation requirement, construction validity permits the implicit conversions permitted by ordinary construction. If selection is ambiguous or the selected constructor is inaccessible, unavailable or deleted, the requirement is not satisfied. No object is actually constructed by checking the requirement.
 
 \begin{example}
@@ -453,7 +453,7 @@ concept predicate = qualified identifier, [template argument list];
 qualified identifier = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
 
-\provision
+\provision\label{prov:concept-predicate}
 A concept predicate consists of a concept name and its applicable template arguments. The name shall denote a visible concept declaration, and the arguments shall satisfy its template parameters. A declaration without a \code{requires} clause has an always-satisfied constraint. A constraint clause is a property of the declaration and does not form part of a function type.
 
 \provision
@@ -501,13 +501,13 @@ using text = basic_string<char_t>;
 
 \subsection{Constrained Declarations}
 
-\provision
+\provision\label{prov:concept-function-eligibility}
 A requires clause restricts the applicability of the declaration to which it applies. For a function candidate, its explicit constraint is evaluated after argument matching and template argument deduction. An unsatisfied constraint makes that candidate ineligible; another eligible candidate may be selected. Explicit constraints may distinguish otherwise comparable function overloads. They are optional: generic code need not declare every obligation that its body may require.
 
 \provision
 A constraint on a class declaration is evaluated before its class type is used. For a class template, the constraint is evaluated after its template arguments are resolved. An unsatisfied constraint makes use of that class declaration or specialization ill-formed. A constraint on a type alias restricts its applicability; using the alias when its constraint is unsatisfied is ill-formed.
 
-\provision
+\provision\label{prov:concept-member-eligibility}
 A member declaration may have a requires clause whether or not it introduces additional template parameters. A member that introduces additional template parameters shall declare them in its own template head. Parameters of the enclosing declaration remain visible in the member's constraint. An unsatisfied constraint on a member function makes that function ineligible during overload resolution and does not, by itself, make the enclosing class specialization ill-formed.
 
 \begin{example}[breakable=false]
@@ -535,7 +535,7 @@ The effects of constraints on non-function members, including their effects on c
 
 \subsection{Implicit Obligations}
 
-\provision
+\provision\label{prov:implicit-body-obligation}
 An implicit obligation is a dependent type or operation requirement discovered while validating the body of a selected function for a particular substitution. Such an obligation may arise from an operation used in the body or from an explicit constraint on a function called by that body. An implementation shall check an obligation when the relevant body is validated or instantiated. A non-dependent error may be diagnosed earlier under the ordinary semantic rules.
 
 \provision
@@ -555,10 +555,10 @@ If \code{serialize<f64>} calls a \code{format_value<f64>} candidate whose body c
 \provision
 Explicit constraints order otherwise comparable candidates by logical implication. Conversion ranking and function-template parameter-pattern specificity also participate in overload ordering (\S\ref{sec:conversions}, \S\ref{sec:function-template-ordering}); the full interaction among these and non-template preference remains open. Equivalent constraints do not prevent specialization-based ordering. For this comparison, concept predicates are logical atoms identified by the concept declaration and the corresponding template arguments, after corresponding template parameters of otherwise-comparable declarations have been identified. The logical implication between constraints is evaluated over those atoms. Satisfaction for the currently substituted types and overlap between the operations declared by different concepts do not establish implication between their predicates.
 
-\provision
+\provision\label{prov:constraint-strict-order}
 A candidate is strictly more constrained than another when its constraint logically implies the other's, but the other's constraint does not imply its own. Equivalent or incomparable constraints do not establish a preference by constraint comparison alone; otherwise-comparable candidates may therefore be ambiguous if no other established ranking rule distinguishes them. Constraints shall not be ranked by predicate count, required-operation count, or which predicates happen to hold for the current substituted types.
 
-\provision
+\provision\label{prov:constraint-redeclaration}
 Constraint equivalence also determines declaration identity. For function declarations that are otherwise identical under the applicable declaration rules and occur in the same scope and declaration context, except for their explicit constraints, each declaration’s constraint is its explicit constraint or, if absent, the always-satisfied constraint. The declarations are redeclarations if each constraint logically implies the other under the ordering rules above; otherwise they are distinct overloads. A declaration classified as a redeclaration remains subject to the applicable redeclaration rules.
 
 \begin{example}
@@ -574,10 +574,10 @@ The precise constraint normalization rules and the corresponding-parameter mappi
 \provision
 Concept evaluation is coinductive. An active concept evaluation is identified by the concept declaration, its resolved semantic template arguments, and the evaluation environment of the concept predicate being checked. The arguments include type arguments, value arguments, and the ordered elements of each pack. Type arguments that denote the same semantic types identify the same substitution, regardless of alias spelling.
 
-\provision
+\provision\label{prov:recursive-concept-occurrence}
 A recursive evaluation through a negated predicate is ill-formed. If evaluation recursively reaches the same active evaluation, only that recursive occurrence shall provisionally be considered satisfied without further evaluation, even if the cycle has no independent evidence of satisfaction. Such recursion may occur when an operation requirement is matched by a constrained generic operation whose explicit constraint recursively requires the same concept. The remaining operation requirements shall still be evaluated and may cause the concept not to be satisfied. If evaluation reaches the same concept declaration and lookup environment with different template arguments, it is a distinct evaluation and its requirements shall be evaluated.
 
-\provision
+\provision\label{prov:concept-result-reuse}
 A program whose template instantiation or concept evaluation does not terminate is ill-formed. Ordinary legal function recursion alone is not non-terminating template instantiation or concept evaluation. An implementation may reuse completed concept and instantiation results when doing so preserves the specified behavior. Concept result reuse shall preserve semantic template arguments and the evaluation environment. Reuse across distinct environments is permitted when all semantic dependencies of the evaluation, including unsuccessful lookups and candidate sets, are equivalent. A provisional satisfaction of an active recursive evaluation is not by itself a completed result and shall not be cached as a completed successful result. Remaining requirements and the ordinary conjunction and disjunction rules determine the completed result.
 
 \begin{example}
@@ -590,7 +590,7 @@ Remaining semantic equivalence rules for value template arguments, the detection
 
 \subsection{Compile-Time Evaluation}
 
-\provision
+\provision\label{prov:dependent-type-requirement}
 A type requirement is satisfied when its operand denotes an accessible type after substitution and lookup. Completeness is not required. Failed lookup or substitution within the requirement makes it unsatisfied; malformed syntax remains an error. A requirement introduces no declaration. A concept without a template head takes no template arguments.
 
 \begin{grammarcode}
@@ -604,13 +604,13 @@ meta iteration = "meta", "for", "(", "typename", identifier, ":",
 meta body = "{", { ? construct permitted at the enclosing position ? }, "}";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:meta-conditional-selection}
 A meta conditional selects exactly one body, or none if no condition succeeds and no else body exists. A condition shall be a satisfied constraint or a compile-time boolean expression. All bodies shall be syntactically valid; only the selected body participates in lookup, instantiation, source registration, result inference and code generation. At block scope the selected body contains statements; unselected return and raise statements do not contribute to any inferred interface. At source scope, unconditional dependencies and target declarations shall be available before evaluating conditional dependencies. A dependency condition shall not depend on declarations introduced by its own selection, directly or indirectly. Such cycles are ill-formed.
 
-\provision
+\provision\label{prov:meta-type-iteration}
 A meta iteration over a type parameter pack expands its body once per element in pack order. Each expansion binds the identifier to the corresponding semantic type, with no runtime storage. An empty pack produces no expansion. Each expansion has its own local bindings; declarations introduced into an enclosing declaration space obey ordinary collision rules. Meta constructs do not introduce runtime control flow.
 
-\provision
+\provision\label{prov:meta-layout-query}
 \label{sec:compiler-query-functions}
 The introspection intrinsics use a single hash: \texttt{\#sizeof(type)}, \texttt{\#alignof(type)}, and \texttt{\#countof(pack)}. The first two yield the size and alignment of a complete object type as compile-time \code{usize} values according to the target layout, including zero size for zero-length arrays. The third yields the cardinality of a template parameter pack as a compile-time \code{usize} value. These forms are not function calls and require no visible function declaration. They are distinct from ordinary intrinsic-linkage functions under \S\ref{sec:intrinsic-bindings}.
 
@@ -629,10 +629,10 @@ The exact introspection intrinsic names, query syntax, search scope, visibility 
 
 \subsubsection{Generated Identifiers}\label{sec:generated-identifiers}
 
-\provision
+\provision\label{prov:generated-identifier-spelling}
 The form \texttt{\#identifier(expression)} generates an identifier at its syntactic point of use from the string contents established by evaluating its expression at compile time. It splices exactly one identifier, not arbitrary source text or a sequence of tokens. The complete string contents shall be a valid identifier spelling under the ordinary lexical rules; otherwise the program is ill-formed. A dependent expression is evaluated after substitution when the relevant declaration or use is instantiated.
 
-\provision
+\provision\label{prov:generated-identifier-identity}
 A generated identifier participates in ordinary declaration identity, collision, lookup, visibility and access rules as if its spelling had appeared directly at that point. A declaration using a generated identifier can be named elsewhere by its ordinary spelling. A read-only character-pointer value template parameter may supply the string, including a binding name for command-line interface facilities. This mechanism is general compile-time identifier generation rather than runtime name lookup or a facility specific to command-line interfaces.
 
 \begin{example}

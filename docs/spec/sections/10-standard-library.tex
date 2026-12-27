@@ -10,7 +10,7 @@ The \code{std::error} type contains an owned descriptive string. A typed failure
 
 \subsection{Formatted Output}\label{sec:standard-formatted-output}
 
-\provision
+\provision\label{prov:stdlib-output-bytes}
 The \code{std::print(std::string_view)} and \code{std::print_error(std::string_view)} functions write the supplied view's bytes to standard output and standard error, respectively. On normal completion, exactly the bytes designated by the view have been written, including any embedded zeros. Neither function appends a newline or requires the caller to construct an owned string. An empty view writes no bytes. The functions continue after a short successful write; an invalid write count or an output error is raised under the declared failure interface.
 
 \provision
@@ -22,7 +22,7 @@ The typed formatted string protocol, formatting-specifier and overload rules, an
 
 \subsection{Command-Line Arguments}\label{sec:standard-cli}
 
-\provision
+\provision\label{prov:stdlib-cli-generated-members}
 The \code{std::cli} module exposes descriptors \code{flag<value_t, option, binding, required>} and \code{positional<value_t, binding>} and the class template \code{command<descriptors...>}. A command is constructed from an argument count of type \code{usize} and an argument vector of type \code{char**}, processing the arguments after the program name. A caller receiving a signed count at the native entry point explicitly converts it to the unsigned count before passing it. Each descriptor supplies an ordinary member whose identifier is generated from its compile-time binding string under \S\ref{sec:generated-identifiers}. The command's parsed values are accessible by those member names.
 
 \begin{example}
@@ -35,13 +35,13 @@ std::cli::command<
 The Boolean flag is accessed as \code{cli.lex}; the source argument as \code{cli.source}.
 \end{example}
 
-\provision
+\provision\label{prov:stdlib-cli-argument-rules}
 A Boolean flag is false when absent and true when its option spelling is supplied. It does not consume a separate value argument. The Boolean value template argument \code{required} defaults to \code{false}. If it is true and the option is not supplied, command construction raises \code{std::cli::missing_argument}. Positional descriptors consume arguments in descriptor order. A \code{positional<std::string_view, binding>} designates the supplied argument text without acquiring its storage; the caller shall preserve the argument bytes while the view is used. A positional argument is required. Its associated parser type is denoted by \code{value_t::parser}; for \code{std::string_view}, the associated class \code{string_view::parser} parses the argument as a view of the same text. The marker \code{--} ends option recognition. Under the currently specified forms, a nonempty argument beginning with a hyphen and containing more than one code unit is an option before that marker.
 
-\provision
+\provision\label{prov:stdlib-cli-typed-errors}
 Command construction raises the corresponding typed error for an unrecognized or duplicate option, a duplicate descriptor name or binding, a missing required flag or positional argument, or an unexpected positional argument: \code{unknown_option}, \code{duplicate_option}, \code{duplicate_descriptor}, \code{missing_argument}, or \code{unexpected_argument}, respectively, in \code{std::cli}.
 
-\provision
+\provision\label{prov:stdlib-cli-parser-conversion}
 A type-specific parser returns its parsed value as an ordinary result, or supplies one or more typed failure alternatives in its ordinary return interface. It need not return \code{std::error}, and the types of its failure alternatives need not be shared by other parsers. For a returned failure, command construction selects the actual failure alternative and converts its value explicitly with \code{(std::error) failure} under the ordinary conversion-function rules. The conversion supplies the descriptive owned text of the resulting general error, which command construction raises. The parser is not required to provide a separately named conversion function. If the explicit conversion itself raises an error, such as \code{std::allocation_failure} or \code{std::overflow}, that raised outcome propagates instead.
 
 \begin{openitem}
@@ -50,7 +50,7 @@ Additional flag value types and option forms, the exact mechanism for introspect
 
 \subsection{Contiguous Views}\label{sec:contiguous-views}
 
-\provision
+\provision\label{prov:stdlib-view-basics}
 The types \code{std::span<value_t>} and \code{std::string_view} are non-owning, dynamically sized views of contiguous sequences of objects. Their declarations are exposed through \code{std::span} and \code{std::string_view} modules respectively, and the aggregate \code{std} module. A default-constructed view is empty. A view stores a designation of the start of its range and a count. An empty view may have a null designation. Zero-length arrays have no elements to designate; the detailed construction rules from array references remain open. No operation on a view allocates or releases storage, and a view does not acquire destruction responsibility for any referenced object.
 
 \provision
@@ -58,16 +58,16 @@ For a nonempty view of count \(N\), the designated storage shall contain \(N\) l
 
 \subsubsection{Span}
 
-\provision
+\provision\label{prov:stdlib-span-construction}
 A span is constructed from a pointer designating mutable objects of the element type and an element count, or from a mutable \code{std::vector<value_t>} designation. Vector construction observes the vector's current storage and size. An ordinary reference to a span grants element access according to the receiver's mutability: a read-only receiver provides read-only references and pointers and a mutable receiver provides mutable references and pointers. This follows the mutability-deduction convention of the ordinary container interface.
 
-\provision
+\provision\label{prov:stdlib-span-size}
 \code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} returns the start designation. These operations have constant complexity.
 
-\provision
+\provision\label{prov:stdlib-span-access}
 \code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. The named functions \code{front()} and \code{back()} return the corresponding ordinary element reference or the ordinary result alternative \code{std::out_of_range} for an empty span. Subscript notation accesses the corresponding element and raises \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
 
-\provision
+\provision\label{prov:stdlib-span-subrange}
 \code{subspan(offset, count)} on a mutable receiver returns another span designating the indicated subrange. The single-argument form selects the remainder beginning at the offset. If the offset exceeds the size or the requested count exceeds the remaining size, the operation returns \code{std::out_of_range}. An offset equal to the size is valid for an empty subrange. No referenced object is constructed, destroyed or relocated. Subspan construction has constant complexity.
 
 \begin{openitem}
@@ -76,16 +76,16 @@ Representations of spans whose elements are intrinsically non-mutable, construct
 
 \subsubsection{String View}
 
-\provision
+\provision\label{prov:stdlib-stringview-construction}
 A string view designates a sequence of \code{char} objects through read-only access. It can be constructed from a pointer and a count, from a pointer to a null-terminated character sequence (scanning until the first zero code unit, excluding that unit), or from a reference to \code{std::string}. The constructors from a pointer to a null-terminated character sequence and from a read-only reference to \code{std::string} are marked \code{implicit}. The count-based and string-reference forms have constant complexity; null-terminated construction is linear in the sequence length. A string view is not required to designate a null-terminated sequence.
 
-\provision
+\provision\label{prov:stdlib-stringview-access}
 \code{size()}, \code{length()}, \code{empty()}, \code{data()}, \code{at()}, subscript notation, \code{front()}, and \code{back()} have the corresponding semantics of the span operations, with read-only character access. \code{substr(offset, count)} returns a view beginning at the offset with the lesser of the given count and the remaining number of characters. The single-argument form selects the remainder. An offset greater than the size returns \code{std::out_of_range}. Substring construction has constant complexity.
 
-\provision
+\provision\label{prov:stdlib-stringview-comparison}
 \code{compare(other)} compares the sequences lexicographically by their nonnegative character code-unit values, returning a negative value, zero, or a positive value for less, equal, or greater respectively. It examines at most the length of the shorter sequence. \code{equals(other)} and the equality operator \code{==} are true exactly when compare returns zero. \code{starts_with(prefix)} and \code{ends_with(suffix)} test for the designated prefix or suffix; the empty sequence satisfies either test. These operations have linear complexity in the number of characters compared.
 
-\provision
+\provision\label{prov:stdlib-stringview-search}
 \code{npos} equals \code{usize::max}. \code{find(needle, position)} returns the least index not less than position at which the entire needle occurs, or npos if there is no such index. The starting position defaults to zero through the single-argument overload. An empty needle occurs at every position up to and including the size. The character overload searches for one character. Character search is linear in the examined range; sequence search has worst-case complexity proportional to the product of the examined range length and needle length.
 
 
@@ -94,7 +94,7 @@ A string view designates a sequence of \code{char} objects through read-only acc
 \provision
 The types \code{std::hash_map<key_t, value_t>} and \code{std::hash_map_entry<key_t, value_t>} are exposed through the \code{std::hash_map} and aggregate \code{std} modules. An entry has public \code{key} and \code{value} members of the respective types and a constructor taking those two values.
 
-\provision
+\provision\label{prov:stdlib-map-list}
 The hash map has a constructor taking \code{initializer_list<hash_map_entry<key_t, value_t>>}. The constructor reads each entry in list order and constructs owned copies of its key and value in accordance with their ordinary construction rules. It does not retain designations of the list's backing elements, or relocate the read-only list entries into the map. Insertion uses the map's key equality and replacement semantics: for equivalent keys, the last entry in the initializer list determines the associated value. The constructor declares the raised outcomes \code{std::allocation_failure} and \code{std::overflow}.
 
 \begin{openitem}
@@ -103,21 +103,21 @@ The remaining map interface, key policies, and operation contracts remain to be 
 
 \subsection{Hash Set}\label{sec:standard-hash-set}
 
-\provision
+\provision\label{prov:stdlib-set-list}
 The type \code{std::hash_set<key_t, policy_t>} is exposed through the \code{std::hash_set} and aggregate \code{std} modules. Its default key policy is \code{std::hash_map_policy<key_t>}. It owns unique keys; the policy's equality determines membership and equivalent keys shall have equal hashes, including heterogeneous queries. A default-constructed set is empty. The initializer-list constructor takes \code{initializer_list<key_t>}, establishes owned copies of its elements in list order, and raises \code{std::allocation_failure} or \code{std::overflow} on the corresponding failure. An equivalent key already present is not replaced.
 
-\provision
+\provision\label{prov:stdlib-set-operations}
 \code{size()} returns the number of stored keys and \code{empty()} is true exactly when the size is zero. \code{contains(query)} returns whether an equivalent key is present. \code{insert(key)} transfers the supplied key value to the set when no equivalent key is present and returns true; insertion of an equivalent key leaves the existing key unchanged and returns false. Allocation and overflow failures are ordinary alternatives \code{std::allocation_failure} and \code{std::overflow}.
 
 \subsection{Deque}\label{sec:standard-deque}
 
-\provision
+\provision\label{prov:stdlib-deque-sequence}
 The type \code{std::deque<element_t>} is exposed through the \code{std::deque} and aggregate \code{std} modules. It owns a dynamically sized sequence of element objects, initially empty. Copy construction is deleted. Its storage is released at destruction after destroying its elements. Growth is implemented using infallible element relocation and does not guarantee a contiguous sequence of live elements or preserve element designations across a reallocation.
 
-\provision
+\provision\label{prov:stdlib-deque-capacity}
 \code{size()}, \code{capacity()}, and \code{empty()} report the number of live elements, the available element capacity, and whether the sequence is empty. \code{max_size()} gives the maximum element count representable by the byte-count calculation; for a zero-size element type it returns zero in the specified interface. \code{reserve(count)} ensures at least the requested capacity, preserving sequence order. \code{push_back(value)} and \code{push_front(value)} transfer the supplied element value into the corresponding end of the sequence. These three operations return void on success or the ordinary alternatives \code{std::allocation_failure} and \code{std::overflow} on failure.
 
-\provision
+\provision\label{prov:stdlib-deque-removal}
 \code{pop_back()} and \code{pop_front()} destroy and remove the corresponding end element, and have no effect when empty. \code{clear()} destroys all remaining elements, retaining the allocation. \code{at(index)}, \code{front()}, and \code{back()} return an ordinary reference with the receiver's mutability or ordinary alternative \code{std::out_of_range} if no such element exists. Subscript notation likewise supplies access with the receiver's mutability but raises \code{std::out_of_range} on invalid access. No iterator representation is specified.
 
 \subsection{Construction Concept}\label{sec:standard-constructible}
@@ -127,10 +127,10 @@ The \code{std::constructible<value_t, argument_t...>} concept is exposed by the 
 
 \subsection{Optional}\label{sec:standard-optional}
 
-\provision
+\provision\label{prov:stdlib-optional-storage}
 The \code{std::optional<value_t>} type is exposed by the \code{std::optional} and aggregate \code{std} modules. Its payload storage is an ordinary tagged union \code{value_t | void}. Default construction selects the void alternative, and payload construction initializes the value alternative. A disengaged instance has no live payload; an engaged instance has exactly one. The duplicate alternative rule excludes \code{std::optional<void>}. Ordinary tagged-union lifetime rules govern destruction, copying and relocation.
 
-\provision
+\provision\label{prov:stdlib-optional-operations}
 \code{has_value()} tests whether the payload alternative is active. \code{std::no_value} is the failure alternative for an empty optional. \code{value()} returns an ordinary reference with the receiver's mutability or the ordinary result alternative \code{std::no_value} if disengaged; it does not raise that failure. \code{value_or(fallback)} returns a value copied from the payload if engaged or from the fallback otherwise. \code{reset()} selects the void alternative. The value-taking form of \code{emplace(value)} replaces the current alternative with the supplied value. \code{take()} transfers the payload to the ordinary result and leaves the instance disengaged, or returns the ordinary result alternative \code{std::no_value} when empty; it does not raise that failure. \code{swap(other)} exchanges alternatives and does nothing for self-swap. These operations have constant overhead in addition to the required payload operations.
 
 \begin{openitem}
@@ -139,13 +139,13 @@ Generalized emplacement uses ordinary constructor requirements and argument pack
 
 \subsection{Unique Ownership}\label{sec:standard-unique}
 
-\provision
+\provision\label{prov:stdlib-unique-ownership}
 The \code{std::unique<value_t, deleter_t>} type is exposed by the \code{std::memory} and aggregate \code{std} modules. The default deleter policy is \code{std::default_deleter<value_t>}. A default-constructed owner is empty. An owner constructed from a pointer assumes responsibility for the designated object; a supplied deleter may determine how that responsibility is discharged. Ownership cannot be copied and transfers by relocation. Destruction of a nonempty owner invokes its deleter. A null pointer does not designate an owned object.
 
-\provision
+\provision\label{prov:stdlib-unique-reset}
 \code{get()} returns the stored pointer without releasing ownership. \code{get_deleter()} returns a reference to the policy with the receiver's mutability. \code{release()} relinquishes ownership and returns the pointer, leaving the owner empty. \code{reset()} discharges current ownership and leaves the owner empty; the pointer-taking overload then assumes ownership of the supplied pointer, except that resetting to the identical pointer does nothing.
 
-\provision
+\provision\label{prov:stdlib-unique-factory}
 The type-associated default-policy factory \code{std::unique<value_t>::make(arguments...)} is constrained by \code{std::constructible}. It obtains suitable storage and directly constructs the object there, returning an owner or \code{std::allocation_failure} if storage cannot be obtained. The current factory interface covers infallible payload construction.
 
 \begin{openitem}
@@ -160,7 +160,7 @@ The \code{std::atomic} module exposes operations on ordinary integer objects; no
 \provision
 The scoped enumeration \code{std::atomic::order : u08} has the consecutive values \code{relaxed}, \code{acquire}, \code{release}, \code{acq_rel}, and \code{seq_cst}, starting at zero. An omitted order selects \code{seq_cst}. Runtime-selected orders are permitted. Loads permit relaxed, acquire and sequentially consistent order; stores permit relaxed, release and sequentially consistent order. Read-modify-write operations permit all five orders. A fence permits acquire, release, acquire-release and sequentially consistent order. Invalid orders cause execution to terminate, rather than silently selecting a different order.
 
-\provision
+\provision\label{prov:stdlib-atomic-operations}
 \code{load(object)} obtains the current value, while \code{store(@object, value)} replaces it. \code{exchange(@object, value)} atomically replaces the value and returns its predecessor. The \code{fetch_add}, \code{fetch_sub}, \code{fetch_and}, \code{fetch_or}, and \code{fetch_xor} operations atomically apply the named operation and return the predecessor; integer arithmetic in these operations wraps at the object width. \code{compare_exchange(@object, @expected, desired, success, failure)} is a strong compare-exchange. It returns true on successful replacement and otherwise writes the observed value to the expected object and returns false. The expected object is distinct from the atomic object and is not concurrently accessed without appropriate synchronization. Failure order shall be relaxed, acquire, or sequentially consistent, and shall not be stronger than permitted by the success order. The overload omitting both selects sequentially consistent order for both.
 
 \provision
@@ -172,7 +172,7 @@ Additional representations, lock-free guarantees on each target, timed and cance
 
 \subsection{Integer Clocks}\label{sec:standard-chrono}
 
-\provision
+\provision\label{prov:stdlib-clock-counts}
 The \code{std::chrono} module exposes \code{std::duration}, \code{std::timepoint}, \code{std::timestamp}, and \code{std::timespan}. Duration stores a signed 128-bit nanosecond count. Timepoint stores a monotonic-clock count; timestamp denotes UTC nanoseconds relative to the Unix epoch. These domains are distinct. Timespan stores two monotonic endpoints; \code{elapsed()} subtracts the starting count from the ending count to obtain a duration. The \code{nanoseconds()} member on the first three types exposes the underlying integer count.
 
 \provision
@@ -184,13 +184,13 @@ Additional duration units and conversion arithmetic, checked overflow policies, 
 
 \subsection{Cooperative Cancellation and Threads}\label{sec:standard-threading}
 
-\provision
+\provision\label{prov:stdlib-cancellation-state}
 The \code{std::thread} and \code{std::stop_token} modules expose the shared cancellation facilities \code{std::stop_source}, \code{std::stop_token}, and \code{std::stop_callback<callback_t>}. A stop source owns a reference to a cancellation state; a token shares its lifetime without acquiring the right to request cancellation. An empty token cannot be stopped. A source may be copied; a token may be copied; each copy independently retains the state. Relocation transfers the reference. The first successful \code{request_stop()} marks the shared state as requested and invokes registered callbacks; it returns true. Subsequent requests return false. \code{stop_requested()} observes this permanent state. A token's \code{stop_possible()} is true if a request has occurred or a source remains.
 
-\provision
+\provision\label{prov:stdlib-cancellation-callback}
 A stop callback registers a callable against a token and unregisters at destruction. Registration after a stop request invokes the callback synchronously. A registered callback is invoked at most once. Deregistration synchronizes with an already executing callback on a different thread; deregistration from the executing callback itself shall not wait for that callback. The callback's storage remains live during execution. Callback order is not guaranteed. Callbacks run without retaining the shared-state list lock, so they may issue reentrant stop requests. Cancellation never forcibly terminates a thread.
 
-\provision
+\provision\label{prov:stdlib-thread-owner}
 A default-constructed \code{std::thread} has no associated native thread. Constructing with a callable starts a thread and supplies a stop token to the callable. Ownership is noncopyable and transferable by relocation. \code{joinable()}, \code{get_id()}, and \code{native_handle()} observe the association; \code{get_stop_token()}, \code{get_stop_source()}, and \code{request_stop()} expose cancellation. Destruction of a joinable owner requests stop, waits for completion and releases the native handle. Explicit \code{join()} waits and releases the handle without requesting cancellation. Explicit \code{detach()} releases the handle without waiting or requesting cancellation; the running thread independently retains its callable and token. After joining or detaching, the owner is no longer joinable. Self-join and invalid native thread operations terminate execution.
 
 \provision
@@ -202,10 +202,10 @@ The current callable construction forms always inject a stop token; general argu
 
 \subsection{Integer Limits}\label{sec:standard-integer-limits}
 
-\provision
+\provision\label{prov:stdlib-limit-values}
 The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary type-associated compile-time constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
 
-\provision
+\provision\label{prov:stdlib-limit-visibility}
 The integer-limit declarations are exposed by \code{std::limits} and its aggregate \code{std} interface. Their visibility is established through the ordinary import rules.
 
 \begin{example}
