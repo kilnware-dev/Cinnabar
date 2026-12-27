@@ -118,7 +118,7 @@ The first declaration closes two nested template argument lists. In the second, 
 \provision\label{prov:template-argument-kind}
 Each template argument shall satisfy the requirements of its corresponding parameter. The parameter determines whether an argument supplies a type or a value. A pack expansion supplies the arguments produced by that expansion.
 
-\provision
+\provision\label{prov:explicit-template-argument-binding}
 For a function template candidate, explicitly supplied template arguments bind the corresponding leading template parameters before deduction. When an explicitly supplied argument reaches a template parameter pack, the remaining explicit template arguments bind successive elements of that pack; parameters following that pack are deduced or defaulted. Deduction uses each function parameter and corresponding function argument whose type is independently determined, and compares their types before implicit conversions. A deduction failure makes the candidate nonviable.
 
 \provision
@@ -411,7 +411,7 @@ For a qualified operation requirement, lookup follows ordinary qualified lookup 
 \provision
 For a qualified operation requirement on a class, select its member declaration space under \S\ref{sec:declarations} using the concept predicate's evaluation environment. Type-associated static functions contribute only when that lookup selects the public declaration space. A primitive type has no class declaration spaces, so its qualified operation requirements use the public lookup space for visible type-associated static functions.
 
-\provision
+\provision\label{prov:concept-function-definition-lookup}
 Calls in a generic function body, including dependent calls, remain subject to ordinary lookup in that function's definition scope. The caller's lookup environment does not add candidates to that of the called function. Consequently, a free operation visible only at the call site cannot make a type satisfy a concept required by an imported generic function. Namespace qualification shall be respected.
 
 \begin{openitem}

@@ -32,7 +32,7 @@ The globally reserved keywords are exactly the following:
 \code{var}, \code{virtual}, \code{void}, \code{wchar}, \code{while}, \code{yield}.
 
 \provision
-No separate contextual keyword set is specified. The keyword \code{delete} is a leading declaration modifier for deleted functions; it does not introduce an object deletion expression. The spelling \code{deleted} is not a declaration modifier. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. The separately specified diagnostic directive \texttt{\#ignore} uses a single hash and is recognized as a complete prefixed spelling, not as a reserved bare identifier; its remaining syntax and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
+No separate contextual keyword set is specified. The keyword \code{delete} is a leading declaration modifier for deleted functions; it does not introduce an object deletion expression. The spelling \code{deleted} is not a declaration modifier. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. If a separate warning-suppression directive is retained, its prefix uses a single hash; its name, grammar, recognition and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
 
 \provision
 The keyword \code{implicit} permits implicit use of an explicitly declared conversion function or a constructor where allowed by \S\ref{sec:conversions}. In constructor declarations it also has the initialization-specific effects specified in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, and \S\ref{sec:relocation-from-temporary-reference}. A constructor remains distinct from a conversion function.
@@ -58,7 +58,7 @@ unescaped string character = ? source character other than double quotation mark
 literal prefix = "u8" | "u" | "U" | "L";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:raw-string-literal}
 A raw string literal begins with \code{R"}, optionally preceded by \code{u8}, \code{u}, \code{U}, or \code{L}, and then a delimiter followed by \code{(}. The delimiter contains at most sixteen characters and contains no whitespace, parentheses, backslash, or control character. The literal ends at the first \code{)} followed by the same delimiter and \code{"}. The characters between the opening parenthesis and this closing sequence are its contents without escape processing.
 
 \begin{grammarcode}
@@ -80,13 +80,13 @@ universal character escape = ? reverse solidus ?, "u", hexadecimal digit, hexade
     hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit;
 \end{grammarcode}
 
-\provision
+\provision\label{prov:literal-escape-values}
 An escape sequence contributes the character value it denotes. An octal escape consumes at most three octal digits. A hexadecimal escape consumes every immediately following hexadecimal digit. A universal character escape denotes the Unicode scalar value identified by its digits; values outside the Unicode scalar range are ill-formed.
 
 \provision
 A multiline string literal is delimited by three consecutive double-quote characters. Its contents may include line breaks. If a backslash immediately follows the opening delimiter and is itself immediately followed by a line break, both the backslash and that first line break are excluded from the string value. No implicit concatenation of adjacent string literals occurs.
 
-\provision
+\provision\label{prov:multiline-string-token}
 When the next source characters are three consecutive double-quote characters, they begin a multiline string token rather than an ordinary string token. In a multiline string, the first subsequent occurrence of three consecutive double-quote characters ends the literal. Other characters, including line terminators, are included unchanged. The opening backslash rule removes only that backslash and the immediately following line terminator; no indentation is removed. Adjacent ordinary, raw, and multiline string literals are separate tokens and are not concatenated.
 
 \begin{grammarcode}
@@ -147,7 +147,7 @@ The identifier character set, comment nesting and line-terminator policy, litera
 
 \subsection{Declarations}
 
-\provision
+\provision\label{prov:declaration-forms}
 A declaration introduces or redeclares an entity. Declarations include the following forms (\S\ref{sec:declarations}):
 \begin{speclist}
   \item class declarations (\code{class});
@@ -365,7 +365,7 @@ Project configuration keys for frontend mappings, frontend identity and installa
 \subsection{Source-Declared Build Inputs}
 
 \provision
-Source selection is performed by \code{meta if} under the compile-time evaluation rules in the templates chapter. Cinnabar has no preprocessor. The separately specified diagnostic directive does not introduce preprocessing; compiler-defined functions use ordinary external declarations.
+Source selection is performed by \code{meta if} under the compile-time evaluation rules in the templates chapter. Cinnabar has no preprocessor. Compiler-defined functions use ordinary external declarations.
 
 \provision
 Generated inputs shall be represented by declarative source-level actions that identify their outputs, inputs, and executable tool. The compiler owns discovery and scheduling of those actions. Generated outputs participate in ordinary source registration and dependency discovery. Generated files should be stored in configuration-specific build storage and shall not silently shadow unrelated authored files. Conflicting output producers and generation cycles are diagnosed. Commands are argument vectors; shell interpretation requires explicit selection.
@@ -385,7 +385,7 @@ A scope is a region of program text used to determine the visibility of declarat
 
 \subsubsection{Namespace Scope}
 
-\provision
+\provision\label{prov:namespace-forward-lookup}
 Within a source file’s applicable lookup environment, names declared in namespace scope may be used before their declarations. Declarations from another source file enter that environment only through the applicable import rules. The effects of declaration order on definitions, incomplete types, overload sets, and initialization remain subject to rules not yet specified.
 
 \provision\label{prov:namespace-qualification}
@@ -963,19 +963,19 @@ The representation of the tag, the form of associated data, and the operations t
 
 \subsubsection{Enumerations}
 
-\provision
+\provision\label{prov:enum-enumerator-scopes}
 An enumeration type has named values called enumerators. An unscoped enumeration is declared with \code{enum} and introduces its enumerator names in the enclosing scope. A scoped enumeration is declared with \code{enum class} and introduces its enumerator names in the enumeration’s scope.
 
-\provision
+\provision\label{prov:enum-underlying-type}
 Every enumeration declaration, including a forward declaration, shall explicitly specify an underlying integer primitive type. The enumeration is a distinct nominal type with the size, alignment and value representation of its underlying type. Its representable values are the representable values of that type, not just its named enumerators. Boolean, character, floating-point, pointer, reference and qualified types are not permitted as underlying types.
 
 \provision\label{prov:opaque-enum-identity}
 A named enumeration declaration introduces or redeclares an enumeration identity in its declaration scope. Redeclarations shall agree on whether the enumeration is scoped and on its underlying type. A body defines the enumeration, including an empty body; there shall be at most one definition of an identity in a target. A forward declaration does not define any enumerator names, but establishes the enumeration's representation and permits by-value use without a visible definition. Ordinary source and import visibility determine whether an enumeration declaration and its enumerators are available; an exported forward declaration does not export a non-exported definition. Within a source symbol context, the declaration or definition need not precede its use.
 
-\provision
+\provision\label{prov:enum-initializer-values}
 The rules for enumerator initialization are identical for scoped and unscoped enumerations. Each enumerator name shall be distinct within its enumeration. An explicit initializer shall be a constant expression with an integral mathematical value. Earlier enumerators of the same enumeration are available by their unqualified names in these initializers. An omitted initializer gives zero to the first enumerator, and otherwise gives the value of the preceding enumerator plus one. Each enumerator value shall be representable in the declared underlying type. An omitted initializer that would exceed that range is ill-formed; an explicitly initialized enumerator following the maximum value need not exceed it.
 
-\provision
+\provision\label{prov:enum-constant-evaluation}
 The explicit initializer is evaluated under the meta-expression rules; its final value shall be integral. Earlier enumerators supply their established mathematical values. Arithmetic and bitwise expressions are supported; implicit conversion of the final result to the underlying type shall be representable, and enumeration initialization does not introduce modular wrapping. Invalid constant operations, including division by zero, are ill-formed. Explicit casts retain the ordinary conversion semantics. The implicit successor of a preceding enumerator is computed without wrapping.
 
 \begin{openitem}
@@ -1007,7 +1007,7 @@ array type suffix = "[", [array bound], "]";
 reference type suffix = "&" | "$";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:type-name-declared}
 A type name shall denote a declared type. The initializer-list type form is supplied directly by the language (\S\ref{sec:initializer-list-arguments}). If the type name begins with \code{::}, lookup of its first component shall be relative to the global scope (\S\ref{sec:scopes}). Each subsequent component is qualified by the scope denoted by the preceding components.
 
 \begin{example}
@@ -1042,7 +1042,7 @@ Generic type arguments are specified in \S\ref{sec:templates}. A bracket followi
 The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
 \end{openitem}
 
-\provision
+\provision\label{prov:function-type-identity}
 A function type describes a function signature and is not an object type. Its identity includes the ordered parameter types, complete ordinary result interface, complete raised failure interface, and calling convention. The interfaces shall be resolved concrete types under the same type-equivalence rules as function declarations. They may share a semantic type; the ordinary and raised interfaces remain separate components of function-type identity. Omission of the result or failure interface denotes void or no failures respectively. Parameter names are not part of a function type. A function type without a foreign ABI uses the Cinnabar calling convention. The foreign ABI spelling \code{"C"} selects the target C ABI; \code{"system"} selects the target system calling convention (on 32-bit x86 Windows, the Win32 stdcall convention, and on x86-64 Windows, the native Windows x64 convention). Unsupported ABI spellings shall be diagnosed.
 
 \provision\label{prov:function-pointer-identity}

@@ -96,13 +96,13 @@ In an ordinary member function that declares an explicit object parameter, \code
 \provision\label{prov:mutable-receiver-prefix}
 The prefix operator \code{@} requests mutable access to the designation produced by its operand. It never removes constness. For a member invocation, the marker applies to the receiver of the first member invocation reached in the postfix chain, including any preceding member and subscript designators. It does not mark subsequent invocations. The receiver is evaluated exactly once, including all index expressions and side effects. Thus \code{@items[index].update()}, \code{@holder.field.write(42)}, and \code{@foo.bar().baz()} are permitted subject to ordinary access checks; the last marks only the invocation of \code{bar}. A parenthesized receiver is also permitted.
 
-\provision
+\provision\label{prov:member-access-indirection}
 For member access, \code{.} accesses a value or reference object, and \code{->} accesses an object through a pointer. The operand of \code{->} shall have pointer access (or provide the specified overloaded arrow operation); the operand of \code{.} shall not require pointer indirection. A pointer's member is not accessed with \code{.}; dereference it with \code{*} or use \code{->}.
 
 \provision
 Access qualification applies only to the first named member access in its expression; later member accesses use ordinary lookup. \code{private obj.a.b} selects private \code{a}; \code{private (obj.a).b} selects private \code{b}. The access-qualified \code{@} form selects its named member in the same way and remains subject to mutable-receiver rules.
 
-\provision
+\provision\label{prov:type-qualified-member-expression}
 Type-qualified access selects a static member in the named type's chosen declaration space and, under \S\ref{sec:declarations}, may also select visible type-associated static functions. Instance members use object access, as in \code{public this.size()}; primitive-associated static functions are available only through type-qualified lookup; primitive-associated instance functions use member-call lookup. When a type name could also begin an object path, type qualification takes precedence: \code{public C::value.field} selects \code{value}, then looks up \code{field} normally; \code{public (C::value).field} selects \code{field} on that object.
 
 \provision
@@ -422,7 +422,7 @@ Mixed-width character operations, mixed-character-type operations and character/
 
 \subsection{Enumeration Conversions}
 
-\provision
+\provision\label{prov:enumeration-conversions}
 An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Neither scoped nor unscoped enumerations implicitly convert to Boolean values. Integer-to-enumeration conversion requires an explicit conversion.
 
 
@@ -598,7 +598,7 @@ In a new-expression, the first operand shall denote construction of an object of
 \provision
 The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating the object under construction at that storage position. When the construction operand uses a supported constructor-call form, its argument markers follow the constructor rules in \S\ref{sec:declarations}; the \code{@} between the new-expression operands remains the storage separator. An operation in this sequence is performed only after the preceding operations have completed normally.
 
-\provision
+\provision\label{prov:new-construction-result}
 If construction completes normally, the expression yields an ordinary reference of type \(T\code{&}\) to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).
 
 \provision
