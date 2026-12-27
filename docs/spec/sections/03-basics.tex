@@ -15,7 +15,7 @@ decimal digit = ? ASCII digit 0 through 9 ?;
 \end{grammarcode}
 
 \provision
-Identifiers are case-sensitive. A keyword is recognized only when the entire identifier matches a keyword spelling defined by this specification. Any other spelling is an identifier.
+Identifiers are case-sensitive. A keyword is recognized only when the entire identifier matches a keyword spelling defined by this specification. Any other spelling is an identifier. An identifier may also be generated at its point of use by \texttt{\#identifier(expression)} under \S\ref{sec:generated-identifiers}.
 
 \provision
 The globally reserved keywords are exactly the following:
@@ -25,7 +25,7 @@ The globally reserved keywords are exactly the following:
 \code{else},
 \code{enum}, \code{export}, \code{extern}, \code{f32}, \code{f64}, \code{fallthrough}, \code{false}, \code{final},
 \code{fn}, \code{for}, \code{friend}, \code{i08}, \code{i16}, \code{i32}, \code{i64}, \code{i128}, \code{if},
-\code{implicit}, \code{import}, \code{include}, \code{meta}, \code{module}, \code{mut}, \code{namespace}, \code{new}, \code{nullptr},
+\code{implicit}, \code{import}, \code{include}, \code{initializer_list}, \code{meta}, \code{module}, \code{mut}, \code{namespace}, \code{new}, \code{nullptr},
 \code{operator}, \code{override}, \code{private}, \code{protected}, \code{ptrdiff}, \code{public}, \code{raise}, \code{requires},
 \code{return}, \code{shared}, \code{switch}, \code{template}, \code{this}, \code{thread_local}, \code{true}, \code{typename},
 \code{u08}, \code{u16}, \code{u32}, \code{u64}, \code{u128}, \code{union}, \code{using}, \code{usize},
@@ -35,7 +35,7 @@ The globally reserved keywords are exactly the following:
 No separate contextual keyword set is specified. The keyword \code{delete} is a leading declaration modifier for deleted functions; it does not introduce an object deletion expression. The spelling \code{deleted} is not a declaration modifier. Literal prefixes, radix prefixes, exponent markers, and escape-sequence characters are recognized only in their literal syntax. The separately specified diagnostic directive \texttt{\#ignore} uses a single hash and is recognized as a complete prefixed spelling, not as a reserved bare identifier; its remaining syntax and retention remain open (\S\ref{sec:warning-suppression}). Compiler-defined functions use ordinary declarations. The introspection intrinsics \texttt{\#sizeof}, \texttt{\#alignof}, and \texttt{\#countof} are recognized as complete single-hash prefixed spellings, not reserved bare identifiers. Linkage designations are string literals; \code{intrinsic}, \code{min}, and \code{max} are ordinary identifiers.
 
 \provision
-The keyword \code{implicit} permits implicit use of an explicitly declared conversion function where allowed by \S\ref{sec:conversions}. In constructor declarations it has only the initialization-specific effects specified in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, and \S\ref{sec:relocation-from-temporary-reference}; it does not make a constructor a conversion function.
+The keyword \code{implicit} permits implicit use of an explicitly declared conversion function or a constructor where allowed by \S\ref{sec:conversions}. In constructor declarations it also has the initialization-specific effects specified in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, and \S\ref{sec:relocation-from-temporary-reference}. A constructor remains distinct from a conversion function.
 
 \subsection{Comments and Literal Tokens}
 
@@ -156,7 +156,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item unscoped enumeration declarations (\code{enum});
   \item scoped enumeration declarations (\code{enum class});
   \item function declarations (\code{fn}), including function templates and declarations of deleted functions;
-  \item qualified function and type-associated compile-time constant declarations;
+  \item qualified function and compile-time constant declarations;
   \item concept declarations (\code{concept});
   \item type alias declarations (\code{using}), including template aliases;
   \item variable declarations; and
@@ -165,7 +165,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
 
 
 \begin{grammarcode}
-declaration = namespace variable declaration | qualified constant declaration |
+declaration = namespace variable declaration | compile-time constant declaration |
     function declaration | exported function declaration | qualified function definition |
     class declaration | untagged union declaration | tagged union declaration |
     unscoped enumeration declaration | scoped enumeration declaration |
@@ -181,10 +181,25 @@ grouped declaration = "export", "{", {namespace body item}, "}" |
 \provision
 A grouped \code{export} declaration applies export to the enclosed declarations and imports that can be exported. A grouped \code{extern} declaration establishes default linkage for its enclosed declarations to which linkage applies, without changing type or namespace identity. A nested explicit linkage establishes the corresponding inner linkage; leaving the group restores its outer default. Types and aliases do not acquire a foreign calling convention merely by appearing inside a linkage group.
 
+\subsubsection{Attributes}\label{sec:attributes}
+
+\provision
+An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]}. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
+
+\provision
+Both the key and the value are stored as references to compile-time values. Values may be supplied inline, including by creating compile-time objects, or through identifiers that refer to existing compile-time values. References through the same identifier preserve the identity of the referenced compile-time value. These references describe compile-time metadata, not necessarily pointers or references to runtime objects.
+
+\provision
+Attribute keys follow Lua-style comparison: table references compare by identity, scalar keys by value, and string keys by their contents rather than their object identities. Attribute values and keys can contain arbitrary compile-time data.
+
+\begin{openitem}
+The full key/value expression and compile-time object syntax, attribute placement in declaration grammar, attachment and redeclaration rules, duplicate keys, treatment of nil and NaN keys, and metadata lifetime and mutability remain to be specified. This item does not reopen the attribute notation, the reference-based representation, or the agreed key comparison rules.
+\end{openitem}
+
 \subsection{Definitions}
 
 \provision
-A function declaration that supplies a body defines the function; a compiler-defined function instead has its definition supplied by the implementation (\S\ref{sec:intrinsic-bindings}). A type-associated compile-time constant declaration with an initializer defines the constant. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
+A function declaration that supplies a body defines the function; a compiler-defined function instead has its definition supplied by the implementation (\S\ref{sec:intrinsic-bindings}). A compile-time constant declaration with an initializer defines the constant. A class, union, or enumeration declaration that supplies a body defines the declared type. A variable declaration defines a variable if it specifies creation of its object or establishes its reference binding.
 
 \provision
 A declaration and its definition may appear in different registered source files of a target. Namespace and class scopes are shared across the target for determining entity identity. Declarations in the same scope that match under the applicable redeclaration rules denote the same entity across source files. Visibility of the declarations at a use is governed by \S\ref{sec:source-files-and-modules}. Each entity shall have at most one definition in the target, regardless of whether it emits native code. Identical repeated definitions are violations of this rule. Importing or repeatedly reaching the same definition does not create another definition.
@@ -560,7 +575,7 @@ If construction fails, the object shall neither enter its lifetime nor have its 
 After required cleanup, the failed object's occupancy ends and the selected failure payload becomes available at the construction site. The occupancy of any enclosing or otherwise overlapping object continues independently. Subsequent propagation is governed by \S\ref{sec:constructor-failures}. When cleanup completes, the failed object has not been established and its former destination storage may be reused, subject to the occupancy of any surviving or overlapping object and the storage-availability requirements of \S\ref{sec:storage-reuse}.
 
 \begin{openitem}
-General constructor selection, conversion ranking, and initialization rules remain to be specified except where copy and move construction are specified here and in \S\ref{sec:declarations}.
+The remaining constructor selection, conversion ranking, and initialization rules remain to be specified beyond the rules given here and in \S\ref{sec:declarations} and \S\ref{sec:conversions}.
 \end{openitem}
 
 \subsubsection{Copy Construction}\label{sec:copy-construction}
@@ -974,10 +989,11 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 \begin{grammarcode}
 type = established type form | additional type form;
 established type form = type atom, {pointer type suffix | array type suffix}, [reference type suffix];
-type atom = primitive type keyword | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
+type atom = primitive type keyword | initializer-list type | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
     "(", function type, ")";
 primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
     "char" | "wchar" | "dchar";
+initializer-list type = "initializer_list", "<", type, ">";
 integer type keyword = "i08" | "i16" | "i32" | "i64" | "i128" | "ptrdiff" |
     "u08" | "u16" | "u32" | "u64" | "u128" | "usize";
 type name = ["::"], type name component, {"::", type name component};
@@ -989,7 +1005,7 @@ reference type suffix = "&" | "$";
 \end{grammarcode}
 
 \provision
-A type name shall denote a declared type. If the type name begins with \code{::}, lookup of its first component shall be relative to the global scope (\S\ref{sec:scopes}). Each subsequent component is qualified by the scope denoted by the preceding components.
+A type name shall denote a declared type. The initializer-list type form is supplied directly by the language (\S\ref{sec:initializer-list-arguments}). If the type name begins with \code{::}, lookup of its first component shall be relative to the global scope (\S\ref{sec:scopes}). Each subsequent component is qualified by the scope denoted by the preceding components.
 
 \begin{example}
 The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{::A::B} additionally specifies the global scope for lookup of \code{A}.

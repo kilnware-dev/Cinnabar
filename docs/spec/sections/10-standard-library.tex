@@ -1,12 +1,57 @@
 \section{Standard Library}\label{sec:standard-library}
 
 \provision
-A standard library facility is subject to the ordinary language rules for name visibility, object construction and destruction, mutability, and failure handling. A facility does not acquire special language semantics merely because its declarations are associated with the standard library. A recoverable error reported by an ordinary named standard-library function is an ordinary result alternative; a recoverable error reported by an overloaded standard-library operator is a raised failure. This convention does not change the core language's available function and operator declarations, constructor failure semantics, or expressly specified execution-termination requirements.
+A standard library facility is subject to the ordinary language rules for name visibility, object construction and destruction, mutability, and failure handling. A facility does not acquire special language semantics merely because its declarations are associated with the standard library. A standard library interface declares the ordinary result alternatives it may return and the raised outcomes it may propagate. In the terminology of the library, a returned failure is an ordinary result alternative; an error is raised. The distinction follows the declared interface, not whether an operation is invoked as a named function, constructor, or operator. This convention does not change the core language's ordinary-result and raised-failure semantics or expressly specified execution-termination requirements.
+
+\subsection{Generic Errors}\label{sec:standard-generic-error}
+
+\provision
+The \code{std::error} type contains an owned descriptive string. A typed failure or error class may provide an explicit conversion function to \code{std::error} using the ordinary conversion-function rules (\S\ref{sec:conversions}). An expression such as \code{(std::error) failure} explicitly converts that value, replacing its specific type with the general error value and descriptive text. The conversion does not automatically change the type of propagated raised outcomes.
+
+\subsection{Formatted Output}\label{sec:standard-formatted-output}
+
+\provision
+The \code{std::print(std::string_view)} and \code{std::print_error(std::string_view)} functions write the supplied view's bytes to standard output and standard error, respectively. On normal completion, exactly the bytes designated by the view have been written, including any embedded zeros. Neither function appends a newline or requires the caller to construct an owned string. An empty view writes no bytes. The functions continue after a short successful write; an invalid write count or an output error is raised under the declared failure interface.
+
+\provision
+The \code{std::print} formatting facility also accepts the language's typed formatted string expression (\S\ref{sec:formatted-string-expressions}) without requiring the caller to first construct an owned string.
+
+\begin{openitem}
+The typed formatted string protocol, formatting-specifier and overload rules, and additional formatting facilities remain to be specified.
+\end{openitem}
+
+\subsection{Command-Line Arguments}\label{sec:standard-cli}
+
+\provision
+The \code{std::cli} module exposes descriptors \code{flag<value_t, option, binding, required>} and \code{positional<value_t, binding>} and the class template \code{command<descriptors...>}. A command is constructed from an argument count of type \code{usize} and an argument vector of type \code{char**}, processing the arguments after the program name. A caller receiving a signed count at the native entry point explicitly converts it to the unsigned count before passing it. Each descriptor supplies an ordinary member whose identifier is generated from its compile-time binding string under \S\ref{sec:generated-identifiers}. The command's parsed values are accessible by those member names.
+
+\begin{example}
+\begin{cbcode}
+std::cli::command<
+    std::cli::flag<bool, "--lex", "lex">,
+    std::cli::positional<std::string_view, "source">
+> cli((usize)argc, argv);
+\end{cbcode}
+The Boolean flag is accessed as \code{cli.lex}; the source argument as \code{cli.source}.
+\end{example}
+
+\provision
+A Boolean flag is false when absent and true when its option spelling is supplied. It does not consume a separate value argument. The Boolean value template argument \code{required} defaults to \code{false}. If it is true and the option is not supplied, command construction raises \code{std::cli::missing_argument}. Positional descriptors consume arguments in descriptor order. A \code{positional<std::string_view, binding>} designates the supplied argument text without acquiring its storage; the caller shall preserve the argument bytes while the view is used. A positional argument is required. Its associated parser type is denoted by \code{value_t::parser}; for \code{std::string_view}, the associated class \code{string_view::parser} parses the argument as a view of the same text. The marker \code{--} ends option recognition. Under the currently specified forms, a nonempty argument beginning with a hyphen and containing more than one code unit is an option before that marker.
+
+\provision
+Command construction raises the corresponding typed error for an unrecognized or duplicate option, a duplicate descriptor name or binding, a missing required flag or positional argument, or an unexpected positional argument: \code{unknown_option}, \code{duplicate_option}, \code{duplicate_descriptor}, \code{missing_argument}, or \code{unexpected_argument}, respectively, in \code{std::cli}.
+
+\provision
+A type-specific parser returns its parsed value as an ordinary result, or supplies one or more typed failure alternatives in its ordinary return interface. It need not return \code{std::error}, and the types of its failure alternatives need not be shared by other parsers. For a returned failure, command construction selects the actual failure alternative and converts its value explicitly with \code{(std::error) failure} under the ordinary conversion-function rules. The conversion supplies the descriptive owned text of the resulting general error, which command construction raises. The parser is not required to provide a separately named conversion function. If the explicit conversion itself raises an error, such as \code{std::allocation_failure} or \code{std::overflow}, that raised outcome propagates instead.
+
+\begin{openitem}
+Additional flag value types and option forms, the exact mechanism for introspecting arbitrary parser return alternatives and expressing the corresponding concept requirements, the remaining general positional parsing protocol and extension interface, and additional command facilities remain to be specified.
+\end{openitem}
 
 \subsection{Contiguous Views}\label{sec:contiguous-views}
 
 \provision
-The types \code{std::span<value_t>} and \code{std::string_view} are non-owning, dynamically sized views of contiguous sequences of objects. Their declarations are exposed through \code{std::span} and \code{std::string_view} modules respectively, and the aggregate \code{std} module. A default-constructed view is empty. A view stores a designation of the start of its range and a count. An empty view may have a null designation; its begin and end pointers compare equal. Zero-length arrays have no elements to designate; the detailed construction rules from array references remain open. No operation on a view allocates or releases storage, and a view does not acquire destruction responsibility for any referenced object.
+The types \code{std::span<value_t>} and \code{std::string_view} are non-owning, dynamically sized views of contiguous sequences of objects. Their declarations are exposed through \code{std::span} and \code{std::string_view} modules respectively, and the aggregate \code{std} module. A default-constructed view is empty. A view stores a designation of the start of its range and a count. An empty view may have a null designation. Zero-length arrays have no elements to designate; the detailed construction rules from array references remain open. No operation on a view allocates or releases storage, and a view does not acquire destruction responsibility for any referenced object.
 
 \provision
 For a nonempty view of count \(N\), the designated storage shall contain \(N\) live contiguous objects of the element type accessible with the access qualification of the view. A count-based construction shall satisfy this execution requirement. A view does not extend the lifetime or storage duration of the objects. Access through a view after invalidation of the stored designation, including following physical relocation or destruction of the designated objects, is governed by \S\ref{sec:storage-reuse}. Relocation or copying of a view copies its designation and count without relocating or copying any designated object; it does not affect the lifetime of those objects.
@@ -17,7 +62,7 @@ For a nonempty view of count \(N\), the designated storage shall contain \(N\) l
 A span is constructed from a pointer designating mutable objects of the element type and an element count, or from a mutable \code{std::vector<value_t>} designation. Vector construction observes the vector's current storage and size. An ordinary reference to a span grants element access according to the receiver's mutability: a read-only receiver provides read-only references and pointers and a mutable receiver provides mutable references and pointers. This follows the mutability-deduction convention of the ordinary container interface.
 
 \provision
-\code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} and \code{begin()} return the start designation; \code{end()} returns the designation of the past-the-end position. These operations have constant complexity.
+\code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} returns the start designation. These operations have constant complexity.
 
 \provision
 \code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. The named functions \code{front()} and \code{back()} return the corresponding ordinary element reference or the ordinary result alternative \code{std::out_of_range} for an empty span. Subscript notation accesses the corresponding element and raises \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
@@ -32,17 +77,29 @@ Representations of spans whose elements are intrinsically non-mutable, construct
 \subsubsection{String View}
 
 \provision
-A string view designates a sequence of \code{char} objects through read-only access. It can be constructed from a pointer and a count, from a pointer to a null-terminated character sequence (scanning until the first zero code unit, excluding that unit), or from a reference to \code{std::string}. The count-based and string-reference forms have constant complexity; null-terminated construction is linear in the sequence length. A string view is not required to designate a null-terminated sequence.
+A string view designates a sequence of \code{char} objects through read-only access. It can be constructed from a pointer and a count, from a pointer to a null-terminated character sequence (scanning until the first zero code unit, excluding that unit), or from a reference to \code{std::string}. The constructors from a pointer to a null-terminated character sequence and from a read-only reference to \code{std::string} are marked \code{implicit}. The count-based and string-reference forms have constant complexity; null-terminated construction is linear in the sequence length. A string view is not required to designate a null-terminated sequence.
 
 \provision
-\code{size()}, \code{length()}, \code{empty()}, \code{data()}, \code{begin()}, \code{end()}, \code{at()}, subscript notation, \code{front()}, and \code{back()} have the corresponding semantics of the span operations, with read-only character access. \code{substr(offset, count)} returns a view beginning at the offset with the lesser of the given count and the remaining number of characters. The single-argument form selects the remainder. An offset greater than the size returns \code{std::out_of_range}. Substring construction has constant complexity.
+\code{size()}, \code{length()}, \code{empty()}, \code{data()}, \code{at()}, subscript notation, \code{front()}, and \code{back()} have the corresponding semantics of the span operations, with read-only character access. \code{substr(offset, count)} returns a view beginning at the offset with the lesser of the given count and the remaining number of characters. The single-argument form selects the remainder. An offset greater than the size returns \code{std::out_of_range}. Substring construction has constant complexity.
 
 \provision
-\code{compare(other)} compares the sequences lexicographically by their nonnegative character code-unit values, returning a negative value, zero, or a positive value for less, equal, or greater respectively. It examines at most the length of the shorter sequence. \code{equals(other)} is true exactly when compare returns zero. \code{starts_with(prefix)} and \code{ends_with(suffix)} test for the designated prefix or suffix; the empty sequence satisfies either test. These operations have linear complexity in the number of characters compared.
+\code{compare(other)} compares the sequences lexicographically by their nonnegative character code-unit values, returning a negative value, zero, or a positive value for less, equal, or greater respectively. It examines at most the length of the shorter sequence. \code{equals(other)} and the equality operator \code{==} are true exactly when compare returns zero. \code{starts_with(prefix)} and \code{ends_with(suffix)} test for the designated prefix or suffix; the empty sequence satisfies either test. These operations have linear complexity in the number of characters compared.
 
 \provision
 \code{npos} equals \code{usize::max}. \code{find(needle, position)} returns the least index not less than position at which the entire needle occurs, or npos if there is no such index. The starting position defaults to zero through the single-argument overload. An empty needle occurs at every position up to and including the size. The character overload searches for one character. Character search is linear in the examined range; sequence search has worst-case complexity proportional to the product of the examined range length and needle length.
 
+
+\subsection{Hash Map Initializer-list Construction}\label{sec:standard-hash-map-list}
+
+\provision
+The types \code{std::hash_map<key_t, value_t>} and \code{std::hash_map_entry<key_t, value_t>} are exposed through the \code{std::hash_map} and aggregate \code{std} modules. An entry has public \code{key} and \code{value} members of the respective types and a constructor taking those two values.
+
+\provision
+The hash map has a constructor taking \code{initializer_list<hash_map_entry<key_t, value_t>>}. The constructor reads each entry in list order and constructs owned copies of its key and value in accordance with their ordinary construction rules. It does not retain designations of the list's backing elements, or relocate the read-only list entries into the map. Insertion uses the map's key equality and replacement semantics: for equivalent keys, the last entry in the initializer list determines the associated value. The constructor declares the raised outcomes \code{std::allocation_failure} and \code{std::overflow}.
+
+\begin{openitem}
+The remaining map interface, key policies, and operation contracts remain to be specified.
+\end{openitem}
 
 \subsection{Construction Concept}\label{sec:standard-constructible}
 
@@ -127,7 +184,7 @@ The current callable construction forms always inject a stop token; general argu
 \subsection{Integer Limits}\label{sec:standard-integer-limits}
 
 \provision
-The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary qualified constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
+The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary type-associated compile-time constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
 
 \provision
 The integer-limit declarations are exposed by \code{std::limits} and its aggregate \code{std} interface. Their visibility is established through the ordinary import rules.

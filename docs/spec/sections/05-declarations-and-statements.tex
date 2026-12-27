@@ -59,7 +59,7 @@ operator spelling = one operator token listed in the expression grammar;
 operator declaration = [template head], [requires clause], operator declarator, (";" | function body);
 destructor declaration = destructor declarator, (";" | function body);
 variable declaration = typed variable declaration | inferred variable declaration;
-qualified constant declaration = ["export"], "meta", "const", type, type qualifier, "::", identifier, "=", constant expression, ";";
+compile-time constant declaration = ["export"], "meta", "const", type, (identifier | type qualifier, "::", identifier), "=", constant expression, ";";
 typed variable declaration = type, init declarator, {",", init declarator}, ";";
 init declarator = identifier, [initializer];
 inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
@@ -69,7 +69,7 @@ braced initializer = "{", [initializer list], "}";
 initializer list = initializer clause, {",", initializer clause};
 initializer clause = (assignment expression | braced initializer), ["..."];
 call argument list = call argument, {",", call argument};
-call argument = ["@"], assignment expression, ["..."];
+call argument = (["@"], assignment expression | braced initializer), ["..."];
 \end{grammarcode}
 
 \provision
@@ -83,7 +83,7 @@ Function-type declarators, the full namespace declaration grammar, qualified con
 \end{openitem}
 
 \provision
-A qualified compile-time constant declaration of the form \code{meta const T T::name = expression;} introduces a type-associated constant of the declared value type. Its initializer shall be a constant expression that contextually converts to that type. The declaration supplies a value, not a separately allocated runtime instance or a privileged expression. Lookup, redeclaration, export and import obey the ordinary qualified-declaration rules; a use without a visible declaration is ill-formed.
+A compile-time constant declaration of the form \code{meta const T name = expression;} introduces a constant of the declared value type in the enclosing namespace scope (including global scope). A declaration of the form \code{meta const T U::name = expression;} introduces a type-associated constant of the declared value type. The initializer shall be a constant expression that contextually converts to the declared value type. The declaration supplies a value, not a separately allocated runtime instance or a privileged expression. Lookup, redeclaration, export and import obey the ordinary rules for the declaration's scope; a use without a visible declaration is ill-formed.
 
 \subsubsection{Program and Thread Storage Duration}\label{sec:program-storage}
 
@@ -99,7 +99,7 @@ A variable declared at global or namespace scope has persistent storage independ
 The \code{thread_local} modifier associates persistent storage with an individual thread instead of the program as a whole. Global and namespace-scope variables may be declared \code{thread_local} without \code{shared}. At block scope and for class data members, \code{thread_local} shall be accompanied by \code{shared}; a declaration that omits it is ill-formed. Each thread has its own corresponding object for each such variable. Executions of a shared block declaration in the same thread refer to the same object; all instances of a class in the same thread refer to the same shared thread-local data member. Such a member is not a subobject of an instance.
 
 \provision
-Storage for variables with program storage duration is reserved for the duration of the program. Global variables and shared class data members with program storage duration are initialized before entry to \code{main}. Within a source file, initialization follows declaration order; initialization order between source files is unspecified. Initializers at namespace or class scope shall not propagate a failure. A shared block variable with program storage duration is initialized when control first reaches its declaration. Once initialization completes successfully, subsequent executions of the declaration do not evaluate its initializer again. If initialization propagates a failure, later execution of the declaration attempts initialization again. Recursive entry into a shared declaration during its own initialization has undefined behavior. Concurrent initialization or mutation requires external synchronization.
+Storage for variables with program storage duration is reserved for the duration of the program. Global variables and shared class data members with program storage duration are initialized before entry to \code{main}. Within a source file, initialization follows declaration order; initialization order between source files is unspecified. If a raised failure escapes initialization of a global, namespace-scope or shared class object with program storage duration, execution terminates before entry to \code{main}. No diagnostic or orderly termination cleanup is required. A shared block variable with program storage duration is initialized when control first reaches its declaration. Once initialization completes successfully, subsequent executions of the declaration do not evaluate its initializer again. If initialization propagates a failure, later execution of the declaration attempts initialization again. Recursive entry into a shared declaration during its own initialization has undefined behavior. Concurrent initialization or mutation requires external synchronization.
 
 \provision
 Successfully initialized objects of program storage duration are automatically destroyed on normal program termination, in reverse order of completion of initialization, including initialization that occurs during the initialization of another program-duration object. Scope exit does not destroy these objects. The lifetime of a program-duration object begins upon completion of its initialization and ends according to the ordinary destruction rules. The storage modifier does not override the ordinary rules governing access to an object before its lifetime begins or after its lifetime ends.
@@ -108,7 +108,7 @@ Successfully initialized objects of program storage duration are automatically d
 Thread-storage objects have storage available for the lifetime of the associated thread. A shared thread-local block variable follows the shared block initialization rules independently in each thread: initialization occurs on first execution of the declaration in that thread, and a successfully initialized object is retained across subsequent executions. Successfully initialized thread-local objects are automatically destroyed at termination of their associated thread in reverse applicable order of completion of construction, including objects initialized during another thread-local initialization. Scope exit and destruction of a class instance do not by themselves destroy thread-local storage objects. Ordinary access, lifetime and destruction-responsibility rules continue to apply.
 
 \begin{openitem}
-The precise initialization timing of global, namespace-scope, and shared class thread-local variables relative to thread startup and first access remains to be specified. Namespace- and class-scope initializers remain subject to the prohibition on propagating failures.
+The precise initialization timing of global, namespace-scope, and shared class thread-local variables relative to thread startup and first access remains to be specified. The detailed handling of failures escaping namespace-scope or shared class thread-local initialization remains to be specified.
 \end{openitem}
 
 \provision
@@ -269,7 +269,7 @@ The template head supplies the primary class template's parameter. The definitio
 \end{example}
 
 \provision
-An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, list initialization with \code{= \{ ... \}}, or direct initialization with a parenthesized argument list. Parenthesized direct initialization uses call-argument syntax, including optional \code{@} markers subject to the constructor and candidate-viability rules. An empty argument list performs default construction under \S\ref{sec:construction}. Braces without \code{=} are not an initializer form. For a class object, list initialization may select a constructor taking an initializer-list parameter; any constructor selected by list initialization shall be declared \code{implicit}. A declarator with no initializer performs the same default construction. A constructor does not provide a conversion from an expression of another type merely because it accepts one argument; explicit construction and the initialization-specific list, copy, and move rules remain distinct from conversions.
+An explicitly typed variable declaration gives the type first, followed by one or more comma-separated declarators. Each declarator consists of an identifier and an optional initializer. An initializer may use copy initialization with \code{= expression}, initialization with \code{= \{ ... \}} where specified for the destination type, or direct initialization with a parenthesized argument list. Parenthesized direct initialization uses call-argument syntax, including optional \code{@} markers subject to the constructor and candidate-viability rules. An empty argument list performs default construction under \S\ref{sec:construction}. Braces without \code{=} are not an initializer form. For a class constructor, a braced initializer list is supplied as a single argument within parentheses; bare \code{= \{ ... \}} does not select a class constructor. A declarator with no initializer performs the same default construction. A constructor marked \code{implicit} may provide a conversion from an expression of another type under \S\ref{sec:conversions}; acceptance of one argument alone does not permit that conversion. Explicit construction and the initialization-specific copy and move rules remain distinct from conversions.
 
 \provision
 Initialization of a class object from a same-type named object uses copy construction. Explicit direct construction, including a construction expression, parenthesized direct initialization, a base initializer, or a new-expression, may select a declared copy constructor whether or not it is marked \code{implicit}. All other such initialization, including copy initialization, object-valued returns, yields, and failure payloads, may select the copy constructor only when it is marked \code{implicit}. A class with no declared copy constructor has no copy operation. This rule does not apply when the initializer produces a value directly or yields a temporary reference: a value-producing construction establishes the destination directly where permitted, and a temporary reference selects move construction under \S\ref{sec:relocation-from-temporary-reference}. No copy or move fallback is performed when the selected special member is unavailable.
@@ -295,13 +295,13 @@ The deleted declarations make copying and moving an \code{immovable} object ill-
 \end{example}
 
 \provision
-When list initialization of a class selects a constructor, it shall select a declared initializer-list constructor marked \code{implicit}. List initialization does not provide an implicit aggregate or memberwise copy operation.
+A braced initializer list used as an argument occurs inside the argument-list parentheses. It is one argument regardless of the number of elements, and uses the language-provided initializer-list type under \S\ref{sec:initializer-list-arguments}. Both \code{T object(\{a, b\});} and \code{T object = T(\{a, b\});} supply one braced-list argument to the constructor. Bare \code{T object = \{a, b\};} does not select a class constructor. This rule does not provide an implicit aggregate or memberwise copy operation, and does not change established array initialization.
 
 \provision
 Each array type suffix with a bound gives a nonnegative constant element count. An omitted bound is permitted only for the outermost array layer of a parameter type. An array parameter’s outermost array layer is adjusted to a pointer to its element type; following array dimensions remain part of that element type. This adjustment may yield a pointer to a nested array type. Array parameters are therefore passed through the adjusted pointer type, and array types cannot be function return types in this language version.
 
 \begin{openitem}
-The detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including initializer-list construction and element conversion.
+The remaining detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including unresolved constructor selection for braced-list arguments (\S\ref{sec:initializer-list-arguments}).
 \end{openitem}
 
 \provision
@@ -453,7 +453,7 @@ The operand has type \code{Foo$}. Its designated object type \code{Foo} selects 
 The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
 
 \begin{grammarcode}
-class declaration = ["export"], [template head], [requires clause], "class", identifier, [template argument list],
+class declaration = ["export"], [template head], [requires clause], "class", (identifier | type name, "::", identifier), [template argument list],
     (";" | ["final"], [base clause], "{", class body, "}");
 base clause = ":", base specifier, {",", base specifier};
 base specifier = ([access specifier], ["virtual"] | "virtual", access specifier), type name, ["..."];
@@ -679,6 +679,19 @@ A class forward declaration ends with a semicolon. A class definition ends with 
 \provision
 A class body may declare nested classes, unions, enumerations and aliases. The nested declaration belongs to the enclosing class scope and follows its current access space. Its name is available by qualified lookup through the enclosing class; the nested type is not an instance subobject. Ordinary member lookup and access rules apply, including lexical access to enclosing class declarations; no enclosing-class receiver is implicitly supplied.
 
+\provision
+A class may also be declared with a qualified name at namespace scope, for example \code{export class string_view::parser}. This introduces a class associated with the semantic class type denoted by the qualifier after alias resolution. The associated class is found by qualified lookup through that owner and through aliases denoting the same owner type. It introduces no instance subobject and does not change the owner's layout. Its export and import follow the ordinary visibility rules. A dependent qualified type name such as \code{T::parser} resolves to the corresponding associated class when the substituted owner type and the association are established.
+
+\provision
+For a dependent associated class name, the substitution retains the source-file and import visibility of the template argument or class-id's formation context. An accessible associated class declaration visible there may be resolved through its exact substituted semantic owner, even where its declaration is not otherwise visible in the generic definition. This does not introduce its unqualified name or grant general lookup in the caller's scope.
+
+\provision
+A selected operation on such a resolved dependent type can expose the exact semantic types of its declared ordinary and raised result alternatives. For example, a type-specific associated parser's declared failure alternatives can be converted in the generic command implementing that parser protocol; if an alternative's class definition is visible in the same formation context, that resolved identity may be used for layout and its own ordinary member operations within the dependent instantiation. This rule does not make arbitrary names or unrelated caller-only operations visible and does not change ordinary access control.
+
+\begin{openitem}
+Additional forms of qualified type declarations, dependent qualified class declarations, and access and redeclaration details not covered by the ordinary rules remain to be specified.
+\end{openitem}
+
 \subsubsection{Local Types}\label{sec:local-types}
 
 \provision
@@ -753,7 +766,7 @@ A complete \code{D} has one shared \code{A} subobject. A virtual call through th
 Member name lookup and redeclaration are governed by the rules of this specification. Remaining cases, including the open template-related redeclaration rules in \S\ref{sec:templates}, remain to be specified; C++ interoperability is a design objective, not a normative fallback to C++ rules. Overload resolution is governed by \S\ref{sec:conversions} and \S\ref{sec:templates}; any aspect those clauses do not specify remains open and is not supplied automatically by C++ rules. Functions with the same name may form distinct overloads when their parameter lists differ. Explicit constraints may distinguish candidates during overload resolution as specified in \S\ref{sec:templates}. Constraint equivalence and its effect on declaration identity are specified in \S\ref{sec:templates}. A declaration classified there as a redeclaration shall satisfy the applicable redeclaration rules. A declaration classified there as a distinct overload is governed by the applicable declaration and overload rules.
 
 \provision
-A constant expression is an expression whose evaluation under the compile-time rules establishes the required value. Qualified names denoting visible ordinary compile-time constants, including the integer limits, may be used. No primitive-member privilege is implied.
+A constant expression is an expression whose evaluation under the compile-time rules establishes the required value. Names denoting visible ordinary compile-time constants, including the integer limits, may be used. No primitive-member privilege is implied.
 
 \section{Statements}\label{sec:statements}
 
@@ -841,7 +854,7 @@ A point is statically reachable if a control-flow path reaches it from the entry
 An \code{if} or loop condition is known if it consists of \code{true} or \code{false}, optionally enclosed in any number of parentheses. An omitted \code{for} condition is known and true. When a known condition is tested, only the outcome corresponding to its value is possible. When any other \code{if} or loop condition is tested, both outcomes are possible. A loop whose condition is known and true cannot complete by testing its condition; normal continuation immediately after the loop requires a reachable \code{break} that exits that loop. Other explicit transfers follow their own rules.
 
 \provision
-A switch selector is known if it consists of an integer or character literal or a visible qualified compile-time constant after alias resolution and template argument substitution, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by a reachable explicit \code{fallthrough} targeting that label. Normal completion of a case or default is checked as an ill-formed path, not as a control-flow edge to the next label or to the point after the switch.
+A switch selector is known if it consists of an integer or character literal or a visible compile-time constant after alias resolution and template argument substitution, optionally enclosed in any number of parentheses. For a known selector, the only possible selector value is the value of the selector expression. For any other selector, every value representable by the selector’s type is possible. The selector test can transfer control directly to a \code{case} label belonging to that switch exactly when its converted case value is a possible selector value. The selector test can transfer control for a nonmatching value exactly when at least one possible selector value matches no converted case value. This transfer reaches the \code{default} label if present and continues immediately after the switch otherwise. A label may also be reached by a reachable explicit \code{fallthrough} targeting that label. Normal completion of a case or default is checked as an ill-formed path, not as a control-flow edge to the next label or to the point after the switch.
 
 
 \provision

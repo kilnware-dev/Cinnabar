@@ -83,8 +83,14 @@ using size_limit = constant<size_t, size_t::max>;
 \end{cbcode}
 \end{example}
 
+\provision
+The permitted value parameter types include \code{char*} designating read-only character data at compile time. String-valued template arguments may supply names used for compile-time identifier generation (\S\ref{sec:generated-identifiers}).
+
+\provision
+For read-only \code{char*} value template arguments supplied by string literals, semantic equality is determined by the complete sequence of encoded character code units in the literal contents, including any embedded zero code units and the units following them. Both the length and corresponding code-unit values shall be equal. An implicit terminating zero, if provided by the literal representation, is not part of the literal contents. Pointer identity does not distinguish these template arguments: equal string contents in corresponding arguments of the same template identify the same specialization. For example, \code{flag<"a\0b">} and \code{flag<"a">} identify distinct specializations. This rule governs compile-time template argument equality and does not change ordinary runtime pointer comparison or require literal storage pooling.
+
 \begin{openitem}
-The permitted types of value parameters, compile-time evaluation requirements, argument conversions, and value-equivalence rules remain to be specified.
+The remaining permitted types of value parameters, compile-time evaluation requirements, argument conversions, representation of read-only character-pointer template arguments, and remaining value-equivalence rules remain to be specified. In particular, how the contents and extent of a nonliteral character-pointer argument are determined, and its provenance requirements, remain open.
 \end{openitem}
 
 \subsection{Template Arguments and Specializations}
@@ -397,7 +403,7 @@ A failure declaration in an operation requirement describes the permitted effect
 An ordinary function requirement (other than a construction requirement) whose qualified name designates a type-qualified operation shall specify whether it requires a static or instance function through the presence or absence of an explicit object parameter. Without an explicit object parameter, the matching declaration shall be a static member function or a visible type-associated static function targeted at the substituted type, and shall not declare an explicit object parameter. With \code{this}, it shall be an instance member function whose receiver does not require mutable access. With \code{mut this}, it shall be an instance member function whose receiver requires mutable access. A type-associated static function cannot satisfy either instance requirement. The explicit object parameter shall precede all ordinary parameters and is checked separately from them; ordinary parameter types, return form, and mutable-access requirements shall match exactly under the preceding rules. This applies uniformly to concrete and dependent type qualifiers; substitution does not introduce an implicit receiver. A requirement qualified by a namespace, or an unqualified free-function requirement, shall not declare an explicit object parameter. A generic operation candidate is deduced from the required ordinary parameter types under the function-template deduction rules. A matching candidate shall satisfy its own explicit constraint. Ordinary candidate ranking applies among matching candidates where those rules provide a ranking.
 
 \provision
-Lookup of a concept name follows ordinary lookup at the occurrence of the concept predicate. The semantic context of that occurrence is the evaluation environment for the concept. In a \code{requires} clause the evaluation environment is the context of the clause, not the context of a later call or instantiation of the constrained entity, nor the definition context of the concept. Template substitution supplies the semantic template arguments without replacing the evaluation environment. Declarations that are visible only at the call or instantiation site, or merely registered elsewhere in the target, shall not be added to that environment.
+Lookup of a concept name follows ordinary lookup at the occurrence of the concept predicate. The semantic context of that occurrence is the evaluation environment for the concept. In a \code{requires} clause the evaluation environment is the context of the clause, not the context of a later call or instantiation of the constrained entity, nor the definition context of the concept. Template substitution supplies the semantic template arguments without replacing the evaluation environment. Declarations that are visible only at the call or instantiation site, or merely registered elsewhere in the target, shall not be added to that environment. The rules for resolving an exact dependent associated class identity with its formation context (\S\ref{sec:nested-types}) do not replace this evaluation environment.
 
 \provision
 For a qualified operation requirement, lookup follows ordinary qualified lookup in the designated substituted class, type, or namespace and the applicable source-file and import visibility rules. For a type qualifier, this lookup includes visible type-associated static functions in the public lookup space under \S\ref{sec:declarations}. For other declared function and operator requirements, candidate lookup uses the concept predicate's evaluation environment and does not add candidates from argument-associated namespaces or the call site. Built-in operations may satisfy a requirement under the rules for that operation. Satisfying a requirement does not introduce a name binding or make an operation available to expressions in the constrained declaration.
@@ -579,7 +585,7 @@ If an active evaluation of a concept encounters a conjunctive requirement that s
 \end{example}
 
 \begin{openitem}
-Semantic equivalence for value template arguments, the detection and diagnosis of non-terminating template instantiation or concept evaluation, including chains whose arguments change indefinitely, and the permitted role of implementation resource limits remain to be specified.
+Remaining semantic equivalence rules for value template arguments, the detection and diagnosis of non-terminating template instantiation or concept evaluation, including chains whose arguments change indefinitely, and the permitted role of implementation resource limits remain to be specified.
 \end{openitem}
 
 \subsection{Compile-Time Evaluation}
@@ -610,6 +616,38 @@ The introspection intrinsics use a single hash: \texttt{\#sizeof(type)}, \texttt
 
 \begin{openitem}
 General meta sequences, additional reflection intrinsics beyond those specified above, value iteration, the standardized target declaration namespace, and disambiguation of overlapping constraint and expression forms remain to be specified.
+\end{openitem}
+
+\subsubsection{Attribute Introspection}\label{sec:attribute-introspection}
+
+\provision
+Compile-time concepts may query the attributes associated with declarations or entities (\S\ref{sec:attributes}). User tooling may search declarations by their attributes. Introspection uses the attribute metadata and agreed key comparison rules; attribute names are not hard-coded by the language.
+
+\begin{openitem}
+The exact introspection intrinsic names, query syntax, search scope, visibility and access rules for introspection, result representation, and treatment of absent or duplicate metadata remain to be specified.
+\end{openitem}
+
+\subsubsection{Generated Identifiers}\label{sec:generated-identifiers}
+
+\provision
+The form \texttt{\#identifier(expression)} generates an identifier at its syntactic point of use from the string contents established by evaluating its expression at compile time. It splices exactly one identifier, not arbitrary source text or a sequence of tokens. The complete string contents shall be a valid identifier spelling under the ordinary lexical rules; otherwise the program is ill-formed. A dependent expression is evaluated after substitution when the relevant declaration or use is instantiated.
+
+\provision
+A generated identifier participates in ordinary declaration identity, collision, lookup, visibility and access rules as if its spelling had appeared directly at that point. A declaration using a generated identifier can be named elsewhere by its ordinary spelling. A read-only character-pointer value template parameter may supply the string, including a binding name for command-line interface facilities. This mechanism is general compile-time identifier generation rather than runtime name lookup or a facility specific to command-line interfaces.
+
+\begin{example}
+\begin{cbcode}
+template<typename value_t, char* binding>
+class option {
+public:
+    value_t #identifier(binding);
+}
+\end{cbcode}
+With \code{binding} supplied as \code{"lex"}, the member declaration has the same name as \code{value_t lex;}. If an object of that specialization is named \code{cli}, ordinary member access can name the member as \code{cli.lex}.
+\end{example}
+
+\begin{openitem}
+The remaining detailed grammar placement and dependent lookup rules for generated identifiers, their representation, and scope interactions not covered by the ordinary declaration and lookup rules remain to be specified.
 \end{openitem}
 
 \subsection{Open Template Items}
