@@ -178,7 +178,7 @@ grouped declaration = "export", "{", {namespace body item}, "}" |
     function linkage, "{", {namespace body item}, "}";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:grouped-linkage-default}
 A grouped \code{export} declaration applies export to the enclosed declarations and imports that can be exported. A grouped \code{extern} declaration establishes default linkage for its enclosed declarations to which linkage applies, without changing type or namespace identity. A nested explicit linkage establishes the corresponding inner linkage; leaving the group restores its outer default. Types and aliases do not acquire a foreign calling convention merely by appearing inside a linkage group.
 
 \subsubsection{Attributes}\label{sec:attributes}

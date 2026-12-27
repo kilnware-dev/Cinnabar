@@ -114,7 +114,7 @@ A base-qualified member access of the form \code{object.Base::member} performs m
 \provision
 An access qualifier selects lookup space without changing receiver evaluation, type, value category, mutability, or lifetime; ordinary operation checks still apply. These forms select identifier-named data members and functions and add no access-qualified operator or destructor names.
 
-\provision
+\provision\label{prov:operator-grouping}
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators and casts associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
@@ -337,7 +337,7 @@ Additional initializer-list overload ranking and deduction rules, the representa
 \provision\label{prov:meta-numeric-context}
 Integer and floating literal spellings denote exact mathematical numeric values of the same meta numeric type, without an arbitrary default concrete numeric type. A literal-only arithmetic, bitwise or comparison expression is a compile-time meta expression; evaluate its mathematical value before any contextual conversion. Literal-only division computes the exact mathematical quotient regardless of operand spelling. Division by zero in a meta expression is ill-formed. Bitwise operations require integral mathematical operands. Context supplies a concrete numeric type only where independently established. An implicit conversion to an integer type requires an integral mathematical value representable in the destination, whether signed or unsigned; for example, \code{1.0} converts to \code{i32}, but \code{1.5} and \code{1 / 2} do not. Inferred runtime variables and unconstrained generic deduction cannot establish a concrete numeric type from an untyped literal alone. A literal-only comparison may produce a Boolean meta value without selecting a concrete numeric type. An explicit cast supplies its target context; explicit unsigned narrowing of integral values follows the modulo conversion rules below.
 
-\provision
+\provision\label{prov:integer-binary-same-type}
 Integer arithmetic does not implicitly promote or convert integer operands. For the built-in binary integer operators \code{+}, \code{-}, \code{*}, \code{/}, and \texttt{\%}, the operands shall have the same semantic integer type, and the result has that type. An operation on operands of different integer types is ill-formed; an explicit conversion may be used to establish matching operand types. These rules also apply to \code{usize} and \code{ptrdiff}. Where an operand is a meta expression and the other operand has an independently established integer type, contextual conversion is applied before comparing concrete operand types. Literal-only expressions are evaluated before any concrete conversion. Built-in unary integer arithmetic likewise retains the integer operand type without promotion.
 
 \provision\label{prov:explicit-integer-conversion}
@@ -353,14 +353,14 @@ i32 wide_sum = (i32)left + (i32)right;
 The first addition has type \code{u08} and wraps to \code{254}. The explicit conversions in the second addition make both operands and the result \code{i32}; that result is \code{510}. The expression \code{left + (i32)right} is ill-formed because its integer operands have different types.
 \end{example}
 
-\provision
+\provision\label{prov:unsigned-arithmetic-wrap}
 For unsigned arithmetic of width \(N\), the result is the least nonnegative residue of the mathematical result modulo \(2^N\).
 
 \provision
 For signed arithmetic, the result is the mathematical result if it is representable in the result type. If it is outside that type’s range, the behavior is undefined. This applies also to the truncated quotient of integer division.
 \begin{quote}\small\textit{Note.} Two’s complement (\S\ref{sec:primitive-types}) specifies the representation of each representable integer. The arithmetic rules specify the effect of an out-of-range result.\end{quote}
 
-\provision
+\provision\label{prov:integer-comparison-types}
 The built-in integer comparisons \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, \code{>=}, and \code{<=>} likewise require both operands to have the same semantic integer type after contextual literal typing. No implicit promotions or common-type conversions are performed; different semantic integer types require explicit conversion to a common type. This rule does not alter enumeration-specific rules.
 
 \begin{example}
@@ -393,19 +393,19 @@ No implicit conversion between \code{bool} and any other value type is permitted
 \provision\label{prov:boolean-logic}
 The logical operators \code{!}, \code{&&}, and \code{||} require operands of type \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition shall have type \code{bool}.
 
-\provision
+\provision\label{prov:integer-bitwise-types}
 The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer operands of the same semantic type after contextual literal typing, as for integer arithmetic, and operate on the corresponding bits of their operands. The result has that type. The unary operator \code{~} complements every bit of its integer operand and produces that operand's type. Unscoped enumeration operands participate through their implicit enumeration-to-integer conversions; scoped enumeration operands do not participate in built-in bitwise operations. No resulting integer operand is promoted or implicitly converted to another integer type.
 
-\provision
+\provision\label{prov:typed-integer-shift}
 Shift operators require integer operands without implicit integer promotions or common-type conversions and produce the left operand's type. The shift count retains its own integer type; shifting does not establish a common operand type. A negative shift count or a count greater than or equal to the width of the left operand has undefined behavior. Left shift produces the residue of the shifted value modulo the width's power of two. Right shift of a signed integer is arithmetic; right shift of an unsigned integer is logical.
 
 \provision\label{prov:meta-integer-shift}
 A literal-only shift instead operates on unbounded mathematical integers, without selecting a left-operand width. Both values shall be integral and the count nonnegative; otherwise the meta expression is ill-formed. Left shift multiplies by the corresponding power of two; right shift divides by that power of two and rounds toward negative infinity. Only the final implicit conversion to a concrete type checks representability. For example, \code{(1 << 8) >> 1} converts to \code{u08} with value 128, whereas \code{1 << 8} does not.
 
-\provision
+\provision\label{prov:compound-assignment-types}
 A built-in compound assignment applies its corresponding binary operator, including that operator's operand-type requirements. In particular, integer arithmetic and binary bitwise compound assignments do not implicitly convert unlike integer operands to a common type; the integer result already has the left operand's type. For other operations, the result is converted to the left operand's type before storing it. The left designation is evaluated only once.
 
-\provision
+\provision\label{prov:integer-inc-dec}
 Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable integer object designation. The designation is evaluated once. Increment adds one and decrement subtracts one using the operand's own integer type and its ordinary overflow rules. Prefix designates the updated object; postfix produces its previous value. These operations do not introduce integer promotions. User-defined overload syntax and behavior for these operators remain open.
 
 \subsection{Character Arithmetic}\label{sec:character-arithmetic}

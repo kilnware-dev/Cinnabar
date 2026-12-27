@@ -34,7 +34,7 @@ qualified function name = namespace name, "::", identifier, [template argument l
 namespace name = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
 
-\provision
+\provision\label{prov:ordinary-default-arguments}
 An ordinary parameter may have a default argument expression. Parameters with defaults shall form a trailing sequence of ordinary parameters, except that a function parameter pack may follow a defaulted parameter; a parameter pack and an explicit object parameter shall not have a default. After expansion each generated parameter has no default, but the template declaration is not invalid solely because a pack follows a defaulted parameter. Omission of an argument does not skip an earlier parameter to initialize a later one. When a call omits trailing arguments, each omitted parameter's default expression is evaluated at the call site in parameter order, after the explicitly written arguments, and is matched under the same conversion and mutable-access rules as an explicit argument. Default expressions are evaluated in the declaration context and may refer only to names available there. Defaults do not change function identity or overload ranking; a candidate is viable when every omitted parameter has a default. A redeclaration may add a default only where no visible prior declaration has one, and conflicting defaults are ill-formed.
 
 \begin{grammarcode}
@@ -147,7 +147,7 @@ At namespace scope, \code{extern} without an ABI string declares native external
 \provision
 An external native declaration may omit its body. A definition in another target may supply that body when the declaration is visible to the provider and the canonical qualified name and signature match. The definition shall preserve the declaration's type identity, calling convention, and native symbol identity. A mismatched definition shall not satisfy the declaration. Each required external identity shall have exactly one compatible definition in the selected link closure.
 
-\provision
+\provision\label{prov:target-local-definition-required}
 An ordinary target-local function declaration need not provide a definition if the function is not called and its address is not formed. A selected call or address formation for such a function requires its matching definition in the target. A missing definition is diagnosed during compilation of the target, rather than deferred to native linking. External, foreign and intrinsic linkage are governed by their respective rules.
 
 \provision
@@ -185,7 +185,7 @@ dynamic function declaration = ["export"], [foreign ABI], "dynamic", "fn", ident
 dynamic ABI block = ["export"], foreign ABI, "{", {dynamic function declaration}, "}";
 \end{grammarcode}
 
-\provision
+\provision\label{prov:dynamic-function-bindings}
 A dynamic function declaration defines a rebindable variable of program storage duration whose type is a pointer to the indicated function type (\S\ref{sec:program-storage}). It is permitted at file, namespace and module scope, and follows the visibility, lookup and export rules for variables. It does not declare an ordinary function, an overload, or a foreign native linkage identity. An omitted result type denotes \code{void}. Its parameters shall be ordinary named parameters; neither a receiver, a template parameter list, a function body nor a failure declaration is permitted.
 
 \provision
@@ -277,7 +277,7 @@ Initialization of a class object from a same-type named object uses copy constru
 \provision
 A deleted function declaration uses leading \code{delete} and a declaration ending in a semicolon, without a body or constructor initializer list. Any function, including constructors, conversion functions and operators, may be deleted. A deleted declaration participates in ordinary lookup and overload resolution; selecting it makes the program ill-formed.
 
-\provision
+\provision\label{prov:deleted-redeclaration}
 All declarations of the same function shall agree on whether it is deleted. A deleted declaration shall not be redeclared with a body or as non-deleted.
 
 \provision
