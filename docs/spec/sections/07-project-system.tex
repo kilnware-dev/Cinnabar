@@ -122,7 +122,25 @@ For source targets in a semantic dependency cycle, the compiler shall resolve th
 
 Dependency resolution shall respect locked compatible choices. Resolving newly declared dependencies shall add them atomically without silently upgrading an existing locked choice. If a new dependency cannot be resolved while preserving existing locked choices, resolution fails without modifying the lock. Updating dependencies is a separate explicit operation. A compiler shall validate the target's complete link closure before publishing a final artifact.
 
+\subsection{Generated Semantic Interfaces}\label{sec:generated-semantic-interfaces}
+
+\provision\label{prov:generated-interface-import}
+Project configuration may associate external file types, identified by file extension, with executable semantic-interface generators. A quoted import of a file of such a type supplies the CBI produced for that file to the importing context. For example, \code{import "shader.rtsl";} and \code{import "api.h";} can expose declarations produced by their respective configured generators. The external file is not required to be registered as a Cinnabar source file and the import does not add it to the Cinnabar translation unit. Its exposed declarations follow the ordinary import, qualification, visibility and access rules. An extension does not by itself specify the semantics of its contents.
+
+\provision\label{prov:generated-interface-contract}
+The generated interface may expose declaration identities, types, declarations, compile-time values and representation metadata, including declarations not written in the external file. Exposed sizes, alignments, member offsets and other layout information shall describe the representation agreed for the exposed declarations. Where an interface describes a corresponding compiled artifact, its declarations and metadata shall agree with that artifact. Importing an interface does not itself execute foreign code or establish native linkage.
+
+\provision\label{prov:generated-interface-failure}
+Failure to generate a required semantic interface, or an invalid generated interface, prevents successful compilation of the required import. A generator's diagnostic or execution failure is distinct from a diagnostic of the importing Cinnabar source.
+
+\begin{openitem}
+Generator configuration syntax, executable invocation, dependency tracking, artifact placement, interface encoding and versioning, and diagnostic transport remain open.
+\end{openitem}
+
 \subsection{Semantic Interfaces and Native Linkage}
+
+\provision\label{prov:cbi-semantic-interface}
+A CBI is a semantic interface artifact that exposes declaration identities, types, declarations and metadata to compilation. It is an independently consumable interface for an object, library or other artifact and may also exist without a corresponding implementation artifact. It is not restricted to Cinnabar source targets or to any particular kind of implementation artifact. Its representation is independent of the source language that supplies the interface. A semantic interface does not itself establish that an implementation artifact is linked or available for execution.
 
 \provision
 A \code{library-interface} target publishes a semantic interface without requiring a native implementation archive. A static or shared target may publish both a semantic interface and a native artifact. The semantic interface preserves the declarations and class definitions exposed by its module interfaces, type identities, virtual dispatch and inheritance semantics, required template definitions, and native linkage identities. Its physical encoding is not specified here.
