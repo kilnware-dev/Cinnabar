@@ -184,7 +184,7 @@ A grouped \code{export} declaration applies export to the enclosed declarations 
 \subsubsection{Attributes}\label{sec:attributes}
 
 \provision
-An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]}. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
+An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]}. An attribute is written in leading position immediately before the annotated declaration or entity. More than one attribute may precede the same declaration or entity. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
 
 \provision
 Both the key and the value are stored as references to compile-time values. Values may be supplied inline, including by creating compile-time objects, or through identifiers that refer to existing compile-time values. References through the same identifier preserve the identity of the referenced compile-time value. These references describe compile-time metadata, not necessarily pointers or references to runtime objects.
@@ -192,8 +192,11 @@ Both the key and the value are stored as references to compile-time values. Valu
 \provision
 Attribute keys follow Lua-style comparison: table references compare by identity, scalar keys by value, and string keys by their contents rather than their object identities. Attribute values and keys can contain arbitrary compile-time data.
 
+\provision
+Metadata attaches to the semantic identity of the annotated entity, rather than to an individual syntax occurrence. Declarations that denote the same entity, including a forward declaration and its corresponding definition, contribute to the same metadata. Attributes with different keys compose on that identity. Specifying an attribute key more than once for the same entity is ill-formed, including when the duplicate keys occur on separate declarations of that entity or have distinct spellings but compare equal under the attribute-key comparison rules.
+
 \begin{openitem}
-The full key/value expression and compile-time object syntax, attribute placement in declaration grammar, attachment and redeclaration rules, duplicate keys, treatment of nil and NaN keys, and metadata lifetime and mutability remain to be specified. This item does not reopen the attribute notation, the reference-based representation, or the agreed key comparison rules.
+The full key/value expression and compile-time object syntax, remaining detailed declaration grammar, treatment of nil and NaN keys, and metadata lifetime and mutability remain to be specified. This item does not reopen the leading attribute notation, attachment to semantic identity, duplicate-key rule, reference-based representation, or agreed key comparison rules.
 \end{openitem}
 
 \subsection{Definitions}
