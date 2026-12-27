@@ -624,7 +624,7 @@ General meta sequences, additional reflection intrinsics beyond those specified 
 Compile-time concepts may query the attributes associated with declarations or entities (\S\ref{sec:attributes}). User tooling may search declarations by their attributes. Introspection uses the attribute metadata and agreed key comparison rules; attribute names are not hard-coded by the language.
 
 \begin{openitem}
-The exact introspection intrinsic names, query syntax, search scope, visibility and access rules for introspection, result representation, and treatment of absent or duplicate metadata remain to be specified.
+The exact introspection intrinsic names, query syntax, search scope, visibility and access rules for introspection, and result representation remain to be specified. A query shall preserve the distinction between an absent key and a present key with an omitted value; the duplicate-key rule in \S\ref{sec:attributes} remains applicable.
 \end{openitem}
 
 \subsubsection{Generated Identifiers}\label{sec:generated-identifiers}
