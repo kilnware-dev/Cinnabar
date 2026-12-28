@@ -165,6 +165,34 @@ extern fn allocate(usize bytes) -> mut void* {
 \end{cbcode}
 \end{example}
 
+\paragraph{Direct C variadic declarations}
+
+\provision\label{prov:c-variadic-declaration}
+An external function declaration with the foreign ABI \code{"C"} may end its parameter list with \code{, ...}, preceded by at least one ordinary named fixed parameter. The same form is permitted when C linkage is inherited from an enclosing ABI declaration group. The marker is not a parameter pack and introduces no named parameter. The declaration shall have no body, receiver, template parameters, default arguments, inferred result, result alternatives or raised failure interface. The fixed parameters and ordinary result shall be concrete C ABI-compatible types from the following set: \code{i32}, \code{u32}, \code{i64}, \code{u64}, \code{usize}, \code{ptrdiff}, \code{f32}, \code{f64}, and object pointer types (including \code{void*}). The result may also be \code{void}. Narrow fixed scalar types and aggregate values are not permitted by this declaration form. A discardable result follows the ordinary discardable-result rule.
+
+\provision\label{prov:c-variadic-call}
+A C variadic declaration is callable only directly at runtime. Every fixed parameter is matched according to ordinary argument matching. The call may provide zero or more additional value arguments with independently established types. These arguments shall be supported arithmetic scalar values or object pointer values, not reference, aggregate, enumeration, function pointer, relocated or explicitly mutable-access arguments. A number or null literal without an independently established supported type is ill-formed in a trailing argument position; the caller may explicitly convert it to an appropriate permitted type.
+
+\provision\label{prov:c-variadic-promotions}
+The trailing arguments, and only the trailing arguments, undergo C default argument promotions for this form. Values of types \code{i08}, \code{i16}, \code{u08}, \code{u16}, \code{bool}, \code{char} and \code{wchar} are promoted to \code{i32}, preserving their numeric values by signed or unsigned extension as appropriate. A \code{dchar} value is promoted to \code{u32}, and an \code{f32} value to \code{f64}. Values of the remaining permitted scalar types and object pointer types retain their types. The \code{i128} and \code{u128} types are not permitted as trailing values. Promotions shall not change the ordinary Cinnabar implicit conversion rules. Each supplied argument is evaluated according to the ordinary call evaluation rules, without additional evaluation caused by the promotion.
+
+\provision\label{prov:c-variadic-identity}
+An argument matched by the variadic marker is ranked below an argument matched by an ordinary fixed parameter. Where their argument conversion ranks are otherwise equal, a non-variadic overload is preferred to a variadic overload. The variadic marker belongs to the native declaration interface and shall be preserved when that interface is encoded and imported. Declarations of the same native C symbol shall not disagree on whether the symbol is variadic, the fixed parameter types, or the ordinary result type. A conflicting declaration is ill-formed. Taking the address of a C variadic declaration, declaring a variadic function type or dynamic binding, and defining a variadic Cinnabar function are not permitted by this form.
+
+\begin{example}
+\begin{cbcode}
+extern "C" fn printf(char* format, ...) -> discard i32;
+
+fn main(i32 argc, char** argv) -> i32 {
+    i16 count = -42;
+    f32 fraction = 1.5;
+    printf("count=%d, fraction=%.1f\n", count, fraction);
+    printf("done\n");
+    return 0;
+}
+\end{cbcode}
+\end{example}
+
 \subsubsection{Intrinsic Bindings}\label{sec:intrinsic-bindings}
 
 \provision
