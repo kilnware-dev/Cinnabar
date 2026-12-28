@@ -83,7 +83,7 @@ namespace Cinnabar.Tools
                 return false;
             }
             manager = outlining.GetOutliningManager(view);
-            if (manager == null || !manager.Enabled || manager.TextBuffer != snapshot.TextBuffer)
+            if (manager == null || !manager.Enabled)
             {
                 return false;
             }
@@ -111,6 +111,7 @@ namespace Cinnabar.Tools
 
         public int QueryStatus(ref Guid group, uint count, OLECMD[] commands, IntPtr text)
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             if (count == 1 &&
                 ((IsDefinition(group, commands[0].cmdID) && LanguageClient.EditorRpc != null) ||
                  (IsCollapseToDefinitions(group, commands[0].cmdID) &&
