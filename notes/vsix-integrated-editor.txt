@@ -1,15 +1,20 @@
-Integrated editor and workspace startup (source WIP)
-=====================================================
+Integrated editor and workspace startup
+=======================================
 Base: Cinnabar 673fd244f9f25ed87700be136779f7373f993350.
-This combines f085cc92be63bd17f0b4a2017b112f9df1b1cfc5 (including the
-existing-only Run/Debug action from a2fb237) and the two outlining files
-from c7f97e8e1349302f737f60a1cc764de092aa5f94. The previous startup
-verification note is preserved verbatim. The package version is 0.1.20.
+This combines f085cc92be63bd17f0b4a2017b112f9df1b1cfc5 and the two
+outlining files from c7f97e8e1349302f737f60a1cc764de092aa5f94. The
+previous startup verification note is preserved verbatim. The package
+version is 0.1.20. The integrated tested source is
+70d3293a4349a5edf9555dc4d91c3a13185411b3.
 
 The paired Crucible workspace-console mode starts an owned console with a
 fresh scoped startup-failure event; it checks source revisions without
-automatic artifact emission. Run/Debug uses the selected existing
-published executable, not an implicit build. Explicit Build still emits.
+automatic artifact emission. The initial existing-only Run/Debug action
+from a2fb237 is intentionally superseded: Build, Run and Debug all
+request the current selected target through cinnabar/build. Run and
+Debug launch only its successful runnable result; there is no fallback
+to a previously published executable after failure.
+
 The event remains observable after connecting the child's verified pipe:
 a standalone wait latches failure and closes only that launch's adopted
 transport, even if initialization is blocked. The failed child can retain
@@ -22,12 +27,23 @@ compiler-confirmed implementation spans from the complete current
 snapshot; ordinary outlining and F12 remain separate. Translated visual
 regions do not retain semantic implementation status across edits.
 
-This combined source is not built or runtime-verified yet. The earlier
-standalone startup tests and individual VSIX package build are documented
-in their original checkpoints; do not infer combined or actual IDE
-verification from them. The updated standalone launcher test now includes
-late failure with a live named pipe, serialized handoff, and replacement
-ownership. Run it on Windows along with paired real Crucible console/LSP
-tests and the existing VSIX package verifier. Actual IDE startup, existing
-Run/Debug, and Ctrl+M Ctrl+O require a safe isolated test hive. No normal
-extension installation or user workspace changes are part of this WIP.
+Native Windows verification of 70d3293a:
+- Visual Studio 2022 SDK Release build with DeployExtension=false exited
+  0; built-in package registration and command resource verifier passed.
+  Actual identity Cinnabar.LanguageServices, version 0.1.20.
+  VSIX 91596 bytes, SHA-256:
+  57c958e150ff25e0cf6144187b3d0319b865f8c3a2b55b34614515b49a4ff78c
+  Packaged Cinnabar.dll SHA-256:
+  9d628bf76bf9016045c72ae17922a8b7124789d2d195c9b191c046030b3f186b
+  Exact archived package was independently read back and hash-verified.
+- Standalone Windows Roslyn test exited 0: startup event ACL, independent
+  wait, late named-pipe failure, handoff, replacement, stale exit and
+  disposal. A real pending read on an established private named pipe was
+  broken by the late failure signal while its server remained alive.
+
+No live IDE acceptance was performed in this gate. Actual editor startup,
+F5/Run/Debug, and Ctrl+M Ctrl+O are not yet verified in Visual Studio.
+The normal installation was left at the independently installed
+outline-only 0.1.19; 0.1.20 requires the paired compiler release and safe
+installation. No user workspace edits or normal installation were made
+during the combined package build and startup tests.
