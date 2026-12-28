@@ -25,7 +25,7 @@ The globally reserved keywords are exactly the following:
 \code{else},
 \code{enum}, \code{export}, \code{extern}, \code{f32}, \code{f64}, \code{fallthrough}, \code{false}, \code{final},
 \code{fn}, \code{for}, \code{friend}, \code{i08}, \code{i16}, \code{i32}, \code{i64}, \code{i128}, \code{if},
-\code{implicit}, \code{import}, \code{include}, \code{initializer_list}, \code{meta}, \code{module}, \code{mut}, \code{namespace}, \code{new}, \code{nullptr},
+\code{implicit}, \code{import}, \code{include}, \code{initializer_list}, \code{inline}, \code{meta}, \code{module}, \code{mut}, \code{namespace}, \code{new}, \code{nullptr},
 \code{operator}, \code{override}, \code{private}, \code{protected}, \code{ptrdiff}, \code{public}, \code{raise}, \code{requires},
 \code{return}, \code{shared}, \code{switch}, \code{template}, \code{this}, \code{thread_local}, \code{true}, \code{typename},
 \code{u08}, \code{u16}, \code{u32}, \code{u64}, \code{u128}, \code{union}, \code{using}, \code{usize},
@@ -43,7 +43,7 @@ The keyword \code{implicit} permits implicit use of an explicitly declared conve
 The line comment begins with \code{//} and ends immediately before the next line terminator or at the end of the source file. The block comment begins with \code{/*} and ends at the first subsequent \code{*/}; block comments do not nest. Comment delimiters inside a character or string literal are literal contents and do not begin a comment.
 
 \provision
-A character literal consists of one character or one escape sequence between single quotation marks. An ordinary string literal consists of zero or more characters or escape sequences between double quotation marks. An unescaped line terminator is not permitted inside either form. Ordinary literals may have one of the prefixes \code{u8}, \code{u}, \code{U}, or \code{L} immediately before the opening quotation mark.
+A character literal consists of one character or one escape sequence between single quotation marks. An ordinary string literal consists of zero or more characters or escape sequences between double quotation marks. An unescaped line terminator is not permitted inside either form. Ordinary literals may have one of the prefixes \code{u8}, \code{u}, \code{U}, or \code{L} immediately before the opening quotation mark. An identifier immediately adjacent to an unprefixed ordinary narrow string literal may instead form a literal-prefix expression under \S\ref{sec:literal-prefix-expressions}. This does not change the built-in encoding prefixes or introduce a suffix form.
 
 \provision
 A character literal denotes a single code-unit value of its selected character type, not an integer value. An ordinary unprefixed character literal denoting a single ASCII character, such as \code{'a'}, has type \code{char} and the corresponding UTF-8 code-unit value. Encoded character and string contents use the Unicode encoding associated with their selected code-unit type. A character literal cannot represent multiple code units in a single code-unit value. Further literal encoding, prefix selection, malformed input and diagnostic rules remain open below.
@@ -156,7 +156,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
   \item unscoped enumeration declarations (\code{enum});
   \item scoped enumeration declarations (\code{enum class});
   \item function declarations (\code{fn}), including function templates and declarations of deleted functions;
-  \item qualified function and compile-time constant declarations;
+  \item qualified function, literal-prefix function, and compile-time constant declarations;
   \item concept declarations (\code{concept});
   \item type alias declarations (\code{using}), including template aliases;
   \item variable declarations; and
@@ -166,7 +166,7 @@ A declaration introduces or redeclares an entity. Declarations include the follo
 
 \begin{grammarcode}
 declaration = namespace variable declaration | compile-time constant declaration |
-    function declaration | exported function declaration | qualified function definition |
+    function declaration | exported function declaration | qualified function definition | literal-prefix declaration |
     class declaration | untagged union declaration | tagged union declaration |
     unscoped enumeration declaration | scoped enumeration declaration |
     type alias declaration | concept declaration | dynamic function declaration |

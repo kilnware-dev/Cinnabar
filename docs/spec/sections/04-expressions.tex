@@ -55,7 +55,7 @@ access-qualified type member expression = access qualifier, type qualifier, "::"
 type-qualified member expression = type qualifier, "::", identifier, [template argument list];
 type qualifier = primitive type keyword | type name;
 primary expression = "this" | lambda expression | type-qualified member expression |
-    construction expression | template-id | name | literal | parenthesized expression;
+    construction expression | template-id | name | literal | literal-prefix expression | parenthesized expression;
 construction expression = type, "(", [call argument list], ")";
 lambda expression = "[", [lambda capture list], "]", [template head], "(", ordinary parameter list, ")", ["->", return form], [failure declaration], compound statement;
 lambda capture list = lambda capture, {",", lambda capture};
@@ -178,13 +178,39 @@ The operators listed in the grammar and precedence table are syntactically recog
 \end{openitem}
 
 
+\subsection{Literal-Prefix Expressions}\label{sec:literal-prefix-expressions}
+
+\begin{grammarcode}
+literal-prefix expression = identifier, ordinary narrow string literal;
+ordinary narrow string literal = ? double quotation mark ?, {string character}, ? double quotation mark ?;
+\end{grammarcode}
+
+\provision
+There shall be no intervening source characters between the identifier and opening quotation mark. The identifier selects a visible literal-prefix declaration (\S\ref{sec:literal-prefix-declarations}); absence of a matching visible declaration is ill-formed. The ordinary narrow literal is decoded according to ordinary string-literal rules. The declaration executes at compile time with the decoded sequence, including embedded zero code units and its exact length. Its result specifies the generated typed expression to evaluate at the call site. The declaration is not a native callable function, and the body is not executed at runtime.
+
+\provision
+In the specified literal-prefix subset, compile-time locals and operations may use unsigned size, Boolean and immutable text values, and opaque identifier, generated-expression and caller-scope handles. The subset includes initialized locals, assignment where permitted, arithmetic and comparisons, short-circuit Boolean operations, indexing and bounded text slicing, \code{if}, \code{while} and expression return. The implementation shall diagnose an unsupported operation or an exceeded compile-time evaluation, generated-expression or text limit.
+
+\provision
+The intrinsics \texttt{\#length(text)} and \texttt{\#slice(text, offset, count)} operate on the exact compile-time byte sequence; a slice outside the sequence is ill-formed. \texttt{\#identifier(text)} requires exactly one valid identifier and produces its identifier handle in this context. \texttt{\#caller_scope()} produces an opaque handle referring to the lexical caller scope. \texttt{\#lookup(scope, identifier)} requires that explicit handle and resolves a visible caller local under ordinary lexical lookup, access and relocation rules. The result designates a typed caller reference for generated code. It does not inspect the runtime value of that local during compilation, grant mutable access, or bypass constness. An absent, inaccessible or relocated binding is ill-formed.
+
+\provision
+\texttt{\#literal(value)} supplies a generated expression denoting a compile-time Boolean, unsigned size value or narrow text literal. \texttt{\#call(function, arguments...)} supplies a generated ordinary call expression using a statically named function and generated-expression arguments. Function lookup is in the declaration context, not captured from a caller local of the same name. Generated caller references retain their caller context; generated expressions obey ordinary typing, overload resolution, access and lifetime rules. \texttt{\#error(text)} diagnoses an ill-formed invocation. This mechanism does not evaluate arbitrary supplied source text or read runtime objects. Generated text literals designate literal storage, not a pointer into compiler storage.
+
+\begin{openitem}
+General compile-time function invocation, execution-phase qualifiers and effects, arbitrary meta helper calls, filesystem or other compile-time I/O, broader reflection and generated-expression forms, and custom suffixes are not specified by this subset.
+\end{openitem}
+
 \subsection{Formatted String Expressions}\label{sec:formatted-string-expressions}
 
 \provision
-The language provides a formatting primitive written in the form \texttt{f"...\{expression\}..."}, with literal text and embedded expressions delimited by braces. The primitive provides a typed representation of the text and embedded expression values suitable for passing to a formatting operation, such as \code{std::print}. The representation retains the types of its embedded expressions and does not require the construction of an owned string merely to pass it to such an operation.
+The standard library provides the literal-prefix function \code{f} through the \code{std::formatting} and aggregate \code{std} modules. Its declaration is a literal-prefix function, not a language-specific formatting primitive. In the specified form \texttt{f"...\{identifier\}..."}, a single identifier between braces denotes one visible caller local. A doubled opening or closing brace emits one literal brace. Unmatched braces, empty fields, invalid or missing identifiers, arbitrary expressions within fields and format-specifier syntax are ill-formed under this form.
+
+\provision
+The initial formatter supports captures of \code{i32}, \code{i64}, \code{u32}, \code{u64}, and \code{bool}. Each field captures its scalar value once when the generated formatter expression is evaluated, not when it is rendered later. The resulting typed formatter owns its captured values; literal fragments designate static literal storage with explicit lengths. Rendering formats the captured values and emits the text fragments in order without requiring an owned string. Its output and value transfer follow \S\ref{sec:standard-formatted-output}. Ordinary unprefixed character pointers and string views do not implicitly become formatters.
 
 \begin{openitem}
-The complete lexical grammar (including escaping, literal braces, and any format-specifier syntax), evaluation order and lifetime of embedded values, the type and representation of a formatted string expression, and the formatting operation's interface, conversion and failure rules remain to be specified.
+Additional value types and capture modes, formatting modifiers, arbitrary field expressions, and the complete formatter customization and representation protocol remain to be specified.
 \end{openitem}
 
 \subsection{Lambda Expressions}\label{sec:lambda-expressions}

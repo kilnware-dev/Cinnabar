@@ -11,14 +11,41 @@ The \code{std::error} type contains an owned descriptive string. A typed failure
 \subsection{Formatted Output}\label{sec:standard-formatted-output}
 
 \provision\label{prov:stdlib-output-bytes}
-The \code{std::print(destination, text)} and \code{std::println(destination, text)} functions require an explicit destination. The constants \code{std::out} and \code{std::err} designate standard output and standard error, respectively, and are passed by value. A mutable byte sink is supplied through explicit mutable access. For a \code{std::string_view} text argument, the functions write the designated UTF-8 code-unit representation as bytes without transcoding, including any embedded zeros. Neither function requires the caller to construct an owned string. On normal completion, \code{print} writes exactly the designated bytes and appends no newline; an empty view writes no bytes. The \code{println} function appends exactly one line-feed byte after the text is successfully written, including when the view is empty. Both functions continue after a short successful write. Their ordinary return interface is \code{void | std::io::write_failure}. A returned failure describes its reason, native status when available, and the number of bytes accepted from the beginning of the operation, including the line feed if accepted. Zero progress for a nonempty transfer or an invalid write count returns failure; a failed text transfer is not followed by a line feed. A file's \code{write} operation accepts bytes, not text or a formatted expression; text output to a writable file uses the explicit-destination printing interface.
+The \code{std::print(destination, formatter)} and \code{std::println(destination, formatter)} functions require an explicit destination. The constants \code{std::out} and \code{std::err} designate standard output and standard error, respectively, and are passed by value. A mutable byte sink is supplied through explicit mutable access. The formatter is consumed by value under ordinary initialization and relocation rules. The standard formatted literal (\S\ref{sec:formatted-string-expressions}) may be supplied directly, or a named formatter may be supplied by explicit relocation. It is not implicitly copyable in this form. An unprefixed string literal, character pointer or string view does not satisfy the formatter argument.
 
 \provision
-The explicit-destination printing facility is intended also to accept the language's typed formatted string expression (\S\ref{sec:formatted-string-expressions}) without requiring the caller to first construct an owned string.
+The formatter emits its text and formatted value fragments as UTF-8 code-unit bytes, including any embedded zeros. Neither function requires an owned string. On normal completion, \code{print} writes exactly the formatted bytes and appends no newline; empty formatted text writes no bytes. The \code{println} function appends exactly one line-feed byte after the formatted text is successfully written, including when it is empty. Both functions continue after a short successful write. Their ordinary return interface is \code{void | std::io::write_failure}. A returned failure describes its reason, native status when available, and the number of bytes accepted from the beginning of the operation, including preceding fragments and the line feed if accepted. Zero progress for a nonempty transfer or an invalid write count returns failure; a failed formatter transfer is not followed by a line feed.
+
+\provision
+For already-rendered dynamic text, the separately named \code{std::print_text(destination, text)} and \code{std::println_text(destination, text)} functions accept a \code{std::string_view}, with the same explicit destination, byte transfer, newline and returned-failure rules. These are not overloads of \code{print} or \code{println}; they do not parse fields in the supplied text. A file's \code{write} operation accepts bytes, not text or a formatter.
+
+\begin{example}
+\begin{cbcode}
+include <std>;
+import <std>;
+
+fn main(i32 argc, char** argv) -> i32 {
+    i32 value = 42;
+    std::println(std::out, f"Value: {value}") ?? {
+        case void: return 0;
+        case std::io::write_failure: return 1;
+    };
+}
+\end{cbcode}
+The output bytes are \code{Value: 42} followed by one line feed. A formatter saved as \code{var saved = f"Value: {value}";} may later be consumed with \code{std::println(std::out, $saved)}; its captured scalar is the value at construction, not the later value of the local.
+\end{example}
+
+\provision
+The ordinary overloadable function \code{std::format(value)} is exposed for the existing signed and unsigned integer widths, including \code{ptrdiff} and \code{usize}. The integer overloads return an owning \code{std::decimal_text} value with bounded inline decimal storage and no heap allocation. Its \code{view()} designates exactly the rendered code units of the live owner; a view does not extend the owner's lifetime or guarantee a terminating zero. Integer conversion to an owned string remains a separate fallible operation. The function name has no special compiler meaning.
 
 \begin{openitem}
-The typed formatted string protocol, formatting-specifier and overload rules, and additional formatting facilities remain to be specified.
+Additional formatter and format overloads, generalized customization and formatter protocol, and formatting modifiers remain to be specified. The initial typed formatter is not a general runtime format-string parser.
 \end{openitem}
+
+\subsection{Process Termination}
+
+\provision
+The \code{std::exit(i32 status)} function, exposed through \code{std::process} and the aggregate \code{std} module, terminates the current process with the supplied status according to the host C runtime's ordinary exit semantics. It does not unwind local Cinnabar identities.
 
 \subsection{Command-Line Arguments}\label{sec:standard-cli}
 

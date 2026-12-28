@@ -370,6 +370,17 @@ The first declaration overloads \code{+} for an expression with a \code{Foo} ope
 \end{example}
 
 
+\subsubsection{Literal-Prefix Declarations}\label{sec:literal-prefix-declarations}
+
+\begin{grammarcode}
+literal-prefix declaration = ["export"], "meta", "inline", "fn", identifier, ? adjacent empty string literal ?,
+    "(", "char", "*", identifier, ")", "->", "var", function body;
+\end{grammarcode}
+
+\provision
+A literal-prefix declaration introduces the compile-time literal function selected by the adjacent identifier and narrow string expression (\S\ref{sec:literal-prefix-expressions}). Its name is followed immediately by the empty string spelling \code{""}. The parameter designates the immutable compile-time narrow text of the invocation with its exact byte length. The declared \code{var} result is inferred from the generated expression; it is not an ordinary runtime result or a native ABI. This declaration is not a template. Ordinary import and export visibility apply. The stated form does not establish a general \code{meta inline} function syntax or the meaning of arbitrary phase-qualified functions.
+
+
 \subsection{Function Return Forms}\label{sec:return-forms}
 
 \begin{grammarcode}
