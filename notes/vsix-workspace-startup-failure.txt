@@ -31,5 +31,14 @@ connected-session exit, and disposal. A full VSIX release build and
 experimental-instance test should additionally start an invalid manifest
 and show the retained error window without endless editor/toolbar retry,
 press a key to close it, fix the manifest and Reconnect, then verify normal
-editor connection and IDE shutdown. No native Windows/VSIX run or install
-has been performed for this WIP yet.
+editor connection and IDE shutdown. Native Windows standalone Roslyn signal test passed (2.74s) against the
+exact protected source blobs: current-user-only ACL, separate launch
+identities, explicit failure, stale exit, normal established-session exit,
+and disposal. The paired actual Win32 console helper compiled and its
+native helper-only tests passed (22.96s compile including VC setup, 5.71s
+test), exercising real named event, retained diagnostic prompt, key
+dismissal and unchanged noninteractive exits. Startup outcomes in that
+helper harness are simulated, not full compiler dispatch. No complete
+native compiler or VSIX rebuild, live IDE change, or installation was
+performed. Full VSIX workflow remains unverified. Only owned temporary
+files and test child consoles were used; temporary files were removed.
