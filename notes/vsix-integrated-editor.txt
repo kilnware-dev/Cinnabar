@@ -1,0 +1,33 @@
+Integrated editor and workspace startup (source WIP)
+=====================================================
+Base: Cinnabar 673fd244f9f25ed87700be136779f7373f993350.
+This combines f085cc92be63bd17f0b4a2017b112f9df1b1cfc5 (including the
+existing-only Run/Debug action from a2fb237) and the two outlining files
+from c7f97e8e1349302f737f60a1cc764de092aa5f94. The previous startup
+verification note is preserved verbatim. The package version is 0.1.20.
+
+The paired Crucible workspace-console mode starts an owned console with a
+fresh scoped startup-failure event; it checks source revisions without
+automatic artifact emission. Run/Debug uses the selected existing
+published executable, not an implicit build. Explicit Build still emits.
+The event remains observable after connecting the child's verified pipe:
+a standalone wait latches failure and closes only that launch's adopted
+transport, even if initialization is blocked. The failed child can retain
+its diagnostic console. Reconnect/workspace switch/shutdown still own
+replacement and termination. A normal exit after connecting does not
+become a startup failure.
+
+Collapse to Definitions uses the real editor outlining manager and only
+compiler-confirmed implementation spans from the complete current
+snapshot; ordinary outlining and F12 remain separate. Translated visual
+regions do not retain semantic implementation status across edits.
+
+This combined source is not built or runtime-verified yet. The earlier
+standalone startup tests and individual VSIX package build are documented
+in their original checkpoints; do not infer combined or actual IDE
+verification from them. The updated standalone launcher test now includes
+late failure with a live named pipe, serialized handoff, and replacement
+ownership. Run it on Windows along with paired real Crucible console/LSP
+tests and the existing VSIX package verifier. Actual IDE startup, existing
+Run/Debug, and Ctrl+M Ctrl+O require a safe isolated test hive. No normal
+extension installation or user workspace changes are part of this WIP.

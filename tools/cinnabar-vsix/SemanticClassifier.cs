@@ -245,7 +245,11 @@ namespace Cinnabar.Tools
                     var next = old.Span.TranslateTo(current, SpanTrackingMode.EdgeExclusive);
                     if (next.Length > 1 &&
                         current.GetLineNumberFromPosition(next.Start.Position) != current.GetLineNumberFromPosition(next.End.Position - 1))
-                        regions.Add(new OutliningRegion(next, old.CollapsedForm, old.IsImplementation));
+                    {
+                        // Retain the visual region, but an edit outside it can change
+                        // its semantic role. Wait for a complete matching packet.
+                        regions.Add(new OutliningRegion(next, old.CollapsedForm));
+                    }
                 }
                 outlines = regions.ToArray();
             }
@@ -302,7 +306,7 @@ namespace Cinnabar.Tools
             return true;
         }
 
-        private static bool TryFoldingRange(ITextSnapshot snapshot, JToken range, out OutliningRegion region)
+        private static bool TryFoldingRange(ITextSnapshot snapshot, JToken range, bool complete, out OutliningRegion region)
         {
             region = null;
             if (!(range is JObject)) return false;
@@ -318,7 +322,7 @@ namespace Cinnabar.Tools
             else if (snapshot[start] == '{' && snapshot[end - 1] == '}')
                 placeholder = "{...}";
             region = new OutliningRegion(new SnapshotSpan(snapshot, start, end - start),
-                placeholder, range.Value<bool?>("implementation") == true);
+                placeholder, complete && range.Value<bool?>("implementation") == true);
             return true;
         }
 
@@ -373,7 +377,7 @@ namespace Cinnabar.Tools
                 {
                     try
                     {
-                        if (TryFoldingRange(current, range, out var region))
+                        if (TryFoldingRange(current, range, packet.Complete, out var region))
                             regions.Add(region);
                     }
                     catch (Exception ex) when (ex is FormatException || ex is OverflowException ||
