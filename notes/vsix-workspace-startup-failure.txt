@@ -1,0 +1,35 @@
+VSIX workspace console startup failure (WIP)
+============================================
+The actual compiler launcher is WorkspaceSession.StartLocked: it creates a
+new console and connects to the private LSP named pipe of that exact child.
+Leaving a failed compiler alive without another outcome notification would
+make ConnectAsync repeatedly wait for a pipe that will never exist.
+
+This checkpoint pairs with Crucible's --workspace-console <token> <manifest>
+mode. Each launched child owns a fresh manual-reset event named using a
+random GUID token, in the Local namespace, ACL restricted to the current
+user. Failure signalled by the compiler, or process exit before connection
+(including old compilers), is terminal for that launch. The extension
+reports failure without closing the retained diagnostic console or retrying
+it automatically. A same-manifest automatic activation retains the failed
+launch; explicit Reconnect, workspace switch or normal IDE shutdown stops
+only the owned child and disposes its matching event. Cancelled or stale
+connection attempts cannot attach to a replacement child. Existing compiled
+application console launcher and pipe server PID validation remain intact.
+An abrupt IDE crash may leave the interactive console, as with the previous
+workspace lifecycle; the user can close it.
+
+The companion compiler checkpoint must be installed before the extension.
+An old extension launching a newer compiler normally is unchanged. An older
+compiler cannot understand the dedicated mode and exits promptly; a fast exit
+before managed process attachment is retained as a terminal failed launch.
+
+The standalone Windows Roslyn test:
+  tools/cinnabar-vsix/tests/Verify-StartupFailure.ps1
+checks event ACL, separate launch identities, explicit failure, stale exit,
+connected-session exit, and disposal. A full VSIX release build and
+experimental-instance test should additionally start an invalid manifest
+and show the retained error window without endless editor/toolbar retry,
+press a key to close it, fix the manifest and Reconnect, then verify normal
+editor connection and IDE shutdown. No native Windows/VSIX run or install
+has been performed for this WIP yet.

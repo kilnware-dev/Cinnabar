@@ -21,7 +21,17 @@ namespace Cinnabar.Tools
         private static readonly object StartupLock = new object();
         private static CancellationTokenSource commandStartup;
         private static int editorWaiters;
-        private static Process process;
+        private sealed class WorkspaceProcess
+        {
+            internal readonly Process Child;
+            internal readonly StartupFailureSignal Startup;
+            internal WorkspaceProcess(Process child, StartupFailureSignal startup)
+            {
+                Child = child;
+                Startup = startup;
+            }
+        }
+        private static WorkspaceProcess process;
         private static string manifest;
         private static NamedPipeClientStream editorPipe;
         private static JsonRpc commandRpc;
@@ -55,10 +65,13 @@ namespace Cinnabar.Tools
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
 
+        [DllImport("kernel32.dll")]
+        private static extern bool TerminateProcess(IntPtr processHandle, uint exitCode);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint pid);
 
-        internal static Process StartConsole(string executable, string arguments, string directory)
+        internal static Process StartConsole(string executable, string arguments, string directory, bool workspace = false)
         {
             const uint createNewConsole = 0x00000010;
             var startup = new StartupInfo { cb = (uint)Marshal.SizeOf(typeof(StartupInfo)) };
@@ -66,21 +79,59 @@ namespace Cinnabar.Tools
             if (!CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, false,
                     createNewConsole, IntPtr.Zero, directory, ref startup, out var information))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
-            try { return Process.GetProcessById((int)information.dwProcessId); }
+            try
+            {
+                var child = Process.GetProcessById((int)information.dwProcessId);
+                try
+                {
+                    // Hold a real process handle before releasing CreateProcess's
+                    // handle, so a quickly exiting child cannot become a stale PID.
+                    if (workspace) _ = child.Handle;
+                    return child;
+                }
+                catch { child.Dispose(); throw; }
+            }
+            catch
+            {
+                // On an attachment failure, only this newly created workspace
+                // child may be terminated. Never leave an unowned paused console.
+                if (workspace) TerminateProcess(information.hProcess, 2);
+                throw;
+            }
             finally { CloseHandle(information.hThread); CloseHandle(information.hProcess); }
         }
 
         private static void StartLocked(string path)
         {
             if (shuttingDown) throw new OperationCanceledException();
-            if (process != null && !process.HasExited &&
-                string.Equals(manifest, path, StringComparison.OrdinalIgnoreCase)) return;
+            var previous = Volatile.Read(ref process);
+            if (previous != null && string.Equals(manifest, path, StringComparison.OrdinalIgnoreCase))
+            {
+                bool exited = previous.Child == null || previous.Child.HasExited;
+                if (previous.Startup.HasFailed(exited) || !exited) return;
+            }
             StopLocked();
             var executable = LanguageClient.TrustedExecutable;
             manifest = path;
             LanguageClient.Log("Starting Crucible console: " + executable + " \"" + manifest + "\"");
-            var child = StartConsole(executable, "\"" + manifest + "\"", Path.GetDirectoryName(manifest));
-            process = child;
+            var startup = new StartupFailureSignal();
+            Process child;
+            try
+            {
+                child = StartConsole(executable, "--workspace-console " + startup.Token + " \"" + manifest + "\"",
+                    Path.GetDirectoryName(manifest), workspace: true);
+            }
+            catch
+            {
+                // A stale compiler may exit before a managed Process can be
+                // attached. Keep a terminal launch record even with no child.
+                startup.HasFailed(exited: true);
+                Volatile.Write(ref process, new WorkspaceProcess(null, startup));
+                if (shuttingDown) Terminate(Interlocked.Exchange(ref process, null));
+                throw;
+            }
+            var owner = new WorkspaceProcess(child, startup);
+            Volatile.Write(ref process, owner);
             if (shuttingDown)
             {
                 Terminate(Interlocked.Exchange(ref process, null));
@@ -88,9 +139,21 @@ namespace Cinnabar.Tools
             }
             child.Exited += (_, __) =>
             {
-                if (ReferenceEquals(process, child))
-                    LanguageClient.Log("Crucible console exited with code " + child.ExitCode +
-                        " (0x" + child.ExitCode.ToString("X8") + "). Use Reconnect to LSP to start a new session.");
+                if (ReferenceEquals(Volatile.Read(ref process), owner))
+                {
+                    owner.Startup.HasFailed(exited: true);
+                    try
+                    {
+                        var code = child.ExitCode;
+                        LanguageClient.Log("Crucible console exited with code " + code +
+                            " (0x" + code.ToString("X8") + "). Use Reconnect to LSP to start a new session.");
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception)
+                    {
+                        // Explicit shutdown may have disposed the owned process.
+                        if (ReferenceEquals(Volatile.Read(ref process), owner)) LanguageClient.Log(ex.Message);
+                    }
+                }
             };
             child.EnableRaisingEvents = true;
             LanguageClient.Log("Crucible PID " + child.Id + "; waiting for its private LSP endpoint.");
@@ -115,21 +178,30 @@ namespace Cinnabar.Tools
 
         private static async Task<NamedPipeClientStream> ConnectAsync(CancellationToken token)
         {
-            var owner = process;
+            var owner = Volatile.Read(ref process);
             var waiting = Stopwatch.StartNew();
+            const string startupFailure =
+                "Crucible workspace startup failed. Check its console, ensure the compiler is current, and use Cinnabar.Reconnect to retry.";
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                if (owner == null || owner.HasExited)
-                    throw new InvalidOperationException("Crucible exited before exposing its workspace endpoint.");
-                var pipe = new NamedPipeClientStream(".", "Crucible.Lsp." + owner.Id, PipeDirection.InOut,
+                if (shuttingDown || !ReferenceEquals(owner, Volatile.Read(ref process)))
+                    throw new OperationCanceledException();
+                if (owner == null) throw new InvalidOperationException("Crucible exited before exposing its workspace endpoint.");
+                bool exited = owner.Child == null || owner.Child.HasExited;
+                if (owner.Startup.HasFailed(exited)) throw new InvalidOperationException(startupFailure);
+                if (exited) throw new InvalidOperationException("Crucible exited before exposing its workspace endpoint.");
+                var pipe = new NamedPipeClientStream(".", "Crucible.Lsp." + owner.Child.Id, PipeDirection.InOut,
                     PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
                 try
                 {
                     await Task.Run(() => pipe.Connect(250), token);
-                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid) || pid != (uint)owner.Id)
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid) || pid != (uint)owner.Child.Id)
                         throw new InvalidOperationException("The pipe does not belong to the newly started Crucible process.");
                     token.ThrowIfCancellationRequested();
+                    if (shuttingDown || !ReferenceEquals(owner, Volatile.Read(ref process)))
+                        throw new OperationCanceledException();
+                    if (!owner.Startup.TryMarkConnected()) throw new InvalidOperationException(startupFailure);
                     return pipe;
                 }
                 catch (Exception ex) when (ex is TimeoutException ||
@@ -153,7 +225,8 @@ namespace Cinnabar.Tools
         // another Crucible process.
         private static async Task StartCommandsLockedAsync(CancellationToken token)
         {
-            if (commandRpc != null || editorPipe != null || process == null || process.HasExited) return;
+            var owner = Volatile.Read(ref process);
+            if (commandRpc != null || editorPipe != null || owner == null) return;
             var pipe = await ConnectAsync(token);
             JsonRpc rpc = null;
             try
@@ -213,7 +286,7 @@ namespace Cinnabar.Tools
         private static void QueueCommandsLocked()
         {
             if (shuttingDown || Volatile.Read(ref editorWaiters) != 0 ||
-                editorPipe != null || commandRpc != null) return;
+                editorPipe != null || commandRpc != null || Volatile.Read(ref process)?.Startup.HasFailed() == true) return;
             lock (StartupLock)
             {
                 if (commandStartup != null && !commandStartup.IsCancellationRequested) return;
@@ -316,7 +389,8 @@ namespace Cinnabar.Tools
                 if (!ReferenceEquals(editorPipe, pipe)) return;
                 editorPipe = null;
                 pipe.Dispose();
-                if (!shuttingDown && process != null && !process.HasExited &&
+                var owner = Volatile.Read(ref process);
+                if (!shuttingDown && owner?.Child != null && !owner.Child.HasExited && !owner.Startup.HasFailed() &&
                     string.Equals(manifest, requestedManifest, StringComparison.OrdinalIgnoreCase))
                     QueueCommandsLocked();
             }
@@ -333,13 +407,17 @@ namespace Cinnabar.Tools
             Terminate(Interlocked.Exchange(ref process, null));
         }
 
-        private static void Terminate(Process child)
+        private static void Terminate(WorkspaceProcess owner)
         {
-            if (child == null) return;
-            try { if (!child.HasExited) child.Kill(); }
+            if (owner == null) return;
+            try { if (owner.Child != null && !owner.Child.HasExited) owner.Child.Kill(); }
             catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception)
             { LanguageClient.Log("Crucible console close: " + ex.Message); }
-            finally { child.Dispose(); }
+            finally
+            {
+                owner.Startup.Dispose();
+                owner.Child?.Dispose();
+            }
         }
 
         internal static async Task ShutdownAsync()

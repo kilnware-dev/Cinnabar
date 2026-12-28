@@ -64,6 +64,7 @@
     <Reference Include="System.Drawing" />
     <Compile Include="LanguageClient.cs" />
     <Compile Include="WorkspaceSession.cs" />
+    <Compile Include="StartupFailureSignal.cs" />
     <Compile Include="CrucibleOutput.cs" />
     <Compile Include="BuildCommands.cs" />
     <Compile Include="SemanticClassifier.cs" />
