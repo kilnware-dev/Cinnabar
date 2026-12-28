@@ -1,0 +1,25 @@
+Cinnabar save-build and F5 launch
+=================================
+Base Cinnabar main e75a24970f21930fcb86397e52dccfe3e11cd199.
+Package Cinnabar.LanguageServices 0.1.21; version bumped from installed 0.1.20.
+
+F5 is Visual Studio's existing Debug.Start command. An owned priority command
+route handles it only in a Cinnabar workspace while the debugger is in Design
+mode. Other workspaces and debugger Continue retain native Visual Studio behavior.
+No global keyboard setting is modified.
+
+Explicit Build uses cinnabar/build. Run and F5 use only cinnabar/launchArtifact,
+never build or reset save diagnostics, and launch the last successfully published
+artifact even when the editor has newer unsaved source. A missing artifact asks
+the user to save or build first. Standard LSP didSave is the sole save-build
+trigger in the paired Crucible daemon; cinnabar/saveBuild is observation only.
+
+Native Windows verification (VS 2022 SDK Release, DeployExtension=false):
+- Built-in package registration and command resource verifier passed.
+- Actual VSIX 93341 bytes, SHA256 16C972DE35E74360AEB4931B6E1CC4F371CF26CA4A7EE57602A71BB7C705CDF1.
+- Embedded Cinnabar.dll SHA256 FE95C359312B02D26F4A5C8CCB5EBB830CDAEE845E286762CBADF4BC2750C293.
+- Standalone Roslyn F5 priority-route regression exit 0: correct command/status,
+  one launch, busy disabled, debugger Continue and unrelated workspaces unchanged.
+- Existing startup event + named-pipe regression exit 0.
+
+Live IDE F5 acceptance and normal extension installation are separate operations.

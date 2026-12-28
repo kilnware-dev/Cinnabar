@@ -32,14 +32,14 @@
         <Icon guid="ImageCatalogGuid" id="RunOutline" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Run</ButtonText><ToolTipText>Build and run without debugging</ToolTipText><CommandName>Cinnabar.Run</CommandName></Strings>
+        <Strings><ButtonText>Run</ButtonText><ToolTipText>Run the last built target without debugging</ToolTipText><CommandName>Cinnabar.Run</CommandName></Strings>
       </Button>
       <Button guid="guidCinnabarCommands" id="Debug" priority="0x0029" type="Button">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
         <Icon guid="ImageCatalogGuid" id="Run" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Debug</ButtonText><ToolTipText>Build and start debugging</ToolTipText><CommandName>Cinnabar.Debug</CommandName></Strings>
+        <Strings><ButtonText>Start Debugging</ButtonText><ToolTipText>Debug the last built target (F5)</ToolTipText><CommandName>Cinnabar.Debug</CommandName></Strings>
       </Button>
       <Button guid="guidCinnabarCommands" id="Console" priority="0x0103" type="Button">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />

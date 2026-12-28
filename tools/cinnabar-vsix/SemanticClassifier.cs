@@ -131,6 +131,19 @@ namespace Cinnabar.Tools
             await CrucibleOutput.ReplaceBuildErrorsAsync(diagnostics);
         }
 
+        // The daemon owns save-triggered builds and coalescing. Observe the
+        // published result here; never issue a second build from the editor.
+        [JsonRpcMethod("cinnabar/saveBuild", UseSingleObjectParameterDeserialization = true)]
+        public void ReceiveSaveBuild(JObject message)
+        {
+            var target = message.Value<string>("target");
+            var status = message.Value<string>("message");
+            var prefix = string.IsNullOrEmpty(target) ? "Save build" : "Save build [" + target + "]";
+            if (message.Value<bool?>("deferred") == true) prefix += " deferred";
+            CrucibleOutput.Write(prefix + ": " + (status ??
+                (message.Value<bool?>("success") == true ? "succeeded." : "failed.")));
+        }
+
         [JsonRpcMethod("cinnabar/configurationsChanged", UseSingleObjectParameterDeserialization = true)]
         public void ReceiveConfigurations(JObject message) => BuildCommands.SetConfigurations(message);
 

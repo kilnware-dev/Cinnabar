@@ -47,6 +47,10 @@ namespace Cinnabar.Tools
         private readonly SemaphoreSlim workspaceGate = new SemaphoreSlim(1, 1);
         private readonly object workspaceRequests = new object();
         private CancellationTokenSource workspaceCancellation;
+        private IVsRegisterPriorityCommandTarget debugCommandService;
+        private DebugStartRoute debugRoute;
+        private uint debugCommandCookie;
+        private bool debugCommandRegistered;
 
         protected override async Task InitializeAsync(CancellationToken cancellationToken,
             IProgress<ServiceProgressData> progress)
@@ -58,6 +62,7 @@ namespace Cinnabar.Tools
             AddCommand(service, 0x0100, "build");
             AddCommand(service, 0x0101, "run");
             AddCommand(service, 0x0102, "debug");
+            await RegisterDebugShortcutAsync(cancellationToken);
             service.AddCommand(new OleMenuCommand((_, __) => QueueWorkspaceUpdate(null, false),
                 new CommandID(CommandSet, 0x0103)));
             service.AddCommand(new OleMenuCommand((_, __) => QueueWorkspaceUpdate(null, false, reconnect: true),
@@ -87,6 +92,33 @@ namespace Cinnabar.Tools
             // The autoload context may already be active before our package
             // subscribes to workspace events. Check the current workspace too.
             QueueWorkspaceUpdate(null, false);
+        }
+
+        private async Task RegisterDebugShortcutAsync(CancellationToken cancellationToken)
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            debugCommandService = await GetServiceAsync(typeof(SVsRegisterPriorityCommandTarget))
+                as IVsRegisterPriorityCommandTarget;
+            var dte = await GetServiceAsync(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+            if (debugCommandService == null || dte == null)
+            {
+                CrucibleOutput.Write("The workspace-scoped F5 shortcut could not be registered.");
+                return;
+            }
+
+            debugRoute = new DebugStartRoute(
+                () => WorkspaceSession.CurrentManifest != null,
+                () =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    try { return dte.Debugger.CurrentMode == EnvDTE.dbgDebugMode.dbgDesignMode; }
+                    catch (COMException) { return false; }
+                },
+                () => BuildCommands.IsReady,
+                () => _ = JoinableTaskFactory.RunAsync(() => BuildCommands.ExecuteAsync("debug")));
+            ErrorHandler.ThrowOnFailure(debugCommandService.RegisterPriorityCommandTarget(0, debugRoute,
+                out debugCommandCookie));
+            debugCommandRegistered = true;
         }
 
         private void OnWorkspaceOpened(object sender, OpenSolutionEventArgs e) =>
@@ -151,6 +183,17 @@ namespace Cinnabar.Tools
         {
             if (disposing)
             {
+                if (debugCommandRegistered)
+                {
+                    JoinableTaskFactory.Run(async () =>
+                    {
+                        await JoinableTaskFactory.SwitchToMainThreadAsync();
+                        debugCommandService.UnregisterPriorityCommandTarget(debugCommandCookie);
+                        debugCommandRegistered = false;
+                        debugRoute = null;
+                        debugCommandService = null;
+                    });
+                }
                 SolutionEvents.OnAfterOpenSolution -= OnWorkspaceOpened;
                 SolutionEvents.OnAfterOpenFolder -= OnFolderOpened;
                 SolutionEvents.OnAfterCloseSolution -= OnWorkspaceClosed;
@@ -268,44 +311,59 @@ namespace Cinnabar.Tools
             {
                 await CrucibleOutput.InitializeAsync();
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                CrucibleOutput.Activate();
+                if (action == "build") CrucibleOutput.Activate();
                 rpc = Volatile.Read(ref server);
                 if (rpc == null)
                 {
                     CrucibleOutput.Write("Open a folder or solution containing cinnabar.yaml and wait for Crucible to initialize. Check the Crucible output pane if startup failed.");
                     return;
                 }
-                // Build, Run and Debug all require the selected current revision.
-                // The daemon may already have it prepared privately. Never fall
-                // back to a previously published executable after a failed build.
-                if (!HasAutomaticDiagnostics) await CrucibleOutput.ClearBuildErrorsAsync();
-                CrucibleOutput.Write("Preparing the active Crucible target...");
-                var arguments = Arguments;
-                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
-                if (rpc != Volatile.Read(ref server)) return;
-                CrucibleOutput.Write(result.Value<string>("message"));
-                CrucibleOutput.WriteDiagnostics(result.Value<string>("diagnostics"));
-                if (!HasAutomaticDiagnostics)
-                    await CrucibleOutput.ReplaceBuildErrorsAsync(result.Value<string>("diagnostics"),
-                        result.Value<bool>("success") ? null : result.Value<string>("message") ?? "Build failed.");
-                if (!result.Value<bool>("success"))
-                {
-                    CrucibleOutput.Write("Build failed; no executable launched.");
-                    return;
-                }
                 if (action == "build")
                 {
-                    CrucibleOutput.Write("Build succeeded: " + result.Value<string>("executable"));
+                    CrucibleOutput.Write("Building the active Crucible target...");
+                    var preparation = Stopwatch.StartNew();
+                    var build = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
+                    preparation.Stop();
+                    if (rpc != Volatile.Read(ref server)) return;
+                    CrucibleOutput.Write(build.Value<string>("message"));
+                    CrucibleOutput.Write("Target preparation: " + preparation.ElapsedMilliseconds + " ms.");
+                    CrucibleOutput.WriteDiagnostics(build.Value<string>("diagnostics"));
+                    if (!HasAutomaticDiagnostics)
+                        await CrucibleOutput.ReplaceBuildErrorsAsync(build.Value<string>("diagnostics"),
+                            build.Value<bool>("success") ? null : build.Value<string>("message") ?? "Build failed.");
+                    if (build.Value<bool>("success"))
+                        CrucibleOutput.Write("Build succeeded: " + build.Value<string>("executable"));
+                    return;
+                }
+
+                // Save/Build publishes artifacts. Run and F5 deliberately
+                // launch the existing product, without a build or diagnostic
+                // reset, even when the editor contains newer unsaved text.
+                var arguments = Arguments;
+                var lookup = Stopwatch.StartNew();
+                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new { });
+                lookup.Stop();
+                if (rpc != Volatile.Read(ref server)) return;
+                CrucibleOutput.Write(result.Value<string>("message"));
+                CrucibleOutput.Write("Artifact lookup: " + lookup.ElapsedMilliseconds + " ms.");
+                if (!result.Value<bool>("success"))
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    CrucibleOutput.Activate();
+                    CrucibleOutput.Write("Save or build the selected executable target first.");
                     return;
                 }
                 var executable = result.Value<string>("executable");
                 if (result.Value<bool?>("runnable") != true || string.IsNullOrEmpty(executable) || !File.Exists(executable))
                 {
-                    CrucibleOutput.Write("The built executable is unavailable. Build the selected target first.");
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    CrucibleOutput.Activate();
+                    CrucibleOutput.Write("The built executable is unavailable. Save or build the selected target first.");
                     return;
                 }
                 var directory = result.Value<string>("workingDirectory");
                 if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) directory = Path.GetDirectoryName(executable);
+                if (rpc != Volatile.Read(ref server)) return;
                 if (action == "run")
                 {
                     // Reuse Crucible's existing console wrapper (keeps the window open on exit).
@@ -314,6 +372,7 @@ namespace Cinnabar.Tools
                     return;
                 }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (rpc != Volatile.Read(ref server)) return;
                 var debugger = ServiceProvider.GlobalProvider.GetService(typeof(SVsShellDebugger)) as IVsDebugger4;
                 if (debugger == null) throw new InvalidOperationException("The Visual Studio native debugger is unavailable.");
                 var target = new VsDebugTargetInfo4
@@ -324,14 +383,21 @@ namespace Cinnabar.Tools
                     bstrCurDir = directory,
                     guidLaunchDebugEngine = VSConstants.DebugEnginesGuids.NativeOnly
                 };
+                // The SDK projects LaunchDebugTargets4 as void; COM failures throw.
                 debugger.LaunchDebugTargets4(1, new[] { target }, new VsDebugTargetProcessInfo[1]);
             }
             catch (Exception ex)
             {
                 if (rpc != null && rpc != Volatile.Read(ref server)) return;
                 CrucibleOutput.Write("Crucible command failed: " + ex.Message);
-                if (!HasAutomaticDiagnostics)
+                // Launch failures must not erase diagnostics from the last save.
+                if (action == "build" && !HasAutomaticDiagnostics)
                     await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message);
+                else
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    CrucibleOutput.Activate();
+                }
             }
             finally { busy.Release(); }
         }
