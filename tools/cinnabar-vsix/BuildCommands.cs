@@ -275,28 +275,33 @@ namespace Cinnabar.Tools
                     CrucibleOutput.Write("Open a folder or solution containing cinnabar.yaml and wait for Crucible to initialize. Check the Crucible output pane if startup failed.");
                     return;
                 }
-                if (!HasAutomaticDiagnostics) await CrucibleOutput.ClearBuildErrorsAsync();
-                CrucibleOutput.Write("Building the active Crucible target...");
-                // Keep VS responsive while the existing compiler daemon builds.
-                var arguments = Arguments;
-                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
-                CrucibleOutput.Write(result.Value<string>("message"));
-                CrucibleOutput.WriteDiagnostics(result.Value<string>("diagnostics"));
-                if (rpc != Volatile.Read(ref server)) return;
-                if (!HasAutomaticDiagnostics)
-                    await CrucibleOutput.ReplaceBuildErrorsAsync(result.Value<string>("diagnostics"),
-                        result.Value<bool>("success") ? null : result.Value<string>("message") ?? "Build failed.");
-                if (result.Value<bool>("success") != true)
+                if (action == "build")
                 {
-                    CrucibleOutput.Write("Build failed; no executable launched.");
+                    if (!HasAutomaticDiagnostics) await CrucibleOutput.ClearBuildErrorsAsync();
+                    CrucibleOutput.Write("Building the active Crucible target...");
+                    var build = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
+                    CrucibleOutput.Write(build.Value<string>("message"));
+                    CrucibleOutput.WriteDiagnostics(build.Value<string>("diagnostics"));
+                    if (rpc != Volatile.Read(ref server)) return;
+                    if (!HasAutomaticDiagnostics)
+                        await CrucibleOutput.ReplaceBuildErrorsAsync(build.Value<string>("diagnostics"),
+                            build.Value<bool>("success") ? null : build.Value<string>("message") ?? "Build failed.");
+                    if (build.Value<bool>("success"))
+                        CrucibleOutput.Write("Build succeeded: " + build.Value<string>("executable"));
                     return;
                 }
+
+                // Run/Debug deliberately uses the existing published product,
+                // without clearing diagnostics or requesting any compilation.
+                var arguments = Arguments;
+                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new { });
+                if (rpc != Volatile.Read(ref server)) return;
+                CrucibleOutput.Write(result.Value<string>("message"));
+                if (!result.Value<bool>("success")) return;
                 var executable = result.Value<string>("executable");
-                CrucibleOutput.Write("Build succeeded: " + executable);
-                if (action == "build") return;
                 if (result.Value<bool?>("runnable") != true || string.IsNullOrEmpty(executable) || !File.Exists(executable))
                 {
-                    CrucibleOutput.Write("The selected target is not a runnable executable.");
+                    CrucibleOutput.Write("The built executable is unavailable. Build the selected target first.");
                     return;
                 }
                 var directory = result.Value<string>("workingDirectory");
@@ -325,7 +330,8 @@ namespace Cinnabar.Tools
             {
                 if (rpc != null && rpc != Volatile.Read(ref server)) return;
                 CrucibleOutput.Write("Crucible command failed: " + ex.Message);
-                if (!HasAutomaticDiagnostics) await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message);
+                if (action == "build" && !HasAutomaticDiagnostics)
+                    await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message);
             }
             finally { busy.Release(); }
         }
