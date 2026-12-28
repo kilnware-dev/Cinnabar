@@ -275,29 +275,29 @@ namespace Cinnabar.Tools
                     CrucibleOutput.Write("Open a folder or solution containing cinnabar.yaml and wait for Crucible to initialize. Check the Crucible output pane if startup failed.");
                     return;
                 }
-                if (action == "build")
-                {
-                    if (!HasAutomaticDiagnostics) await CrucibleOutput.ClearBuildErrorsAsync();
-                    CrucibleOutput.Write("Building the active Crucible target...");
-                    var build = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
-                    CrucibleOutput.Write(build.Value<string>("message"));
-                    CrucibleOutput.WriteDiagnostics(build.Value<string>("diagnostics"));
-                    if (rpc != Volatile.Read(ref server)) return;
-                    if (!HasAutomaticDiagnostics)
-                        await CrucibleOutput.ReplaceBuildErrorsAsync(build.Value<string>("diagnostics"),
-                            build.Value<bool>("success") ? null : build.Value<string>("message") ?? "Build failed.");
-                    if (build.Value<bool>("success"))
-                        CrucibleOutput.Write("Build succeeded: " + build.Value<string>("executable"));
-                    return;
-                }
-
-                // Run/Debug deliberately uses the existing published product,
-                // without clearing diagnostics or requesting any compilation.
+                // Build, Run and Debug all require the selected current revision.
+                // The daemon may already have it prepared privately. Never fall
+                // back to a previously published executable after a failed build.
+                if (!HasAutomaticDiagnostics) await CrucibleOutput.ClearBuildErrorsAsync();
+                CrucibleOutput.Write("Preparing the active Crucible target...");
                 var arguments = Arguments;
-                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new { });
+                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
                 if (rpc != Volatile.Read(ref server)) return;
                 CrucibleOutput.Write(result.Value<string>("message"));
-                if (!result.Value<bool>("success")) return;
+                CrucibleOutput.WriteDiagnostics(result.Value<string>("diagnostics"));
+                if (!HasAutomaticDiagnostics)
+                    await CrucibleOutput.ReplaceBuildErrorsAsync(result.Value<string>("diagnostics"),
+                        result.Value<bool>("success") ? null : result.Value<string>("message") ?? "Build failed.");
+                if (!result.Value<bool>("success"))
+                {
+                    CrucibleOutput.Write("Build failed; no executable launched.");
+                    return;
+                }
+                if (action == "build")
+                {
+                    CrucibleOutput.Write("Build succeeded: " + result.Value<string>("executable"));
+                    return;
+                }
                 var executable = result.Value<string>("executable");
                 if (result.Value<bool?>("runnable") != true || string.IsNullOrEmpty(executable) || !File.Exists(executable))
                 {
@@ -330,7 +330,7 @@ namespace Cinnabar.Tools
             {
                 if (rpc != null && rpc != Volatile.Read(ref server)) return;
                 CrucibleOutput.Write("Crucible command failed: " + ex.Message);
-                if (action == "build" && !HasAutomaticDiagnostics)
+                if (!HasAutomaticDiagnostics)
                     await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message);
             }
             finally { busy.Release(); }
