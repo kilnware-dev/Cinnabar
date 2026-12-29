@@ -67,6 +67,7 @@ namespace Cinnabar.Tools
         {
             ((SemanticNotifications)CustomMessageTarget).ResetBuildReports();
             rpc = connection;
+            connection.AddLocalRpcTarget(new ConfigurationNotifications(connection));
             connection.Disconnected += (_, __) =>
             {
                 BuildCommands.Disconnect(connection);

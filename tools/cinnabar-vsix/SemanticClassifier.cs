@@ -144,9 +144,6 @@ namespace Cinnabar.Tools
                 (message.Value<bool?>("success") == true ? "succeeded." : "failed.")));
         }
 
-        [JsonRpcMethod("cinnabar/configurationsChanged", UseSingleObjectParameterDeserialization = true)]
-        public void ReceiveConfigurations(JObject message) => BuildCommands.SetConfigurations(message);
-
         [JsonRpcMethod("cinnabar/log", UseSingleObjectParameterDeserialization = true)]
         public async Task ReceiveLogAsync(JObject message)
         {
