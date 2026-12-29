@@ -932,20 +932,24 @@ scope block statement = scope block expression, [";"];
 compound statement = "{", {statement}, "}";
 
 conditional statement =
-    "if", "(", condition, ")", statement, ["else", statement];
+    "if", "(", condition, ")", compound statement, ["else", else body];
+
+else body = compound statement | conditional statement | while statement;
 
 condition = expression | condition declaration, [";", expression];
 
 condition declaration =
     type, init declarator | ["const"], "var", identifier, "=", assignment expression;
 
-iteration statement = "while", "(", condition, ")", statement |
-    "do", statement, "while", "(", expression, ")", ";" |
-    "for", "(", [for initializer], ";", [expression], ";", [expression], ")", statement;
+iteration statement = while statement |
+    "do", compound statement, "while", "(", expression, ")", ";" |
+    "for", "(", [for initializer], ";", [expression], ";", [expression], ")", compound statement;
+
+while statement = "while", "(", condition, ")", compound statement;
 
 for initializer = expression | type, init declarator, {",", init declarator};
 
-selection statement = "switch", "(", expression, ")", statement;
+selection statement = "switch", "(", expression, ")", compound statement;
 
 case label = "case", constant expression, ":" | "default", ":";
 
@@ -972,7 +976,7 @@ Assignment and compound-assignment expression statements such as \code{i = 4;} a
 A declaration statement within block scope may be a variable declaration or local type declaration as specified in \S\ref{sec:local-types}. A local declaration shall not be exported.
 
 \provision\label{prov:if-condition}
-A condition is implicitly converted to \code{bool}. A condition declaration defines one variable in a scope enclosing the controlled statement or statements. The declaration is evaluated once on entry to the conditional or loop statement. If a separate condition expression follows, that expression supplies the condition; otherwise the declared variable supplies it. The variable remains alive until the scope of the conditional or loop statement exits. An \code{if} condition is evaluated once. The then-statement executes when its value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}; its controlled statement may itself be an \code{if} statement. Controlled statements follow the generic scope rules in \S\ref{sec:scopes}.
+A condition is implicitly converted to \code{bool}. A condition declaration defines one variable in a scope enclosing the controlled statement or statements. The declaration is evaluated once on entry to the conditional or loop statement. If a separate condition expression follows, that expression supplies the condition; otherwise the declared variable supplies it. The variable remains alive until the scope of the conditional or loop statement exits. An \code{if} condition is evaluated once. The then-statement executes when its value is true; otherwise the optional else-statement executes. An \code{else} associates with the nearest preceding unmatched \code{if}. The controlled body of each conditional, iteration and selection statement shall be a compound statement, except that an else body may directly be an \code{if} or \code{while} statement. A naked empty statement is not a compound statement. Controlled statements follow the scope rules in \S\ref{sec:scopes}.
 
 \provision\label{prov:loop-execution}
 A \code{while} condition is evaluated before each iteration. A condition declaration is initialized before the first evaluation and is not reinitialized on subsequent iterations or a transfer by \code{continue}. A \code{do} body executes once before its condition is evaluated; subsequent iterations occur while that condition is true. A \code{for} initializer executes once, then its condition is evaluated before each iteration; after each normally completed body, its iteration expression executes before the next condition check. An omitted \code{for} condition is true. A variable declared in the initializer is visible in the condition, iteration expression, and body; its scope ends after the loop. A \code{continue} in a \code{while} immediately checks its condition again, a \code{continue} in a \code{do} checks its condition, and a \code{continue} in a \code{for} executes its iteration expression before checking the condition again.
