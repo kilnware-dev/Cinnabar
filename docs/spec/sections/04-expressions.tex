@@ -368,8 +368,8 @@ fn make_arg() -> A | unavailable_error;
 fn use_args() -> void | unavailable_error {
     A x = A();
     consume($x, make_arg() ?? {
-        case A foo: { yield foo; }
-        case unavailable_error error: { return error; }
+        case A foo: yield foo;
+        case unavailable_error error: return error;
     }, later());
     return;
 }
@@ -459,10 +459,10 @@ Already typed integer and floating-point values do not implicitly convert to a d
 \subsection{Logical and Bitwise Operators}
 
 \provision\label{prov:no-implicit-bool}
-No implicit conversion between \code{bool} and any other value type is permitted, including through a user-defined conversion. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A class may provide a conversion function to \code{bool}, usable by an explicit cast such as \code{(bool)value} but never by an implicit conversion.
+Built-in conversions between \code{bool} and other value types require an explicit cast. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A conversion function declared with \code{implicit} may supply conversion to \code{bool} under the ordinary user-defined conversion rules.
 
 \provision\label{prov:boolean-logic}
-The logical operators \code{!}, \code{&&}, and \code{||} require operands of type \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition shall have type \code{bool}.
+The logical operators \code{!}, \code{&&}, and \code{||} implicitly convert their operands to \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition is implicitly converted to \code{bool}.
 
 \provision\label{prov:integer-bitwise-types}
 The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer operands of the same semantic type after contextual literal typing, as for integer arithmetic, and operate on the corresponding bits of their operands. The result has that type. The unary operator \code{~} complements every bit of its integer operand and produces that operand's type. Unscoped enumeration operands participate through their implicit enumeration-to-integer conversions; scoped enumeration operands do not participate in built-in bitwise operations. No resulting integer operand is promoted or implicitly converted to another integer type.
@@ -518,7 +518,7 @@ A same-type character mask or shift count may be obtained by an explicit convers
 \subsection{Enumeration Conversions}
 
 \provision\label{prov:enumeration-conversions}
-An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Neither scoped nor unscoped enumerations implicitly convert to Boolean values. Integer-to-enumeration conversion requires an explicit conversion.
+An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Built-in enumeration-to-Boolean conversion is explicit. Integer-to-enumeration conversion requires an explicit conversion.
 
 
 \subsection{Pointer Differences}\label{sec:pointer-differences}
@@ -536,7 +536,7 @@ If the operands are neither both null nor positions in the same array of the req
 \subsection{Pointer Conversions}\label{sec:pointer-conversions}
 
 \provision\label{prov:null-pointer-literal}
-The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. Explicit conversion to \code{bool} yields \code{false}. No implicit conversion to \code{bool} is permitted.
+The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. An explicit built-in conversion to \code{bool} yields \code{false}.
 
 
 \provision\label{prov:pointer-cast-qualification}
@@ -562,7 +562,7 @@ Integer operands of built-in arithmetic, comparison, and bitwise operators shall
 
 A constructor marked \code{implicit} may provide a user-defined conversion from an expression of another type to its class type when it is viable with that expression as its single supplied argument. Matching that expression to the constructor parameter shall use only permitted standard conversions; the constructor itself is the one user-defined conversion in the sequence. Selection is static; no dynamic type check or dispatch selects a conversion function or constructor. Conversion functions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}.
 
-An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. The prohibition on implicit conversions to or from \code{bool} applies even to a conversion function or constructor marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
+An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision\label{prov:call-candidate-viability}
 For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}.
