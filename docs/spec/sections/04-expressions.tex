@@ -477,7 +477,34 @@ A literal-only shift instead operates on unbounded mathematical integers, withou
 A built-in compound assignment applies its corresponding binary operator, including that operator's operand-type requirements. In particular, integer arithmetic and binary bitwise compound assignments do not implicitly convert unlike integer operands to a common type; the integer result already has the left operand's type. For other operations, the result is converted to the left operand's type before storing it. The left designation is evaluated only once.
 
 \provision\label{prov:integer-inc-dec}
-Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable integer object designation. The designation is evaluated once. Increment adds one and decrement subtracts one using the operand's own integer type and its ordinary overflow rules. Prefix designates the updated object; postfix produces its previous value. These operations do not introduce integer promotions. User-defined overload syntax and behavior for these operators remain open.
+Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable integer object designation. The designation is evaluated once. Increment adds one and decrement subtracts one using the operand's own integer type and its ordinary overflow rules. Prefix designates the updated object; postfix produces its previous value. These operations do not introduce integer promotions.
+
+\provision\label{prov:overloaded-inc-dec}
+A unary overload declared with \code{fn operator++} or \texttt{fn operator-\kern0pt-} defines the corresponding prefix operation. The postfix operation is derived from the same overload and is instantiated only when the operand type has an available copy constructor. The postfix expression has the operand's object type as its result type.
+
+\provision
+The operand designation is evaluated once. The result object of a postfix expression is directly copy-constructed from the designated object before the corresponding prefix operation is invoked on that original designation. Postfix notation constitutes explicit construction for copy-constructor selection. The prefix operation's ordinary result is discarded, and the constructed copy is the result of the postfix expression. Failure of copy construction prevents the prefix operation; failure of the prefix operation triggers ordinary cleanup of the constructed copy and propagates the failure. Prefix overload selection does not require the operand to be copyable.
+
+\begin{example}
+\begin{cbcode}
+class A {
+    mut i32 value;
+
+  public:
+    default fn A(A& source);
+
+    fn operator++(mut this) -> A& {
+        value += 1;
+        return this;
+    }
+}
+
+mut A a;
+A previous = a++;
+++a;
+\end{cbcode}
+The postfix expression directly constructs the previous value of \code{a}, then invokes its prefix increment. The final statement invokes the prefix overload alone.
+\end{example}
 
 \subsection{Character Arithmetic}\label{sec:character-arithmetic}
 
