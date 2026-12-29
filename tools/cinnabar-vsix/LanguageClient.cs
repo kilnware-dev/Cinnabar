@@ -61,17 +61,30 @@ namespace Cinnabar.Tools
                 throw new FileNotFoundException("crucible.exe was not found on PATH. Restart Visual Studio after updating PATH.");
             }
         }
-        public object CustomMessageTarget { get; } = new SemanticNotifications();
+        // VS registers this object before starting its JsonRpc reader. Each
+        // activation gets a distinct target; callbacks from a retired session
+        // cannot adopt the next connection or overwrite its launch selection.
+        private SemanticNotifications notifications = new SemanticNotifications();
+        public object CustomMessageTarget => Volatile.Read(ref notifications);
         public object MiddleLayer => null;
         public Task AttachForCustomMessageAsync(JsonRpc connection)
         {
-            ((SemanticNotifications)CustomMessageTarget).ResetBuildReports();
+            var target = Volatile.Read(ref notifications);
+            var stream = Volatile.Read(ref pipe);
+            // VS has already called StartListening when it hands us its RPC.
+            // Adding a target now throws by default and aborts initialization.
+            target.Bind(connection);
             rpc = connection;
-            connection.AddLocalRpcTarget(new ConfigurationNotifications(connection));
-            connection.Disconnected += (_, __) =>
+            connection.Disconnected += (_, args) =>
             {
+                target.Retire();
                 BuildCommands.Disconnect(connection);
-                if (ReferenceEquals(rpc, connection)) Dispose();
+                Log("Crucible editor transport disconnected: " + args.Reason + ": " + args.Description);
+                if (Interlocked.CompareExchange(ref rpc, null, connection) != connection) return;
+                Interlocked.CompareExchange(ref editorRpc, null, connection);
+                if (ReferenceEquals(Volatile.Read(ref notifications), target)) SemanticNotifications.Reset();
+                if (Interlocked.CompareExchange(ref pipe, null, stream) == stream && stream != null)
+                    _ = WorkspaceSession.ReleaseEditorAsync(stream);
             };
             return Task.CompletedTask;
         }
@@ -226,6 +239,8 @@ namespace Cinnabar.Tools
                 await WorkspaceSession.ReleaseEditorAsync(connection);
                 cancellationToken.ThrowIfCancellationRequested();
             }
+            var previous = Interlocked.Exchange(ref notifications, new SemanticNotifications());
+            previous.Retire();
             pipe = connection;
             return new Connection(connection, connection);
         }
@@ -263,6 +278,7 @@ namespace Cinnabar.Tools
 
         public void Dispose()
         {
+            Volatile.Read(ref notifications).Retire();
             var connection = Interlocked.Exchange(ref rpc, null);
             if (connection != null)
             {

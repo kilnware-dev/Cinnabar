@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><PackageReference Include="StreamJsonRpc" Version="2.22.11"/><Compile Include="../../LaunchMetadata.cs" Link="LaunchMetadata.cs"/></ItemGroup>
+</Project>

@@ -256,10 +256,13 @@ namespace Cinnabar.Tools
             JsonRpc rpc = null;
             try
             {
-                rpc = new JsonRpc(pipe, pipe, new SemanticNotifications());
+                var target = new SemanticNotifications();
+                rpc = new JsonRpc(pipe, pipe, target);
+                target.Bind(rpc);
                 commandRpc = rpc;
                 rpc.Disconnected += (_, __) =>
                 {
+                    target.Retire();
                     if (Interlocked.CompareExchange(ref commandRpc, null, rpc) == rpc)
                         pipe.Dispose();
                     BuildCommands.Disconnect(rpc);

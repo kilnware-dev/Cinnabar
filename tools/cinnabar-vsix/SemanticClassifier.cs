@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
@@ -58,6 +59,7 @@ namespace Cinnabar.Tools
         [JsonRpcMethod("cinnabar/semanticTokens", UseSingleObjectParameterDeserialization = true)]
         public async Task ReceiveTokensAsync(JObject message)
         {
+            if (ActiveConnection == null) return;
             if (!Uri.TryCreate(message.Value<string>("uri"), UriKind.Absolute, out var uri) || !uri.IsFile) return;
             string path = uri.LocalPath;
             bool closed = message.Value<bool?>("closed") == true;
@@ -76,6 +78,7 @@ namespace Cinnabar.Tools
                 if (packet.Fingerprint == null || packet.Legend == null || packet.Data == null || packet.Data.Length % 5 != 0) return;
             }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (ActiveConnection == null) return;
             if (closed) packets.TryRemove(path, out _);
             else
             {
@@ -92,12 +95,34 @@ namespace Cinnabar.Tools
 
         }
 
+        // The target belongs to exactly one RPC. VS itself registers all
+        // attributed methods before starting to listen. Bind only the identity
+        // after attachment; do not mutate the running RPC configuration.
+        private JsonRpc connection;
+        private int retired;
+        internal void Bind(JsonRpc source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            var previous = Interlocked.CompareExchange(ref connection, source, null);
+            if (previous != null && !ReferenceEquals(previous, source))
+                throw new InvalidOperationException("Notification target already belongs to another connection.");
+        }
+        internal void Retire() => Interlocked.Exchange(ref retired, 1);
+        private JsonRpc ActiveConnection => Volatile.Read(ref retired) == 0 ? Volatile.Read(ref connection) : null;
+
+        [JsonRpcMethod("cinnabar/configurationsChanged", UseSingleObjectParameterDeserialization = true)]
+        public void ReceiveConfigurations(JObject message)
+        {
+            var source = ActiveConnection;
+            if (source != null) BuildCommands.SetConfigurations(source, message);
+        }
+
         private string lastBuildOutput;
         private long lastBuildSequence;
-        internal void ResetBuildReports() { lastBuildSequence = 0; lastBuildOutput = null; }
         [JsonRpcMethod("cinnabar/buildDiagnostics", UseSingleObjectParameterDeserialization = true)]
         public async Task ReceiveBuildDiagnosticsAsync(JObject message)
         {
+            if (ActiveConnection == null) return;
             var combined = new JArray();
             foreach (var target in message["targets"] as JArray ?? new JArray())
             {
@@ -118,6 +143,7 @@ namespace Cinnabar.Tools
                 catch (Exception ex) { CrucibleOutput.Write("Invalid build diagnostics: " + ex.Message); }
             }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (ActiveConnection == null) return;
             var sequence = message.Value<long?>("sequence") ?? 0;
             if (sequence != 0 && sequence <= lastBuildSequence) return;
             lastBuildSequence = sequence;
@@ -136,6 +162,7 @@ namespace Cinnabar.Tools
         [JsonRpcMethod("cinnabar/saveBuild", UseSingleObjectParameterDeserialization = true)]
         public void ReceiveSaveBuild(JObject message)
         {
+            if (ActiveConnection == null) return;
             var target = message.Value<string>("target");
             var status = message.Value<string>("message");
             var prefix = string.IsNullOrEmpty(target) ? "Save build" : "Save build [" + target + "]";
@@ -147,6 +174,7 @@ namespace Cinnabar.Tools
         [JsonRpcMethod("cinnabar/log", UseSingleObjectParameterDeserialization = true)]
         public async Task ReceiveLogAsync(JObject message)
         {
+            if (ActiveConnection == null) return;
             var text = message.Value<string>("message");
             var diagnostics = message.Value<string>("diagnostics");
             CrucibleOutput.Write(text);

@@ -115,7 +115,11 @@ namespace Cinnabar.Tools
                     catch (COMException) { return false; }
                 },
                 () => BuildCommands.IsReady,
-                () => _ = JoinableTaskFactory.RunAsync(() => BuildCommands.ExecuteAsync("debug")));
+                () =>
+                {
+                    var routeTimestamp = Stopwatch.GetTimestamp();
+                    _ = JoinableTaskFactory.RunAsync(() => BuildCommands.ExecuteAsync("debug", routeTimestamp));
+                });
             ErrorHandler.ThrowOnFailure(debugCommandService.RegisterPriorityCommandTarget(0, debugRoute,
                 out debugCommandCookie));
             debugCommandRegistered = true;
@@ -234,15 +238,6 @@ namespace Cinnabar.Tools
         }
     }
 
-    internal sealed class ConfigurationNotifications
-    {
-        private readonly JsonRpc connection;
-        internal ConfigurationNotifications(JsonRpc connection) => this.connection = connection;
-
-        [JsonRpcMethod("cinnabar/configurationsChanged", UseSingleObjectParameterDeserialization = true)]
-        public void ReceiveConfigurations(JObject message) => BuildCommands.SetConfigurations(connection, message);
-    }
-
     internal static class BuildCommands
     {
         private static readonly ConfigurationState<JsonRpc> configurationState = new ConfigurationState<JsonRpc>();
@@ -310,8 +305,10 @@ namespace Cinnabar.Tools
             finally { busy.Release(); }
         }
 
-        internal static async Task ExecuteAsync(string action)
+        internal static async Task ExecuteAsync(string action, long routeTimestamp = 0)
         {
+            if (routeTimestamp == 0) routeTimestamp = Stopwatch.GetTimestamp();
+            Func<double> elapsed = () => (Stopwatch.GetTimestamp() - routeTimestamp) * 1000.0 / Stopwatch.Frequency;
             if (!await busy.WaitAsync(0)) { CrucibleOutput.Write("Another Cinnabar command is running."); return; }
             JsonRpc rpc = null;
             try
@@ -395,13 +392,17 @@ namespace Cinnabar.Tools
                     if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) directory = Path.GetDirectoryName(executable);
                 }
                 lookup.Stop();
-                CrucibleOutput.Write("Artifact lookup: " + lookup.ElapsedMilliseconds + " ms.");
+                CrucibleOutput.Write("Artifact lookup (" + (selection.Launch.Present ? "cached metadata" : "legacy RPC") + "): " +
+                    lookup.Elapsed.TotalMilliseconds.ToString("F1") + " ms; command to resolved path: " + elapsed().ToString("F1") + " ms.");
                 if (!configurationState.Matches(rpc, selection)) return;
                 if (action == "run")
                 {
                     // Reuse Crucible's existing console wrapper (keeps the window open on exit).
+                    var launch = Stopwatch.StartNew();
                     WorkspaceSession.StartConsole(LanguageClient.TrustedExecutable,
                         "--console-child \"" + executable + "\" " + arguments, directory)?.Dispose();
+                    CrucibleOutput.Write("Console process creation returned: " + launch.Elapsed.TotalMilliseconds.ToString("F1") +
+                        " ms; command total: " + elapsed().ToString("F1") + " ms (not application startup).");
                     return;
                 }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
@@ -417,7 +418,11 @@ namespace Cinnabar.Tools
                     guidLaunchDebugEngine = VSConstants.DebugEnginesGuids.NativeOnly
                 };
                 // The SDK projects LaunchDebugTargets4 as void; COM failures throw.
-                debugger.LaunchDebugTargets4(1, new[] { target }, new VsDebugTargetProcessInfo[1]);
+                var debuggerLaunch = Stopwatch.StartNew();
+                var processInfo = new VsDebugTargetProcessInfo[1];
+                debugger.LaunchDebugTargets4(1, new[] { target }, processInfo);
+                CrucibleOutput.Write("Native debugger LaunchDebugTargets4 returned: " + debuggerLaunch.Elapsed.TotalMilliseconds.ToString("F1") +
+                    " ms; F5/Debug command total: " + elapsed().ToString("F1") + " ms (not first application frame).");
             }
             catch (Exception ex)
             {
