@@ -20,12 +20,16 @@
 \definecolor{Paper}{HTML}{F4F5F6}
 \definecolor{Rule}{HTML}{D6D9DD}
 \definecolor{CodeInk}{HTML}{263238}
+\definecolor{GrammarTerminal}{HTML}{176B68}
+\definecolor{GrammarRule}{HTML}{A9BDC1}
 
 \setbinding{0mm}
 \setlrmarginsandblock{29mm}{29mm}{*}
 \setulmarginsandblock{25mm}{25mm}{*}
 \checkandfixthelayout
 \setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{4em}
+\tolerance=2000
 \setlength{\parskip}{0.8em plus 0.15em minus 0.05em}
 \OnehalfSpacing
 \setsecnumdepth{subsubsection}
@@ -82,7 +86,24 @@
   upquote=true
 }
 \lstnewenvironment{cbcode}{\lstset{style=cinnabarcode}}{}
-\lstnewenvironment{grammarcode}{\lstset{style=cinnabarcode,basicstyle=\footnotesize\ttfamily\color{CodeInk}}}{}
+\lstdefinestyle{cinnabargrammar}{
+  style=cinnabarcode,
+  basicstyle=\footnotesize\ttfamily\color{CodeInk},
+  backgroundcolor=\color{white},
+  frame=l,
+  rulecolor=\color{GrammarRule},
+  framerule=1pt,
+  framesep=7pt,
+  xleftmargin=.7em,
+  xrightmargin=.25em,
+  breakautoindent=true,
+  breakindent=1.5em,
+  morestring=[b]",
+  stringstyle=\color{GrammarTerminal}\bfseries,
+  morecomment=[s]{(*}{*)},
+  commentstyle=\color{MutedInk}\itshape
+}
+\lstnewenvironment{grammarcode}{\lstset{style=cinnabargrammar}}{}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
 \newcounter{provision}[subsubsection]
@@ -108,7 +129,7 @@
 \newcounter{example}[subsection]
 \newenvironment{example}[1][]{%
   \refstepcounter{example}%
-  \begin{tcolorbox}[breakable,colback=Paper,colframe=Rule,boxrule=.45pt,
+  \begin{tcolorbox}[colback=Paper,colframe=Rule,boxrule=.45pt,
     arc=1.5mm,left=2mm,right=2mm,top=2mm,bottom=2mm,
     before skip=1.2\baselineskip,after skip=1.0\baselineskip,
     title={\small\bfseries\color{Ink}Example \theexample},fonttitle=\small,#1]

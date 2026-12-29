@@ -21,10 +21,6 @@ A value is an abstract member of the set of values of a type. An object represen
 \provision
 A temporary value is a value produced by evaluation without an identity designating an object that represents the result. If evaluation constructs an object to represent that value, the object has its own lifetime and storage duration.
 
-\begin{openitem}
-The contexts that materialize an object for a temporary value remain to be specified. The lifetime of an object materialized as a temporary is governed by \S\ref{sec:full-expressions}.
-\end{openitem}
-
 
 \subsection{Identity}
 
@@ -49,7 +45,7 @@ A reference is a designation produced or held by an entity of reference type (\S
 \subsection{Temporary Reference}
 
 \provision
-A temporary reference is a reference of temporary reference type. It bears destruction responsibility throughout its lifetime (\S\ref{sec:destruction-responsibility}) for its designated object. Its lifetime and the effect of ending that lifetime are specified in \S\ref{sec:temporary-reference-lifetime}.
+A temporary reference is a reference to a temporary object. It bears destruction responsibility throughout its lifetime (\S\ref{sec:destruction-responsibility}) for its designated object. Its lifetime and the effect of ending that lifetime are specified in \S\ref{sec:temporary-reference-lifetime}.
 
 
 \subsection{Region of Storage}
@@ -72,7 +68,7 @@ Storage duration is the period for which a region of storage remains available. 
 \subsection{Target}
 
 \provision
-A target is a compilation and artifact-production boundary with one selected artifact kind. It comprises registered Cinnabar source files and other inputs used to produce the artifact. Its registered Cinnabar source files form one translation unit, while each file and module retains its own symbol context. Registration and visibility are governed by \S\ref{sec:source-files-and-modules}; target configuration and variants are governed by \S\ref{sec:project-specification}.
+A target is a compilation and artifact-production boundary with one selected artifact kind. It comprises registered Cinnabar source files and other inputs used to produce the artifact. Each registered source file and module retains its own symbol context within the target. Registration and visibility are governed by \S\ref{sec:source-files-and-modules}; target configuration and variants are governed by \S\ref{sec:project-specification}.
 
 \subsection{Build Variant}
 
@@ -82,7 +78,6 @@ A build variant is a target together with its resolved platform, profile, and ap
 
 \provision
 A constructor failure is a typed returned outcome of a constructor, produced by a \code{raise} statement or propagated from another operation. Its payload type belongs to the constructor’s effective failure interface, and it carries a value of that type. Failure outcomes are values returned by operations, not exceptions. Selection and handling are specified in \S\ref{sec:raise-statements} and \S\ref{sec:constructor-failures}.
-
 
 
 \section{General Principles}\label{sec:general-principles}

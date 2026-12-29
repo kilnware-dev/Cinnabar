@@ -1,0 +1,268 @@
+% Non-normative issue register retained from the working draft.
+
+\section*{01 scope and references}
+
+\subsection*{Scope}
+The specification of the standard library is incomplete.
+
+\section*{02 terms and principles}
+
+\subsection*{Temporary Value}
+The contexts that materialize an object for a temporary value remain to be specified. The lifetime of an object materialized as a temporary is governed by \S\ref{sec:full-expressions}.
+
+\section*{03 basics}
+
+\subsection*{Comments and Literal Tokens}
+Whether decimal integer literals with additional leading zeroes are permitted or ill-formed, and whether uppercase binary and hexadecimal radix prefixes are accepted, remain open. Neither possibility changes the requirement for the \code{0o} prefix on octal integer literals. The grammar specifies the approved forms, without resolving those alternatives.
+
+\subsection*{Comments and Literal Tokens}
+The source encoding, decoding of malformed source and malformed Unicode in literals, exact mapping from literal prefixes to \code{char}, \code{wchar} and \code{dchar}, treatment of a character requiring more than one code unit, and the remaining type and value-selection rules for literals remain to be specified. The character primitive encodings themselves are specified in \S\ref{sec:primitive-types}.
+
+\subsection*{Comments and Literal Tokens}
+The identifier character set, comment nesting and line-terminator policy, literal prefix set, raw-string delimiter restrictions, escape repertoire, multiline-string behavior, separators, suffix policy, and token-boundary rules are draft lexical choices pending confirmation. This item does not reopen the reserved status of \code{friend} and \code{nullptr}, the mandatory \code{0o} prefix for octal integer literals, or the single-hash spelling of introspection intrinsics and diagnostic directives.
+
+\subsection*{Attributes}
+The full key/value expression and compile-time object syntax, remaining detailed declaration grammar, treatment of nil and NaN keys, and metadata lifetime and mutability remain to be specified. This item does not reopen the leading attribute notation, attachment to semantic identity, duplicate-key rule, reference-based representation, or agreed key comparison rules.
+
+\subsection*{Definitions}
+The remaining rules for matching declarations, including generic declarations, remain to be specified.
+
+\subsection*{Source Files, Modules, and Imports}
+The source-registration and import grammar beyond the productions above, including the diagnostic for duplicate registration and the syntax and identity of library names, remains to be specified. Path resolution for generated outputs that do not yet exist remains to be specified. The complete set and grammar of exportable declaration forms, file-private declarations, selective imports, aliases, and diagnostics for collisions among imported declarations remain open. The standard library's module set and aggregate re-exports remain open. The identity and registration rules for importing one file into multiple distinct namespace contexts remain open.
+
+\subsection*{Projects and Foreign Frontends}
+Project configuration keys for frontend mappings, frontend identity and installation, interface-artifact representation, precompiled and live-target resolution, foreign semantic queries, and linkage remain to be specified. For supported interoperability mechanisms, detailed cross-language type, lifetime, and exception rules remain open.
+
+\subsection*{Source-Declared Build Inputs}
+The complete grammar and project mapping for generation actions, lifecycle actions, and installation declarations remain open. Generated-path resolution before the output exists, tool identity and fingerprinting, environment inputs, sandboxing, and failure cleanup remain to be specified.
+
+\subsection*{Block Scope}
+The scopes of function parameters and the detailed rules for local type identity in template instantiations and specializations remain to be specified.
+
+\subsection*{Storage}
+Program and thread storage duration are specified in \S\ref{sec:program-storage}. The complete taxonomy of other storage-duration categories and their storage-availability rules remains to be specified. The eight-bit byte and byte-addressed memory model stated above applies to the specified target model.
+
+\subsection*{Construction}
+A proposed explicit primitive construction operation would establish an object's lifetime and occupancy without initializing its representation, rather than merely reserving raw storage. Reading the uninitialized value would be prohibited until a valid representation is established. The proposed spelling uses a special construction argument, for example \code{i32 value = void;} or \code{i32(void)}, distinct from initialized forms \code{i32()} and \code{i32(42)}. This proposal is not an approved grammar production or a value of type \code{void}. How the argument participates in construction syntax, eligibility of primitive types and user-defined constructors, propagation to arrays, and subsequent writes that establish a valid representation remain open. Ordinary default construction remains initialized as specified above; no additional keyword or uninitialized default construction is introduced.
+
+\subsection*{Construction}
+The remaining constructor selection, conversion ranking, and initialization rules remain to be specified beyond the rules given here and in \S\ref{sec:declarations} and \S\ref{sec:conversions}.
+
+\subsection*{Construction from Temporary References}
+The selection of multiple constrained move constructors and the move behavior of explicitly managed untagged-union members remain to be specified. The requirements for a type to support member relocation are specified in \S\ref{sec:relocation-expressions}; no general relocatability classification for other move-construction contexts is established here.
+
+\subsection*{Lifetime and Access}
+The permitted accesses to an object during its own construction or destruction remain to be specified.
+
+\subsection*{Destruction Responsibility}
+The remaining categories of variables that schedule automatic destruction remain to be specified.
+
+\subsection*{Size}
+Whether empty-subobject optimization is mandatory in particular circumstances, the address uniqueness requirements for empty objects and same-type empty subobjects, and the detailed address, alignment, pointer arithmetic, layout, and concurrency consequences of zero-size objects remain to be specified.
+
+\subsection*{Object Alignment}
+The syntax for requesting stricter alignment, the cases in which layout can impose different requirements on complete objects and subobjects of the same type, and detailed alignment and address relationships for zero-size objects remain to be specified.
+
+\subsection*{Overlapping Storage and Reuse}
+The effects of release of underlying storage on evaluating stored pointer values, as distinct from the ending of an object's lifetime while storage remains available, and additional operations on lifetime-invalidated pointer values (including pointer arithmetic), remain to be specified.
+
+\subsection*{Storage Provision}
+Whether arrays of any other element types may provide storage remains to be specified.
+
+\subsection*{Primitive Types}
+Padding for implementation-defined integer types, treatment of invalid Boolean representations, floating-point operation and rounding rules, and literal encoding details and malformed Unicode handling in literals and text operations remain to be specified.
+
+\subsection*{Untagged Unions}
+The syntax for explicit destruction of a union member, whether a member may remain within its lifetime after the enclosing union’s lifetime ends, and the lifetime and occupancy state of a union member whose construction completes before the enclosing union’s construction fails remain to be specified. Any required explicit cleanup and storage-reuse conditions for such a member also remain to be specified.
+
+\subsection*{Tagged Unions}
+The representation of the tag, the form of associated data, and the operations that establish or change the active alternative remain to be specified.
+
+\subsection*{Enumerations}
+Additional forms of integer constant expression and detailed enumerator lookup and collision rules remain to be specified. Enumeration conversions are specified in the expression rules.
+
+\subsection*{Type Specifiers}
+The remaining lookup rules, permissible operand types of type constructors, and the representation and operations of pointer and reference types also remain to be specified.
+
+\subsection*{Type Specifiers}
+Function references, variadic function types, and the remaining syntax for foreign ABI definitions remain to be specified.
+
+\subsection*{Type Specifiers}
+Additional composed qualifier forms, including the disambiguation of parameter access markers from type qualifiers in nested pointer and reference declarators, remain to be specified.
+
+\section*{04 expressions}
+
+\subsection*{Expression Grammar}
+The operators listed in the grammar and precedence table are syntactically recognized. Only details not already specified remain open, including operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking for assignment operators, member-pointer operators, additional reflection operations, three-way comparison, comma, conditional expressions, and user-defined prefix/postfix increment and decrement. The specified arithmetic, logical-operator, conversion, and dispatch rules are not reopened by this item.
+
+\subsection*{Literal-Prefix Expressions}
+General compile-time function invocation, execution-phase qualifiers and effects, arbitrary meta helper calls, filesystem or other compile-time I/O, broader reflection and generated-expression forms, and custom suffixes are not specified by this subset.
+
+\subsection*{Full Expressions and Temporaries}
+The contexts that materialize temporary objects, and expression-specific boundaries beyond those stated here, remain to be specified.
+
+\subsection*{Function Calls}
+Sequencing of expression forms other than function-call receivers and arguments, and the already specified new-expression, remains to be specified.
+
+\subsection*{Initializer-list Arguments}
+Additional initializer-list overload ranking and deduction rules, the representation of the list value, nested braced-list conversions, indexing and other access operations, and any extra diagnostics for an initializer-list value or designation escaping its backing lifetime remain to be specified. This item does not specify implicit nested aggregate construction; a class-valued element may be explicitly constructed using ordinary construction syntax.
+
+\subsection*{Integer Arithmetic}
+Remaining details of integer arithmetic, including division and remainder edge cases not specified above and the set of additional operations covered, remain open. Detailed floating-point evaluation precision, rounding modes, and the remaining details of explicit numeric conversions remain to be specified. The remaining arithmetic and comparison rules shall not introduce implicit numeric promotions or common-type conversions or change the established same-type arithmetic, signed overflow, or unsigned wrapping rules.
+
+\subsection*{Character Arithmetic}
+Mixed-width character operations, mixed-character-type operations and character/integer operand combinations beyond the established shift and contextual rules remain to be specified. Whether a typed integer mask or arithmetic operand may be used directly is not settled by these provisions. The contextual integer-literal rules do not by themselves establish character context for a literal mask or count. No common promotion hierarchy is implied.
+
+\subsection*{Pointer Differences}
+The remaining pointer conversion and arithmetic rules remain to be specified.
+
+\subsection*{Pointer Conversions}
+The spelling of the null pointer literal type when named in a type specifier, its representation, and conversion and comparison details not specified above remain to be specified. Its interaction with pointer-to-member types remains open with those types.
+
+\subsection*{Pointer Conversions}
+The remaining qualification and pointer-conversion rules, including the result of explicitly converting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned, remain to be specified. This item does not reopen cast syntax, the pointer-conversion rules above, or the derived-to-base conversions specified in \S\ref{sec:declarations}. The readonly-removal intrinsic syntax and any additional bit-reinterpretation operation and semantics remain unspecified.
+
+\subsection*{Conversions and Overload Resolution}
+The remaining conversion rules applied after deduction, permitted numeric conversion rankings and details of explicit numeric conversions, conversion-function semantics, constructor conversion candidate ordering not resolved by the specified conversion ranks, and reference-binding rankings remain to be specified. This item does not reopen cast syntax, the distinction between casting and construction or the prohibition on implicit integer arithmetic promotions or conversions, or implicit conversions to or from Boolean types.
+
+\subsection*{Relocation Expressions}
+The materialization rules for value operands remain to be specified.
+
+\subsection*{Abbreviated Form}
+Only an alternative of the same type is propagated by the rule stated here. Conversion of a propagated alternative is not implicit; any conversion rules that preserve its typed identity remain to be specified.
+
+\subsection*{Compound Form}
+Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
+
+\subsection*{Handling Raised Failures}
+Abbreviated dispatch for raised failures remains to be specified.
+
+\section*{05 declarations and statements}
+
+\subsection*{Declarators}
+Function-type declarators, the full namespace declaration grammar, qualified constructor, destructor, and operator definitions remain to be specified.
+
+\subsection*{Program and Thread Storage Duration}
+The precise initialization timing of global, namespace-scope, and shared class thread-local variables relative to thread startup and first access remains to be specified. The detailed handling of failures escaping namespace-scope or shared class thread-local initialization remains to be specified.
+
+\subsection*{Intrinsic Bindings}
+The exact mechanism by which compiler-provided intrinsic templates select their supported specializations remains open. Ordinary template deduction cannot imply that an arbitrary substitution is compiler-supported.
+
+\subsection*{Qualified Function Definitions}
+The remaining detailed conversion rules for parenthesized, list, and copy initialization remain to be specified, including unresolved constructor selection for braced-list arguments (\S\ref{sec:initializer-list-arguments}).
+
+\subsection*{Type Declarations}
+Additional lookup rules for such friends, and the interaction of friendship with templates and additional declaration forms, remain to be specified.
+
+\subsection*{Type Declarations}
+Additional union body forms and operations, beyond the established grammar and rules, remain to be specified. Enumeration bodies and forward declarations use the grammar above.
+
+\subsection*{Type Declarations}
+The remaining syntax and lookup rules for named member scopes remain to be specified, including scope-name and member-name conflicts, access-space selection and qualifier placement, how lookup carries an object receiver through a scope qualifier, and how constructor member initializers and member-relocation paths designate the final data member. A named member scope, if supported, has no object identity, storage, alignment, or lifetime and acts only as a lookup qualifier. Named member scopes are independent of public/private identifier collisions.
+
+\subsection*{Type Declarations}
+The effect of access labels on constructor selection, destructor access, and operator-notation candidate formation remains to be specified. The access-qualified expression forms specified here apply only to identifier-named data members and member functions.
+
+\subsection*{Nested Types}
+Additional forms of qualified type declarations, dependent qualified class declarations, and access and redeclaration details not covered by the ordinary rules remain to be specified.
+
+\subsection*{Statement Grammar}
+The remaining conversion rules for case constants, including matching an unscoped enumeration selector and enumerators of unscoped enumeration types, remain to be specified.
+
+\subsection*{Return Statements}
+The remaining initialization and conversion rules for object and ordinary reference returns remain to be specified. In particular, any marker requirement for a value result and how mixed mutable and immutable paths affect result inference, including templates and dependent qualifiers, remain unresolved.
+
+\subsection*{Raise Statements}
+The representation of effective failure sets in interfaces imported from other targets remains to be specified.
+
+\section*{06 templates}
+
+\subsection*{Value Parameters}
+The remaining permitted types of value parameters, compile-time evaluation requirements, argument conversions, representation of read-only character-pointer template arguments, and remaining value-equivalence rules remain to be specified. In particular, how the contents and extent of a nonliteral character-pointer argument are determined, and its provenance requirements, remain open.
+
+\subsection*{Function Template Ordering}
+The full partial-ordering algorithm for other parameter patterns, packs, multiple parameters, and qualifiers, and the ordering relationship when conversion quality, pattern specificity, explicit constraint implication or non-template preference conflict, remain to be specified. Partial ordering does not replace the logical constraint implication and equivalence model below.
+
+\subsection*{Concept Declarations}
+Satisfying an operation requirement does not guarantee that a later ordinary expression call resolves to the same declaration. Additional operator and type requirement syntax remains to be specified.
+
+\subsection*{Construction Requirements}
+Requirements quantifying over an arbitrary set of constructor signatures, including exclusion of selected special constructors from such a set, remain to be specified.
+
+\subsection*{Constrained Declarations}
+The effects of constraints on non-function members, including their effects on class layout and name lookup, remain to be specified. The effect of an unsatisfied class or alias constraint in a dependent function signature remains to be specified. Whether a destructor declaration may have a requires clause remains to be specified.
+
+\subsection*{Constraint Ordering and Declaration Identity}
+The precise constraint normalization rules and the corresponding-parameter mapping for declaration identity remain to be specified. The declaration-identity rules for constrained class templates, type aliases, and non-function members remain open.
+
+\subsection*{Recursive Concept Evaluation}
+Remaining semantic equivalence rules for value template arguments, the detection and diagnosis of non-terminating template instantiation or concept evaluation, including chains whose arguments change indefinitely, and the permitted role of implementation resource limits remain to be specified.
+
+\subsection*{Compile-Time Evaluation}
+General meta sequences, additional reflection intrinsics beyond those specified above, value iteration, the standardized target declaration namespace, and disambiguation of overlapping constraint and expression forms remain to be specified.
+
+\subsection*{Attribute Introspection}
+The exact introspection intrinsic names, query syntax, search scope, visibility and access rules for introspection, and result representation remain to be specified.
+
+\subsection*{Generated Identifiers}
+The remaining detailed grammar placement and dependent lookup rules for generated identifiers, their representation, and scope interactions not covered by the ordinary declaration and lookup rules remain to be specified.
+
+\subsection*{Instantiation Completion}
+General value-template-parameter deduction beyond the supported patterns, deduction when a class template is named without a complete template argument list, matching through references and type qualifiers, arrays and nested dependent member-type names, and additional function parameter type patterns remain to be specified.
+
+\subsection*{Instantiation Completion}
+Variable-template declaration rules remain to be specified.
+
+\subsection*{Instantiation Completion}
+Disambiguation of explicit template argument lists from relational expressions remains to be specified. Arbitrary compile-time predicates and constraint expansion over packs remain open.
+
+\subsection*{Instantiation Completion}
+Constraint normalization and its interaction with template argument deduction; declaration identity for constrained non-function declarations; and the effects of constrained non-function members remain to be specified.
+
+\section*{07 project system}
+
+\subsection*{Executable Entry Point}
+Precise argument encoding, argument-vector storage duration and the additional restrictions on executable entry-point declarations and host startup remain to be specified.
+
+\subsection*{Generated Semantic Interfaces}
+Generator configuration syntax, executable invocation, dependency tracking, artifact placement, interface encoding and versioning, and diagnostic transport remain open.
+
+\subsection*{Tests, Installation, Workspaces, and Extensions}
+The version 1 configuration does not define project-level platform and profile declarations, target-specific platform/profile overrides, provider instances and bindings, frontend mappings, dependency feature constraints, workspaces, lockfile format, test entry selection, install components, or extension manifests. The compatibility and semantic ABI for foreign frontends and dependencies remain open. Project clients' executable authorization, provider credentials, and action sandbox policy require further specification.
+
+\section*{08 compiler interface}
+
+\subsection*{Compiler Interface Specification}
+The portable compiler-client transport, command syntax, operation schemas, artifact lifetime and installation interfaces remain to be specified. No particular wire encoding or process protocol is required by this draft.
+
+\subsection*{Local Warning Suppression}
+Whether a separate local warning-suppression directive should exist remains a design question. The directive name, grammar, placement, range of suppression, interaction with nested expressions and instantiations, warning-identifier catalogue, handling of unknown identifiers or error diagnostics, and its effects on program checking and generation remain undecided. If retained, it uses the established single-hash prefix. No particular suppression grammar or behavior is required by this draft.
+
+\section*{10 standard library}
+
+\subsection*{Formatted String Expressions}
+Additional value types and capture modes, formatting modifiers, arbitrary field expressions, and the complete formatter customization and representation protocol remain to be specified.
+
+\subsection*{Formatted Output}
+Additional formatter and format overloads, generalized customization and formatter protocol, and formatting modifiers remain to be specified.
+
+\subsection*{Command-Line Arguments}
+Additional flag value types and option forms, the exact mechanism for introspecting arbitrary parser return alternatives and expressing the corresponding concept requirements, the remaining general positional parsing protocol and extension interface, and additional command facilities remain to be specified.
+
+\subsection*{Span}
+Representations of spans whose elements are intrinsically non-mutable, construction from array references with deduced extent, and statically sized spans remain to be specified.
+
+\subsection*{Optional}
+Generalized emplacement uses ordinary constructor requirements and argument pack expansion. Dereference and assignment facilities, and the remaining generalized-emplacement failure contract remain to be established.
+
+\subsection*{Unique Ownership}
+General argument forwarding for the factory, additional ownership policies and associated factory overloads remain to be established. No universal heap-origin requirement follows from the ownership abstraction.
+
+\subsection*{Atomic Operations}
+Additional representations, lock-free guarantees on each target, timed and cancellable waits, and the final formal memory model remain to be specified.
+
+\subsection*{Integer Clocks}
+Additional duration units and conversion arithmetic, checked overflow policies, and timed synchronization integration remain to be specified.
+
+\subsection*{Cooperative Cancellation and Threads}
+The current callable construction forms always inject a stop token; general argument-pack storage and selection of callables without a token remain to be established. Additional native thread operation and callback failure-reporting contracts, and complete native integration verification remain outstanding.

@@ -15,12 +15,6 @@ A single authoritative graph would represent source analysis, foreign compilatio
 
 Interactive execution would select an already published successful product without triggering compilation. This is distinct from an operation that ensures artifact availability and may perform compilation. Explicit selection of an older successful generation, persistent subscriptions, cancellation, and a shared daemon transport are proposed extensions; their protocol schemas and lifetime rules remain undecided. The portable compiler-client binding remains open.
 
-The bootstrap may continue to use CMake for its C++ implementation while these facilities are developed. This does not imply that CMake is part of the Cinnabar project model.
-
-\subsection{C++ Interoperability}
-
-Full semantic interoperability with C++ is a project goal, not a normative requirement of the Cinnabar language. The intended approach uses a frontend with access to C++ semantic information.
-
 \section{Proposed Additions}\label{sec:proposed-additions}
 
 \subsection{Compile-Time Number Literals}
