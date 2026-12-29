@@ -6,13 +6,31 @@ A compiler implementation provides project configuration, dependency resolution,
 \provision
 A compiler shall distinguish a successful artifact from a failed build and shall not publish an incomplete or incompatible artifact as a successful result. Diagnostics shall identify the relevant source location when one is available. The compiler shall make its supported target kinds, platforms and profiles available to its clients.
 
-\begin{openitem}
-The portable compiler-client transport, command syntax, operation schemas, artifact lifetime and installation interfaces remain to be specified. No particular wire encoding or process protocol is required by this draft.
-\end{openitem}
 
+\subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
-\subsection{Local Warning Suppression}\label{sec:warning-suppression}
+\provision
+An explicit check request shall validate the selected target and resolved build variant. Build requests produce artifacts, and execution requests launch an existing published artifact. Check requests alone invoke the test harness. When that variant enables testing, the operation shall discover test declarations from their attribute metadata in the registered target and invoke its test harness. Test declarations use the attribute key \code{"test"}; a callable harness declaration uses the key \code{"test_harness"}. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
 
-\begin{openitem}
-Whether a separate local warning-suppression directive should exist remains a design question. The directive name, grammar, placement, range of suppression, interaction with nested expressions and instantiations, warning-identifier catalogue, handling of unknown identifiers or error diagnostics, and its effects on program checking and generation remain undecided. If retained, it uses the established single-hash prefix. No particular suppression grammar or behavior is required by this draft.
-\end{openitem}
+\provision
+A test-enabled target shall provide one applicable harness for the requested check. The compiler shall resolve test declarations by semantic identity. A check request may select a subset of the available tests; the default selection includes all test declarations in the target. The selection identifies each test by its declaration identity and qualified name. An unknown requested test or ambiguous harness is a diagnostic.
+
+\provision
+The check entry calls the selected harness using the ordinary function-call rules, with one typed test descriptor argument for each selected declaration. A descriptor contains its qualified name and a callable designating the test function. The harness may declare a function parameter pack so that each argument retains the corresponding callable type and failure interface. The harness determines the test-call requirements, execution order, setup and cleanup, reporting, and success or failure of the run. The harness and tests are compiled in the selected target's configuration under the ordinary language rules. The check entry returns the harness status to the client; zero indicates success. A test invocation uses the target's artifact and, where needed, a transient launcher. An unhandled failure from the harness makes the check unsuccessful.
+
+\begin{example}
+\begin{cbcode}
+#["test"]
+fn a() -> void {
+}
+
+#["test_harness"]
+template<typename...test_t>
+fn check(test_t...tests) -> i32 {
+    // Execute the selected tests through the harness's own helper.
+    return run_all(tests...);
+}
+\end{cbcode}
+Assume the harness's ordinary \code{run_all} helper accepts the supplied test descriptors and reports their outcomes.
+A declaration attributed with \texttt{\#["test"]} is a test declaration. A declaration attributed with \texttt{\#["test\_harness"]} designates the check harness. A generic harness can accept the selected tests using an ordinary function parameter pack and invoke them through ordinary typed calls.
+\end{example}

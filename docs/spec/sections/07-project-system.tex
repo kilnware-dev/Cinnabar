@@ -6,7 +6,7 @@
 The project specification defines portable build-project configuration independently of Cinnabar source grammar. Each standardized project file is a single UTF-8 YAML 1.2.2 document using the Core Schema. A project file shall not use duplicate mapping keys, aliases, custom tags, or merge keys. Mapping keys in the standardized schema are strings. The project format revision is a quoted string of the form \code{YYYY.MM}; it identifies the project-format revision and is not project release metadata.
 
 \provision
-A version 1 root project file shall contain a \code{version} field whose value is the quoted string \code{2026.12} and a \code{compiler} field. A project shall define at least one target, either in the root file or in a registered subfolder. The value \code{2026.12} identifies this version 1 project-format revision; other values are unsupported. The \code{compiler} field is a path to the compiler executable, either absolute or relative to the project file. It is a path, not a shell command, and shall not contain command arguments. The selected executable provides the compiler operations described in \S\ref{sec:compiler-interface}. Selecting an executable in project configuration does not by itself authorize its execution; the project client applies its executable trust policy before launching it.
+A version 1 root project file shall contain a \code{version} field whose value is the quoted string \code{2026.12}. A project shall define at least one target, either in the root file or in a registered subfolder. The version identifies the project-format revision. The compiler selected by the invocation supplies the operations described in \S\ref{sec:compiler-interface}.
 
 \provision
 Each key in \code{targets} is a target identifier string and each value is a target mapping. A target mapping shall contain \code{type} and \code{entry}. The value of \code{type} shall be one of \code{executable}, \code{static}, \code{shared}, or \code{library-interface}. The value of \code{entry} is a path to the initial Cinnabar source file for that target. A target mapping may also contain \code{source-paths} and \code{library-paths}, each an ordered sequence of path strings. In version 1, all these paths are relative to the project file unless absolute. The entry source and files registered through its source directives determine the target's actual Cinnabar source membership and library dependencies.
@@ -20,7 +20,6 @@ Unknown keys in the standardized schema, duplicate mapping keys, invalid field t
 \begin{example}
 \begin{cbcode}
 version: "2026.12"
-compiler: "./tools/cinnabar"
 defaults:
   platform: host
   profile: development
@@ -39,7 +38,7 @@ targets:
 \subsection{Targets and Build Variants}
 
 \provision
-A target is a compilation and artifact-production boundary. It comprises registered Cinnabar source files and other inputs used to produce its artifact. The registered Cinnabar source files form one Cinnabar translation unit; import environments remain local to their respective file or module symbol contexts (\S\ref{sec:source-files-and-modules}). A build variant is a target combined with a resolved platform, profile, and applicable configuration. A source is registered at most once per target and build variant.
+A target is a compilation and artifact-production boundary. It comprises registered Cinnabar source files and other inputs used to produce its artifact. Import environments of registered Cinnabar source files remain local to their respective file or module symbol contexts (\S\ref{sec:source-files-and-modules}). A build variant is a target combined with a resolved platform, profile, and applicable configuration. A source is registered at most once per target and build variant.
 
 \provision
 The standardized target types initially include executables, static libraries, shared libraries, and semantic-interface-only libraries. A compiler shall report its supported target types and platform and profile identifiers through \S\ref{sec:compiler-interface}. Reporting a type and a platform separately does not imply support for every combination; an unsupported combination shall be diagnosed. Additional target kinds require a later project-format or protocol extension and are not selectable through version 1 configuration or protocol.
@@ -51,7 +50,7 @@ Unrelated targets do not implicitly inherit source files, import environments, d
 \subsection{Executable Entry Point}\label{sec:executable-entry-point}
 
 \provision\label{prov:executable-main-signature}
-A Cinnabar executable target shall define a global ordinary function named \code{main} with the semantic return type \code{i32} and exactly two ordinary parameters of semantic types \code{i32} and \code{char**}, respectively. It shall not declare a raised failure interface. Parameter identifiers are not part of this signature. A zero-parameter declaration is not a valid executable entry point.
+The complete linked program of a Cinnabar executable target shall provide one global ordinary function named \code{main} with the semantic return type \code{i32} and exactly two ordinary parameters of semantic types \code{i32} and \code{char**}, respectively. It shall not declare a raised failure interface. Parameter identifiers are not part of this signature. The definition may be supplied by a registered source file or linked input.
 
 \begin{example}
 \begin{cbcode}
@@ -64,9 +63,6 @@ fn main(i32 argc, char** argv) -> i32 {
 \provision
 The execution environment supplies the argument count and argument vector to the entry point. Returning zero indicates successful program termination; the mapping of other returned values to the host's termination status is subject to the target environment.
 
-\begin{openitem}
-Precise argument encoding, argument-vector storage duration and the additional restrictions on executable entry-point declarations and host startup remain to be specified.
-\end{openitem}
 
 \subsection{Manifest Extensions}\label{sec:manifest-extensions}
 
@@ -74,7 +70,7 @@ Precise argument encoding, argument-vector storage duration and the additional r
 A project file may contain a \code{subfolders} sequence of immediate child directory names. Each listed directory shall contain a \code{cinnabar.yaml} project file with an \code{extends} field naming the listing parent project file. The path in \code{extends} is relative to the declaring file unless absolute. Registration is explicit; unlisted directories are not discovered. Circular or repeated registrations, references outside the declared child directory and inconsistent parent relationships are configuration errors.
 
 \provision
-A child file extends the parent project rather than starting an independent build configuration. The root supplies the format revision, compiler and project-wide settings, including platform, profile, provider, frontend and output configuration when supported. A child may declare targets, its own default target, project metadata and further subfolders; it shall not redefine project-wide settings. The format revision may be omitted in a child. Paths in target declarations, including source and library search paths, remain relative to the file in which they are declared.
+A child file extends the parent project rather than starting an independent build configuration. The root supplies the format revision and project-wide settings, including platform, profile, provider, frontend and output configuration when supported. A child may declare targets, its own default target, project metadata and further subfolders; it shall not redefine project-wide settings. The format revision may be omitted in a child. Paths in target declarations, including source and library search paths, remain relative to the file in which they are declared.
 
 \provision
 A target's project identifier consists of the relative child-directory components followed by its local target name, separated by \code{::}. Root target identifiers remain unchanged. Identifiers of targets within a project shall be unique. For a native or semantic library target, the local target name remains its library identifier; such library identifiers shall be unique among the available project targets. An unqualified target reference searches the declaring manifest's target scope and then each ancestor scope. A qualified reference may select a nested target, with the same scope search. Artifact directories shall use filesystem path components rather than the literal separator.
@@ -86,7 +82,6 @@ Opening a root project makes the root and all recursively listed targets availab
 \begin{cbcode}
 # cinnabar.yaml
 version: "2026.12"
-compiler: crucible
 subfolders:
   - examples
 targets:
@@ -125,7 +120,7 @@ Dependency resolution shall respect locked compatible choices. Resolving newly d
 \subsection{Generated Semantic Interfaces}\label{sec:generated-semantic-interfaces}
 
 \provision\label{prov:generated-interface-import}
-Project configuration may associate external file types, identified by file extension, with executable semantic-interface generators. A quoted import of a file of such a type supplies the CBI produced for that file to the importing context. For example, \code{import "shader.rtsl";} and \code{import "api.h";} can expose declarations produced by their respective configured generators. The external file is not required to be registered as a Cinnabar source file and the import does not add it to the Cinnabar translation unit. Its exposed declarations follow the ordinary import, qualification, visibility and access rules. An extension does not by itself specify the semantics of its contents.
+Project configuration may associate external file types, identified by file extension, with semantic-interface generators. A quoted import supplies the CBI produced for the identified file to the importing context. Exposed declarations follow the ordinary import, qualification, visibility and access rules. The configured generator defines the semantics of its input.
 
 \provision\label{prov:generated-interface-contract}
 The generated interface may expose declaration identities, types, declarations, compile-time values and representation metadata, including declarations not written in the external file. Exposed sizes, alignments, member offsets and other layout information shall describe the representation agreed for the exposed declarations. Where an interface describes a corresponding compiled artifact, its declarations and metadata shall agree with that artifact. Importing an interface does not itself execute foreign code or establish native linkage.
@@ -133,9 +128,6 @@ The generated interface may expose declaration identities, types, declarations, 
 \provision\label{prov:generated-interface-failure}
 Failure to generate a required semantic interface, or an invalid generated interface, prevents successful compilation of the required import. A generator's diagnostic or execution failure is distinct from a diagnostic of the importing Cinnabar source.
 
-\begin{openitem}
-Generator configuration syntax, executable invocation, dependency tracking, artifact placement, interface encoding and versioning, and diagnostic transport remain open.
-\end{openitem}
 
 \subsection{Semantic Interfaces and Native Linkage}
 
@@ -175,14 +167,10 @@ The runtime and application register the std interface through their source dire
 Portable test and installation declarations remain to be specified. Implementations may support these operations through implementation-specific configuration.
 
 \provision
-A workspace may coordinate otherwise independent projects and live target dependencies. Workspace membership does not merge project translation units, target namespaces, source-search environments, or dependency bindings. Cross-project dependencies are resolved by the compiler and shall use compatible interfaces and artifacts or an explicitly supported interoperability mechanism.
+A workspace may coordinate otherwise independent projects and live target dependencies. Each target retains its namespace, source-search environment and dependency bindings within the workspace. Cross-project dependencies are resolved by the compiler and shall use compatible interfaces and artifacts or an explicitly supported interoperability mechanism.
 
 \provision
 Foreign frontends provide semantic integration under the selected compiler. Frontend mappings may select processing modes by file extension. A frontend determines how its source files are parsed, which declarations and semantic operations it exposes, and how definitions are lowered to artifacts. The compiler shall not assume that a foreign type supports Cinnabar construction, destruction, relocation, or ownership operations merely because its representation is known.
 
 \provision
 Dependency providers, compiler extensions, toolchains, profiles, workspaces, lockfile encodings, extension discovery, and cross-compiler artifact compatibility may extend the project system. Their interfaces and configuration schemas shall be specified before they are treated as portable project fields. Lockfiles shall not contain provider credentials or private authentication tokens. Ordinary compilation shall not silently upgrade existing locked dependencies.
-
-\begin{openitem}
-The version 1 configuration does not define project-level platform and profile declarations, target-specific platform/profile overrides, provider instances and bindings, frontend mappings, dependency feature constraints, workspaces, lockfile format, test entry selection, install components, or extension manifests. The compatibility and semantic ABI for foreign frontends and dependencies remain open. Project clients' executable authorization, provider credentials, and action sandbox policy require further specification.
-\end{openitem}

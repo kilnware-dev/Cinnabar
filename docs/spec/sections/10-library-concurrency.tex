@@ -1,0 +1,180 @@
+\subsection{Atomic Operations}\label{sec:standard-atomics}
+
+\begin{cbcode}
+namespace atomic {
+    enum class order : u08 {
+        relaxed = 0, acquire = 1, release = 2,
+        acq_rel = 3, seq_cst = 4
+    }
+    template<typename value_t>
+    fn load(value_t& object, order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn store(mut value_t& object, value_t value, order ordering = order::seq_cst);
+    template<typename value_t>
+    fn compare_exchange(mut value_t& object, mut value_t& expected,
+        value_t desired, order success, order failure) -> bool;
+    template<typename value_t>
+    fn compare_exchange(mut value_t& object, mut value_t& expected,
+        value_t desired) -> bool;
+    fn fence(order ordering = order::seq_cst);
+    template<typename value_t>
+    fn exchange(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn wait(value_t& object, value_t old, order ordering = order::seq_cst);
+    template<typename value_t>
+    fn notify_one(value_t& object);
+    template<typename value_t>
+    fn notify_all(value_t& object);
+}
+\end{cbcode}
+
+\provision
+The \code{std::atomic} module exposes operations on ordinary integer objects; no atomic object wrapper or type qualifier is introduced. The supported representations are signed and unsigned 8-, 16-, 32-, and 64-bit integer objects. Each operation requires a live object at its natural alignment. All potentially concurrent accesses to the same object shall use atomic operations unless otherwise ordered so that no conflicting access overlaps. The operation arguments are ordinary read-only or mutable references. Intrinsic linkage implements the operations without privileged overload resolution.
+
+\provision
+The scoped enumeration \code{std::atomic::order : u08} has the consecutive values \code{relaxed}, \code{acquire}, \code{release}, \code{acq_rel}, and \code{seq_cst}, starting at zero. An omitted order selects \code{seq_cst}. Runtime-selected orders are permitted. Loads permit relaxed, acquire and sequentially consistent order; stores permit relaxed, release and sequentially consistent order. Read-modify-write operations permit all five orders. A fence permits acquire, release, acquire-release and sequentially consistent order. If an invalid order for the selected operation is established at compile time, its use is ill-formed. Otherwise execution with an invalid order has undefined behavior.
+
+\provision\label{prov:stdlib-atomic-operations}
+\code{load(object)} obtains the current value, while \code{store(@object, value)} replaces it. \code{exchange(@object, value)} atomically replaces the value and returns its predecessor. The \code{fetch_add}, \code{fetch_sub}, \code{fetch_and}, \code{fetch_or}, and \code{fetch_xor} operations atomically apply the named operation and return the predecessor; integer arithmetic in these operations wraps at the object width. \code{compare_exchange(@object, @expected, desired, success, failure)} is a strong compare-exchange. It returns true on successful replacement and otherwise writes the observed value to the expected object and returns false. The expected object is distinct from the atomic object and is not concurrently accessed without appropriate synchronization. Failure order shall be relaxed, acquire, or sequentially consistent, and shall not be stronger than permitted by the success order. A violation established at compile time, whether an invalid individual order or an invalid combination of success and failure orders, is ill-formed. Otherwise execution with such invalid orders has undefined behavior. The overload omitting both selects sequentially consistent order for both.
+
+\provision
+\code{wait(object, old, ordering)} repeatedly loads the value and blocks while it equals the supplied old value. Spurious wakeups do not cause the operation to return while its observed value remains equal. Changes away from and back to the old value need not be observed. \code{notify_one(object)} wakes a waiter when present, and \code{notify_all(object)} wakes all waiters. Notification itself does not change the object or replace the ordering of its atomic operations. The waited-on object shall remain live at the same address for the duration of waiting.
+
+
+\begin{cbcode}
+namespace atomic {
+    template<typename value_t>
+    fn fetch_add(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn fetch_sub(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn fetch_and(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn fetch_or(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+    template<typename value_t>
+    fn fetch_xor(mut value_t& object, value_t value,
+        order ordering = order::seq_cst) -> value_t;
+}
+\end{cbcode}
+
+\subsection{Integer Clocks}\label{sec:standard-chrono}
+
+\begin{cbcode}
+class duration {
+    fn duration();
+    fn duration(i128 nanoseconds);
+    fn nanoseconds(this) -> i128;
+}
+class timepoint {
+    fn timepoint();
+    fn timepoint(i128 nanoseconds);
+    fn nanoseconds(this) -> i128;
+}
+class timestamp {
+    fn timestamp();
+    fn timestamp(i128 nanoseconds);
+    fn nanoseconds(this) -> i128;
+}
+class timespan {
+    fn timespan(timepoint first, timepoint last);
+    fn start(this) -> timepoint;
+    fn end(this) -> timepoint;
+    fn elapsed(this) -> duration;
+}
+fn monotonic_now() -> timepoint;
+fn utc_now() -> timestamp;
+\end{cbcode}
+
+\provision\label{prov:stdlib-clock-counts}
+The \code{std::chrono} module exposes \code{std::duration}, \code{std::timepoint}, \code{std::timestamp}, and \code{std::timespan}. Duration stores a signed 128-bit nanosecond count. Timepoint stores a monotonic-clock count; timestamp denotes UTC nanoseconds relative to the Unix epoch. These domains are distinct. Timespan stores two monotonic endpoints; \code{elapsed()} subtracts the starting count from the ending count to obtain a duration. The \code{nanoseconds()} member on the first three types exposes the underlying integer count.
+
+\provision
+\code{std::monotonic_now()} returns the monotonic timepoint, converting the target counter and frequency using widened integer arithmetic and truncating fractional nanoseconds toward zero. \code{std::utc_now()} returns the UTC timestamp. Native counter failure terminates execution. UTC is subject to clock adjustment and is not a monotonic time source.
+
+
+\subsection{Cooperative Cancellation and Threads}\label{sec:standard-threading}
+
+\begin{cbcode}
+class stop_token {
+  public:
+    fn stop_token();
+    fn stop_requested(this) -> bool;
+    fn stop_possible(this) -> bool;
+}
+class stop_source {
+  public:
+    fn stop_source() ! allocation_failure;
+    fn get_token(this) -> stop_token;
+    fn stop_requested(this) -> bool;
+    fn request_stop(this) -> bool;
+}
+template<typename callback_t>
+class stop_callback {
+  public:
+    fn stop_callback(stop_token& token, callback_t callback)
+        ! allocation_failure | var;
+    fn ~stop_callback();
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-cancellation-state}
+The \code{std::thread} and \code{std::stop_token} modules expose the shared cancellation facilities \code{std::stop_source}, \code{std::stop_token}, and \code{std::stop_callback<callback_t>}. A stop source owns a reference to a cancellation state; a token shares its lifetime without acquiring the right to request cancellation. An empty token cannot be stopped. A source may be copied; a token may be copied; each copy independently retains the state. Relocation transfers the reference. The first successful \code{request_stop()} marks the shared state as requested and invokes registered callbacks; it returns true. Subsequent requests return false. \code{stop_requested()} observes this permanent state. A token's \code{stop_possible()} is true if a request has occurred or a source remains.
+
+\provision\label{prov:stdlib-cancellation-callback}
+A stop callback registers a callable against a token and unregisters at destruction. Registration after a stop request invokes the callback synchronously. A registered callback is invoked at most once. Deregistration synchronizes with an already executing callback on a different thread; deregistration from the executing callback itself shall not wait for that callback. The callback's storage remains live during execution. Callback order is not guaranteed. Callbacks run without retaining the shared-state list lock, so they may issue reentrant stop requests. Cancellation never forcibly terminates a thread.
+
+\begin{cbcode}
+class thread {
+  public:
+    fn thread();
+    template<typename callable_t>
+    fn thread(callable_t callable) !
+        allocation_failure | overflow | resource_exhausted |
+        permission_denied | error | var;
+    fn ~thread();
+    fn joinable(this) -> bool;
+    fn get_id(this) -> u32;
+    fn native_handle(this) -> thread_handle;
+    fn get_stop_token(this) -> stop_token;
+    fn get_stop_source(this) -> stop_source;
+    fn request_stop(this) -> bool;
+    fn join(mut this);
+    fn detach(mut this);
+    fn hardware_concurrency() -> u32;
+}
+namespace this_thread {
+    fn thread_id() -> u32;
+    fn yield_thread();
+    fn sleep_for(duration interval);
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-thread-owner}
+A default-constructed \code{std::thread} has no associated native thread. Constructing with a callable starts a thread and supplies a stop token to the callable. Callable construction declares the raised outcomes \code{std::allocation_failure}, \code{std::overflow}, \code{std::resource_exhausted}, \code{std::permission_denied}, and \code{std::error}, together with the other failure outcomes inferred by \code{var}. A failure in thread creation is reported through these typed raised outcomes rather than terminating execution; no thread owner is established when its construction fails. Ownership is noncopyable and transferable by relocation. \code{joinable()}, \code{get_id()}, and \code{native_handle()} observe the association; \code{get_stop_token()}, \code{get_stop_source()}, and \code{request_stop()} expose cancellation. Destruction of a joinable owner requests stop, waits for completion and releases the native handle.
+
+Explicit \code{join()} waits and releases the handle without requesting cancellation. Explicit \code{detach()} releases the handle without waiting or requesting cancellation; the running thread independently retains its callable and token. After joining or detaching, the owner is no longer joinable. Self-join, invalid explicit join or detach, and native join or detach failures terminate execution.
+
+\provision
+The static member \code{hardware_concurrency()} reports the available processor count. The \code{this_thread} namespace provides \code{thread_id()}, \code{yield_thread()}, and \code{sleep_for(duration)} for the calling thread. Nonpositive sleep durations return immediately, and positive Windows sleeps round upward to whole milliseconds. Actual scheduling may delay the return. Concurrent mutation of the same thread owner requires external synchronization; different owners, tokens, sources, and callback registrations may use the synchronized shared state.
+
+
+\subsection{Integer Limits}\label{sec:standard-integer-limits}
+
+\provision\label{prov:stdlib-limit-values}
+The standard library provides visible type-associated compile-time constants named \code{min} and \code{max} for each integer primitive type. Their type is the associated integer type and their values are its smallest and largest representable values. They are declared using ordinary type-associated compile-time constant declarations, and use the same symbol-context and import rules as other declarations. No compiler-defined name or privileged expression is introduced.
+
+\provision\label{prov:stdlib-limit-visibility}
+The integer-limit declarations are exposed by \code{std::limits} and its aggregate \code{std} interface. Their visibility is established through the ordinary import rules.
+
+\begin{example}
+\begin{cbcode}
+meta const i32 i32::min = -2147483648;
+meta const i32 i32::max = 2147483647;
+\end{cbcode}
+These declarations illustrate the ordinary mechanism; the literal values are evaluated under the meta-expression rules and contextually converted to the declared type.
+\end{example}

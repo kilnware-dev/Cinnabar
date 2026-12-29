@@ -8,87 +8,160 @@
 
 \begin{grammarcode}
 expression = comma expression;
+
 comma expression = assignment expression, {",", assignment expression};
+
 assignment expression = conditional expression |
     logical-or expression, assignment operator, assignment expression;
+
 assignment operator = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" |
     ">>=" | "&=" | "^=" | "|=";
+
 conditional expression = logical-or expression |
     logical-or expression, "?", expression, ":", assignment expression;
-logical-or expression = logical-and expression, {"||", logical-and expression};
-logical-and expression = inclusive-or expression, {"&&", inclusive-or expression};
-inclusive-or expression = exclusive-or expression, {"|", exclusive-or expression};
+
+logical-or expression =
+    logical-and expression, {"||", logical-and expression};
+
+logical-and expression =
+    inclusive-or expression, {"&&", inclusive-or expression};
+
+inclusive-or expression =
+    exclusive-or expression, {"|", exclusive-or expression};
+
 exclusive-or expression = and expression, {"^", and expression};
+
 and expression = equality expression, {"&", equality expression};
-equality expression = relational expression, {("==" | "!="), relational expression};
+
+equality expression =
+    relational expression, {("==" | "!="), relational expression};
+
 relational expression = three-way comparison expression,
     {("<" | "<=" | ">" | ">="), three-way comparison expression};
+
 three-way comparison expression = shift expression, {"<=>", shift expression};
+
 shift expression = additive expression, {("<<" | ">>"), additive expression};
-additive expression = multiplicative expression, {("+" | "-"), multiplicative expression};
+
+additive expression =
+    multiplicative expression, {("+" | "-"), multiplicative expression};
+
 multiplicative expression = pointer-to-member expression,
     {("*" | "/" | "%"), pointer-to-member expression};
-pointer-to-member expression = unary expression, {(".*" | "->*"), unary expression};
-unary expression = postfix expression | relocation expression | new expression | cast expression |
+
+pointer-to-member expression =
+    unary expression, {(".*" | "->*"), unary expression};
+
+unary expression =
+    postfix expression | relocation expression | new expression | cast expression |
     prefix expression | "#sizeof", "(", type, ")" |
     "#alignof", "(", type, ")" |
     "#countof", "(", template parameter pack name, ")";
+
 prefix expression = prefix operator, unary expression;
+
 cast expression = "(", type, ")", unary expression;
+
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&" | "@";
+
 postfix expression = postfix operand | result dispatch expression;
-postfix operand = ordinary postfix expression | scope block expression | mutable member call |
+
+postfix operand =
+    ordinary postfix expression | scope block expression | mutable member call |
     access-qualified member expression | access-qualified mutable member call |
     access-qualified type member expression;
+
 ordinary postfix expression = primary expression, {postfix suffix};
-scope block expression = ordinary postfix expression, scope block, {scope block};
+
+scope block expression =
+    ordinary postfix expression, scope block, {scope block};
+
 scope block = compound statement;
-mutable member call = "@", primary expression, {receiver suffix}, member access suffix, call suffix, {postfix suffix};
+
+mutable member call =
+    "@", primary expression, {receiver suffix}, member access suffix, call suffix, {postfix suffix};
+
 receiver suffix = subscript suffix | member access suffix;
+
 access qualifier = "public" | "protected" | "private";
+
 access-qualified member expression = access qualifier, primary expression,
     named member access suffix, {postfix suffix};
-access-qualified mutable member call = access qualifier, "@", primary expression,
+
+access-qualified mutable member call =
+    access qualifier, "@", primary expression,
     {receiver suffix}, named member access suffix, call suffix, {postfix suffix};
-access-qualified type member expression = access qualifier, type qualifier, "::",
+
+access-qualified type member expression =
+    access qualifier, type qualifier, "::",
     identifier, [template argument list], {postfix suffix};
-type-qualified member expression = type qualifier, "::", identifier, [template argument list];
+
+type-qualified member expression =
+    type qualifier, "::", identifier, [template argument list];
+
 type qualifier = primitive type keyword | type name;
-primary expression = "this" | lambda expression | type-qualified member expression |
+
+primary expression =
+    "this" | lambda expression | type-qualified member expression |
     construction expression | template-id | name | literal | literal-prefix expression | parenthesized expression;
+
 construction expression = type, "(", [call argument list], ")";
-lambda expression = "[", [lambda capture list], "]", [template head], "(", ordinary parameter list, ")", ["->", return form], [failure declaration], compound statement;
+
+lambda expression =
+    "[", [lambda capture list], "]", [template head], "(", ordinary parameter list, ")", ["->", return form], [failure declaration], compound statement;
+
 lambda capture list = lambda capture, {",", lambda capture};
-lambda capture = "=" | "&" | identifier | "&", identifier | "$", identifier | identifier, "=", assignment expression;
+
+lambda capture =
+    "=" | "&" | identifier | "&", identifier | "$", identifier | identifier, "=", assignment expression;
+
 template-id = name, template argument list;
+
 name = ["::"], identifier, {"::", identifier};
+
 qualified name = ["::"], identifier, "::", identifier, {"::", identifier};
+
 parenthesized expression = "(", expression, ")";
-postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+
+postfix suffix =
+    call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+
 call suffix = "(", [call argument list], ")";
+
 subscript suffix = "[", expression, "]";
+
 member access suffix = ("." | "->"), member name;
-named member access suffix = ("." | "->"), identifier, [template argument list];
-member name = identifier, [template argument list] | operator function name | destructor member name |
+
+named member access suffix =
+    ("." | "->"), identifier, [template argument list];
+
+member name =
+    identifier, [template argument list] | operator function name | destructor member name |
     base-qualified member name;
-base-qualified member name = type name, "::", identifier, [template argument list] |
+
+base-qualified member name =
+    type name, "::", identifier, [template argument list] |
     type name, "::", operator function name | type name, "::", destructor member name;
+
 operator function name = "operator", operator spelling | "operator", type;
+
 destructor member name = "~", type name;
+
 postfix increment or decrement = "++" | "--";
-literal = integer literal | floating literal | character literal | string literal | boolean literal | null pointer literal;
+
+literal =
+    integer literal | floating literal | character literal | string literal | boolean literal | null pointer literal;
+
 boolean literal = "true" | "false";
+
 null pointer literal = "nullptr";
 \end{grammarcode}
 
 \provision\label{prov:construction-expression}
-When an expression of the form \code{T(arguments...)} names a type \code{T}, it is a construction expression, not a cast or ordinary function call. Constructor selection and argument matching follow \S\ref{sec:declarations}; the allowed nonempty argument forms for non-class types remain to be specified. When a type is followed by empty parentheses in an expression, the form performs default construction of that type. The type shall be an object type. It performs the same default initialization as an object definition without an initializer; there is no separate value-initialization behavior. Thus \code{char()} produces the default value of \code{char}, and \code{T()} produces a value of type \code{T} by default construction. A class type uses its zero-argument constructor; other types follow the default-construction rules in \S\ref{sec:construction}. Any object materialized to represent the result is default-constructed. A type name in this form is parsed as a type, not as a function name.
+When an expression of the form \code{value_t(arguments...)} names a type \code{value_t}, it is a construction expression, not a cast or ordinary function call. Constructor selection and argument matching follow \S\ref{sec:declarations}; the allowed nonempty argument forms for non-class types remain to be specified. When a type is followed by empty parentheses in an expression, the form performs default construction of that type. The type shall be an object type. It performs the same default initialization as an object definition without an initializer; there is no separate value-initialization behavior. Thus \code{char()} produces the default value of \code{char}, and \code{value_t()} produces a value of type \code{value_t} by default construction. A class type uses its zero-argument constructor; other types follow the default-construction rules in \S\ref{sec:construction}. Any object materialized to represent the result is default-constructed. A type name in this form is parsed as a type, not as a function name.
 
 \provision
-An explicit cast is written as \code{(T) expression}, where \code{T} is the target type. It performs an explicit conversion using the specified built-in conversions or a declared conversion function (\S\ref{sec:conversions}); it does not select a constructor as a conversion function. When its operand is a context-dependent numeric literal, the target type supplies its type context, subject to the applicable literal rules.
-
-\provision
-The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} use ordinary type-qualified lookup. The standard library provides the declarations described in \S\ref{sec:standard-integer-limits}; they are available only when visible under ordinary symbol-context and import rules. There is no privileged primitive limit expression.
+An explicit cast is written as \code{(value_t) expression}, where \code{value_t} is the target type. It performs an explicit conversion using the specified built-in conversions or a declared conversion function (\S\ref{sec:conversions}); it does not select a constructor as a conversion function. When its operand is a context-dependent numeric literal, the target type supplies its type context, subject to the applicable literal rules.
 
 \provision\label{prov:this-designation}
 In an ordinary member function that declares an explicit object parameter, \code{this} denotes that reference parameter. In a constructor or destructor, \code{this} denotes the implicit mutable reference to the object being constructed or destroyed (\S\ref{sec:declarations} and \S\ref{sec:destruction}). In each case \code{this} is a reference, not a pointer, and is a primary expression. Within a scope block, \code{this} denotes its associated object (\S\ref{sec:scope-blocks}). In other contexts, \code{this} is not an expression.
@@ -118,7 +191,7 @@ An access qualifier selects lookup space without changing receiver evaluation, t
 The operator levels in the grammar are ordered from lowest precedence to highest. Each repeated binary-operator sequence groups from left to right. An assignment expression groups from right to left. Prefix operators and casts associate from right to left. Parentheses delimit the enclosed expression and override these grouping rules.
 
 \provision
-The form \code{T(...)} is a construction expression when the sequence preceding the argument list denotes a type. Otherwise, an expression followed by an argument list is parsed according to ordinary call syntax. Parentheses enclosing a type and followed by a unary expression form a cast; parentheses enclosing an expression form a parenthesized expression. These recognition rules do not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions remains open there.
+The form \code{value_t(...)} is a construction expression when the sequence preceding the argument list denotes a type. Otherwise, an expression followed by an argument list is parsed according to ordinary call syntax. Parentheses enclosing a type and followed by a unary expression form a cast; parentheses enclosing an expression form a parenthesized expression. These recognition rules do not add or alter type lookup rules. Template-ids and explicit template argument lists are specified in \S\ref{sec:templates}. Their disambiguation from relational expressions remains open there.
 
 \provision
 Construction expressions and ordinary postfix operators, including function call, subscripting, member access, and postfix increment and decrement, bind more tightly than result dispatch. A result-dispatch suffix binds more tightly than prefix operators, casts, and binary operators. Successive dispatch suffixes apply from left to right. Result dispatch therefore forms part of the operand of relocation and construction. Prefix indirection binds more tightly than relocation.
@@ -134,7 +207,7 @@ The precedence and associativity of expression forms and operators are as follow
 \textbf{Level} & \textbf{Operators} & \textbf{Grouping} \\
 \midrule
 Scope resolution & \code{::} & Left to right. \\
-Postfix & construction \code{T(...)}, call \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
+Postfix & construction \code{value_t(...)}, call \code{()}, \code{[]}, \code{.}, \code{->}, postfix \code{++}, \texttt{-\kern0pt-} & Left to right. \\
 Result dispatch & \code{??} & Left to right. \\
 Unary and cast & Prefix \code{++}, \texttt{-\kern0pt-}, \code{+}, \code{-}, \code{!}, \code{~}, \code{*}, \code{&}; casts; \texttt{\#sizeof}; \texttt{\#alignof}; \texttt{\#countof} & Right to left. \\
 Relocation and construction & \code{$}; \code{new} construction form & Unary forms; operands are grouped by their productions. \\
@@ -167,22 +240,20 @@ The table specifies the precedence and associativity of every listed operator. T
 \begin{cbcode}
 a + b ?? result
 $x ?? result
-new Foo() @ (ptr ?? result)
+new A() @ (ptr ?? result)
 foo() ?? a ?? b
 \end{cbcode}
-The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \code{new Foo() @ (ptr ?? result)}, and \code{(foo() ?? a) ?? b}. Each dispatch remains subject to the requirement for an operand that produces an alternative result.
+The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \code{new A() @ (ptr ?? result)}, and \code{(foo() ?? a) ?? b}. Each dispatch remains subject to the requirement for an operand that produces an alternative result.
 \end{example}
-
-\begin{openitem}
-The operators listed in the grammar and precedence table are syntactically recognized. Only details not already specified remain open, including operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking for assignment operators, member-pointer operators, additional reflection operations, three-way comparison, comma, conditional expressions, and user-defined prefix/postfix increment and decrement. The specified arithmetic, logical-operator, conversion, and dispatch rules are not reopened by this item.
-\end{openitem}
 
 
 \subsection{Literal-Prefix Expressions}\label{sec:literal-prefix-expressions}
 
 \begin{grammarcode}
 literal-prefix expression = identifier, ordinary narrow string literal;
-ordinary narrow string literal = ? double quotation mark ?, {string character}, ? double quotation mark ?;
+
+ordinary narrow string literal =
+    ? double quotation mark ?, {string character}, ? double quotation mark ?;
 \end{grammarcode}
 
 \provision
@@ -192,31 +263,18 @@ There shall be no intervening source characters between the identifier and openi
 In the specified literal-prefix subset, compile-time locals and operations may use unsigned size, Boolean and immutable text values, and opaque identifier, generated-expression and caller-scope handles. The subset includes initialized locals, assignment where permitted, arithmetic and comparisons, short-circuit Boolean operations, indexing and bounded text slicing, \code{if}, \code{while} and expression return. The implementation shall diagnose an unsupported operation or an exceeded compile-time evaluation, generated-expression or text limit.
 
 \provision
-The intrinsics \texttt{\#length(text)} and \texttt{\#slice(text, offset, count)} operate on the exact compile-time byte sequence; a slice outside the sequence is ill-formed. \texttt{\#identifier(text)} requires exactly one valid identifier and produces its identifier handle in this context. \texttt{\#caller_scope()} produces an opaque handle referring to the lexical caller scope. \texttt{\#lookup(scope, identifier)} requires that explicit handle and resolves a visible caller local under ordinary lexical lookup, access and relocation rules. The result designates a typed caller reference for generated code. It does not inspect the runtime value of that local during compilation, grant mutable access, or bypass constness. An absent, inaccessible or relocated binding is ill-formed.
+The intrinsics \texttt{\#length(text)} and \texttt{\#slice(text, offset, count)} operate on the exact compile-time byte sequence; a slice outside the sequence is ill-formed. \texttt{\#identifier(text)} requires exactly one valid identifier and produces its identifier handle in this context. \texttt{\#caller\_scope()} produces an opaque handle referring to the lexical caller scope. \texttt{\#lookup(scope, identifier)} requires that explicit handle and resolves a visible caller local under ordinary lexical lookup, access and relocation rules. The result designates a typed caller reference for generated code. It does not inspect the runtime value of that local during compilation, grant mutable access, or bypass constness. An absent, inaccessible or relocated binding is ill-formed.
 
 \provision
 \texttt{\#literal(value)} supplies a generated expression denoting a compile-time Boolean, unsigned size value or narrow text literal. \texttt{\#call(function, arguments...)} supplies a generated ordinary call expression using a statically named function and generated-expression arguments. Function lookup is in the declaration context, not captured from a caller local of the same name. Generated caller references retain their caller context; generated expressions obey ordinary typing, overload resolution, access and lifetime rules. \texttt{\#error(text)} diagnoses an ill-formed invocation. This mechanism does not evaluate arbitrary supplied source text or read runtime objects. Generated text literals designate literal storage, not a pointer into compiler storage.
 
-\begin{openitem}
-General compile-time function invocation, execution-phase qualifiers and effects, arbitrary meta helper calls, filesystem or other compile-time I/O, broader reflection and generated-expression forms, and custom suffixes are not specified by this subset.
-\end{openitem}
-
-\subsection{Formatted String Expressions}\label{sec:formatted-string-expressions}
-
-\provision
-The standard library provides the literal-prefix function \code{f} through the \code{std::formatting} and aggregate \code{std} modules. Its declaration is a literal-prefix function, not a language-specific formatting primitive. In the specified form \texttt{f"...\{identifier\}..."}, a single identifier between braces denotes one visible caller local. A doubled opening or closing brace emits one literal brace. Unmatched braces, empty fields, invalid or missing identifiers, arbitrary expressions within fields and format-specifier syntax are ill-formed under this form.
-
-\provision
-The initial formatter supports captures of \code{i32}, \code{i64}, \code{u32}, \code{u64}, and \code{bool}. Each field captures its scalar value once when the generated formatter expression is evaluated, not when it is rendered later. The resulting typed formatter owns its captured values; literal fragments designate static literal storage with explicit lengths. Rendering formats the captured values and emits the text fragments in order without requiring an owned string. Its output and value transfer follow \S\ref{sec:standard-formatted-output}. Ordinary unprefixed character pointers and string views do not implicitly become formatters.
-
-\begin{openitem}
-Additional value types and capture modes, formatting modifiers, arbitrary field expressions, and the complete formatter customization and representation protocol remain to be specified.
-\end{openitem}
 
 \subsection{Lambda Expressions}\label{sec:lambda-expressions}
 
 \provision\label{prov:lambda-closure-expression}
-A lambda expression creates an object of a distinct closure type associated with its lexical expression. The parameter list, optional template head, ordinary result and raised interfaces, and body describe its call operation. Inference, including heterogeneous ordinary results, follows the ordinary function model. Explicit value captures establish closure members by ordinary initialization; reference captures borrow the designated objects and do not extend their lifetimes. A default capture of \code{=} or \code{&} supplies the corresponding capture mode for otherwise captured names. An explicit \code{$name} capture establishes a closure member from the relinquished object under ordinary move rules; there is no default relinquishment capture. A capture initializer follows ordinary type deduction. Closure members follow the ordinary access, copy, move and destruction rules. A use of a local automatic object of an enclosing function shall be captured, explicitly or by an applicable default. Duplicate captures are ill-formed. A named closure follows ordinary mutable receiver access, and captureless closures can convert to compatible function pointers when the selected call specialization matches the complete function type. Captureful closures have no such implicit pointer conversion.
+A lambda expression creates an object of a distinct closure type associated with its lexical expression. The parameter list, optional template head, ordinary result and raised interfaces, and body describe its call operation. Inference, including heterogeneous ordinary results, follows the ordinary function model. Explicit value captures establish closure members by ordinary initialization; reference captures borrow the designated objects and do not extend their lifetimes. A default capture of \code{=} or \code{&} supplies the corresponding capture mode for otherwise captured names. An explicit \code{$name} capture establishes a closure member from the relinquished object under ordinary move rules; there is no default relinquishment capture.
+
+A capture initializer follows ordinary type deduction. Closure members follow the ordinary access, copy, move and destruction rules. A use of a local automatic object of an enclosing function shall be captured, explicitly or by an applicable default. Duplicate captures are ill-formed. A named closure follows ordinary mutable receiver access, and captureless closures can convert to compatible function pointers when the selected call specialization matches the complete function type. Captureful closures have no such implicit pointer conversion.
 
 \subsection{Scope Blocks}\label{sec:scope-blocks}
 
@@ -235,10 +293,10 @@ Both retained and standalone scope blocks allow early return, raise, and other a
 A full expression is an expression that is not a subexpression of another expression, including a complete expression used as a statement, initializer, condition, return operand, raise payload, or yield operand. An expression evaluated as part of a function call, including an argument or the body of a called function, does not complete the caller’s enclosing full expression merely because that call completes. Full expressions in the called function are evaluated within that function’s execution.
 
 \provision
-A program is ill-formed if a non-\code{void} expression result is discarded, except when the expression is the operand of a \code{discard} statement (\S\ref{sec:discard-statements}) or is the complete expression of an expression statement, \code{for} initializer, or \code{for} iteration expression whose form is permitted to discard a non-\code{void} result by \S\ref{sec:statement-grammar}.
+An expression evaluated as a statement or as a discarded-value loop expression shall yield \code{void} following the contextual conversion rules in \S\ref{sec:statement-grammar}. An explicit discard applies the conversion specified by \S\ref{sec:discard-statements}.
 
 \provision
-A temporary object is an object materialized to represent a temporary value (\S\ref{sec:terms}). Materialization establishes an unnamed temporary reference bearing its destruction responsibility, whose lifetime ends at completion of the full expression unless consumed earlier or another rule establishes a different lifetime.
+A temporary object is an object materialized to represent a temporary value or an object whose named identity has been relinquished (\S\ref{sec:terms}). Materialization establishes an unnamed temporary reference bearing its destruction responsibility, whose lifetime ends at completion of the full expression unless consumed earlier or another rule establishes a different lifetime.
 
 \provision\label{prov:full-expression-temporary-cleanup}
 At completion of a full expression, the implementation shall end the lifetimes of its remaining unnamed temporary references in reverse order of their creation. Destruction occurs at reference expiration under \S\ref{sec:temporary-reference-lifetime}; there is no independent temporary-object cleanup. Transfer of responsibility does not extend storage duration.
@@ -256,16 +314,12 @@ A temporary object materialized by \code{bar()} as part of evaluating the argume
 
 \begin{example}
 \begin{cbcode}
-Foo a = Foo();
-Foo b = Foo();
+A a = A();
+A b = A();
 consume($b, $a);
 \end{cbcode}
-Assume \code{consume} takes two \code{Foo$} parameters and completes normally. Arguments are evaluated left to right, so the responsibility-bearing references are created for \code{b} and then \code{a}. At the end of the call they expire in reverse order: the reference for \code{a} destroys \code{a}, then the reference for \code{b} destroys \code{b}. This order follows reference creation and expiration, not the objects’ construction order.
+Assume \code{consume} takes two \code{A$} parameters and completes normally. Arguments are evaluated left to right, so the responsibility-bearing references are created for \code{b} and then \code{a}. At the end of the call they expire in reverse order: the reference for \code{a} destroys \code{a}, then the reference for \code{b} destroys \code{b}. This order follows reference creation and expiration, not the objects’ construction order.
 \end{example}
-
-\begin{openitem}
-The contexts that materialize temporary objects, and expression-specific boundaries beyond those stated here, remain to be specified.
-\end{openitem}
 
 
 \subsection{Function Calls}\label{sec:function-calls}
@@ -280,7 +334,7 @@ The receiver and argument expressions of a function call shall be evaluated in t
 An implementation may reorder machine operations only if the observable behavior is consistent with the sequencing required by this document. Evaluation order is distinct from operator precedence and associativity (\S\ref{sec:expression-grammar}).
 
 \provision
-In an explicit function call, \code{@} before an argument requests mutable access to the designated object and makes that access visible at the call site. For an ordinary member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. The marker shall match the corresponding parameter's mutable-access requirement as specified for candidate viability, subject to the owned-temporary receiver exception. Constructor arguments follow the constructor-specific rules in \S\ref{sec:declarations}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.operator++()}, is an ordinary function call and follows the argument and receiver marker rules above.
+In an explicit function call, \code{@} before an argument requests mutable access to the designated object and makes that access visible at the call site. For an ordinary member call, \code{@} immediately before the receiver requests mutable access to that receiver, as in \code{@foo.modify()}. For an ordinary function call, \code{@} immediately before an argument requests mutable access to that argument, as in \code{modify(@foo)}. The marker shall match the corresponding parameter's mutable-access requirement as specified for candidate viability, subject to the owned-temporary receiver exception. Constructor arguments follow the constructor-specific rules in \S\ref{sec:declarations}. Operator notation does not write the marker and may obtain the mutable access required by the operator. Calling an operator function explicitly, as in \code{foo.operator+(a, b)} or \code{@foo.operator++()}, is an ordinary function call and follows the argument and receiver marker rules above.
 
 \provision
 For an ordinary instance member call, the receiver is supplied implicitly as the explicitly declared object parameter. Construction supplies the implicit mutable \code{this} reference to the destination and does not mark it; constructor arguments follow the rules in \S\ref{sec:declarations}. Destructor invocation likewise supplies an implicit mutable \code{this} reference and does not require a receiver marker, regardless of the object's ordinary mutability (\S\ref{sec:destruction}). In a new-expression, \code{@} separates the construction and storage operands (\S\ref{sec:new-expressions}).
@@ -300,7 +354,7 @@ Operator notation may obtain mutable access required by the operator without spe
 \begin{example}
 
 \begin{cbcode}
-Foo x = Foo();
+A x = A();
 consume($x, inspect());
 \end{cbcode}
 Relocation of \code{x} and transfer of its destruction responsibility complete before \code{inspect()} is evaluated.
@@ -309,38 +363,34 @@ Relocation of \code{x} and transfer of its destruction responsibility complete b
 \begin{example}
 
 \begin{cbcode}
-fn make_arg() -> Foo | unavailable_error;
+fn make_arg() -> A | unavailable_error;
 
 fn use_args() -> void | unavailable_error {
-    Foo x = Foo();
+    A x = A();
     consume($x, make_arg() ?? {
-        case Foo foo: { yield foo; }
-        case unavailable_error error: { return error; }
+        case A foo: yield foo;
+        case unavailable_error error: return error;
     }, later());
     return;
 }
 \end{cbcode}
-If \code{make_arg()} produces a \code{Foo}, its branch yields \code{foo} and the call proceeds. If it produces an \code{unavailable_error}, the branch binds that value as \code{error} and returns it from \code{use_args}; \code{later()} is not evaluated. Cleanup handles the responsibility transferred by the first argument.
+If \code{make_arg()} produces a \code{A}, its branch yields \code{foo} and the call proceeds. If it produces an \code{unavailable_error}, the branch binds that value as \code{error} and returns it from \code{use_args}; \code{later()} is not evaluated. Cleanup handles the responsibility transferred by the first argument.
 \end{example}
-
-\begin{openitem}
-Sequencing of expression forms other than function-call receivers and arguments, and the already specified new-expression, remains to be specified.
-\end{openitem}
 
 
 \subsection{Initializer-list Arguments}\label{sec:initializer-list-arguments}
 
 \provision\label{prov:initializer-list-element-type}
-The language supplies the type \code{initializer_list<T>} for a list of element values of type \code{T}. The element type shall be an object type; reference types, \code{void}, and function types themselves are not object types. A pointer type is an object type. It is a non-owning, read-only view over the materialized list elements; it does not confer ownership of the backing elements or extend their lifetimes. The type is supplied by the language rather than defined by an ordinary user class template.
+The language supplies the type \code{initializer_list<value_t>} for a list of element values of type \code{value_t}. The element type shall be an object type; reference types, \code{void}, and function types themselves are not object types. A pointer type is an object type. It is a non-owning, read-only view over the materialized list elements; it does not confer ownership of the backing elements or extend their lifetimes. The type is supplied by the language rather than defined by an ordinary user class template.
 
 \provision\label{prov:initializer-list-context}
-A braced list in a parenthesized argument list supplies one argument, not a sequence of function arguments. Its element type \code{T} is supplied by a receiving parameter of type \code{initializer_list<T>} for which the element type is independently established. The braced list alone does not deduce a missing element type. An empty list is permitted with the same type context.
+A braced list in a parenthesized argument list supplies one argument, not a sequence of function arguments. Its element type \code{value_t} is supplied by a receiving parameter of type \code{initializer_list<value_t>} for which the element type is independently established. The braced list alone does not deduce a missing element type. An empty list is permitted with the same type context.
 
 \provision\label{prov:initializer-list-elements}
 The elements are evaluated and initialized as values of the established element type in their order of appearance, using ordinary initialization rules. Their backing storage contains the corresponding element objects in contiguous order. They are accessible through the initializer-list value only with read-only access. The elements remain live throughout evaluation of the enclosing receiving full expression, including execution of the called function or constructor. Cleanup of initialized backing elements, including when evaluation exits through a raised failure, follows the ordinary full-expression cleanup rules (\S\ref{sec:full-expressions}). Copying or retaining the list value does not extend the storage duration or lifetime of its backing elements.
 
 \provision\label{prov:initializer-list-access}
-The operation \code{size()} returns the element count as \code{usize}. The operation \code{data()} returns a read-only pointer of type \code{T*} designating the first element if the list is nonempty. These operations do not transfer destruction responsibility. For an empty list, \code{size()} returns zero and \code{data()} returns \code{nullptr}. Default construction produces an empty list. Copy construction and initialization from a list of the same type copy the view, not its backing elements.
+The operation \code{size()} returns the element count as \code{usize}. The operation \code{data()} returns a read-only pointer of type \code{value_t*} designating the first element if the list is nonempty. These operations do not transfer destruction responsibility. For an empty list, \code{size()} returns zero and \code{data()} returns \code{nullptr}. Default construction produces an empty list. Copy construction and initialization from a list of the same type copy the view, not its backing elements.
 
 \provision
 List element expressions may depend on runtime values. The initializer-list mechanism does not require their backing storage to have static storage duration. An implementation may place constant backing values statically as an optimization only where the specified value, access, lifetime and observable identity rules are preserved.
@@ -354,14 +404,13 @@ fn count(initializer_list<i32> values) -> usize {
 The call \code{count(\{1, 2\})} supplies a single initializer-list argument of element type \code{i32}. The empty braced argument supplies an empty list of the same element type.
 \end{example}
 
-\begin{openitem}
-Additional initializer-list overload ranking and deduction rules, the representation of the list value, nested braced-list conversions, indexing and other access operations, and any extra diagnostics for an initializer-list value or designation escaping its backing lifetime remain to be specified. This item does not specify implicit nested aggregate construction; a class-valued element may be explicitly constructed using ordinary construction syntax.
-\end{openitem}
 
 \subsection{Integer Arithmetic}
 
 \provision\label{prov:meta-numeric-context}
-Integer and floating literal spellings denote exact mathematical numeric values of the same meta numeric type, without an arbitrary default concrete numeric type. A literal-only arithmetic, bitwise or comparison expression is a compile-time meta expression; evaluate its mathematical value before any contextual conversion. Literal-only division computes the exact mathematical quotient regardless of operand spelling. Division by zero in a meta expression is ill-formed. Bitwise operations require integral mathematical operands. Context supplies a concrete numeric type only where independently established. An implicit conversion to an integer type requires an integral mathematical value representable in the destination, whether signed or unsigned; for example, \code{1.0} converts to \code{i32}, but \code{1.5} and \code{1 / 2} do not. Inferred runtime variables and unconstrained generic deduction cannot establish a concrete numeric type from an untyped literal alone. A literal-only comparison may produce a Boolean meta value without selecting a concrete numeric type. An explicit cast supplies its target context; explicit unsigned narrowing of integral values follows the modulo conversion rules below.
+Integer and floating literal spellings denote exact mathematical numeric values of the same meta numeric type, without an arbitrary default concrete numeric type. A literal-only arithmetic, bitwise or comparison expression is a compile-time meta expression; evaluate its mathematical value before any contextual conversion. Literal-only division computes the exact mathematical quotient regardless of operand spelling. Division by zero in a meta expression is ill-formed. Bitwise operations require integral mathematical operands. Context supplies a concrete numeric type only where independently established.
+
+An implicit conversion to an integer type requires an integral mathematical value representable in the destination, whether signed or unsigned; for example, \code{1.0} converts to \code{i32}, but \code{1.5} and \code{1 / 2} do not. Inferred runtime variables and unconstrained generic deduction cannot establish a concrete numeric type from an untyped literal alone. A literal-only comparison may produce a Boolean meta value without selecting a concrete numeric type. An explicit cast supplies its target context; explicit unsigned narrowing of integral values follows the modulo conversion rules below.
 
 \provision\label{prov:integer-binary-same-type}
 Integer arithmetic does not implicitly promote or convert integer operands. For the built-in binary integer operators \code{+}, \code{-}, \code{*}, \code{/}, and \texttt{\%}, the operands shall have the same semantic integer type, and the result has that type. An operation on operands of different integer types is ill-formed; an explicit conversion may be used to establish matching operand types. These rules also apply to \code{usize} and \code{ptrdiff}. Where an operand is a meta expression and the other operand has an independently established integer type, contextual conversion is applied before comparing concrete operand types. Literal-only expressions are evaluated before any concrete conversion. Built-in unary integer arithmetic likewise retains the integer operand type without promotion.
@@ -371,8 +420,8 @@ An explicit integer conversion preserves the source value when representable in 
 
 \begin{example}
 \begin{cbcode}
-u08 left = u08::max;
-u08 right = u08::max;
+u08 left = 255;
+u08 right = 255;
 u08 sum = left + right;
 i32 wide_sum = (i32)left + (i32)right;
 \end{cbcode}
@@ -404,20 +453,16 @@ Each explicit cast establishes matching operand types. Without the casts, the ar
 A meta numeric value may convert to either \code{f32} or \code{f64} when the context independently establishes that type, regardless of the literal spelling. An explicit conversion to either type supplies such a context. Conversion from an already typed floating-point value to an integer type requires an explicit conversion. The conversion discards the fractional part toward zero; if the truncated value cannot be represented in the destination integer type, including a non-finite source value, the behavior is undefined. An explicit conversion of a fractional meta numeric value to an integer type likewise truncates the fraction toward zero, subject to the applicable destination integer conversion rules.
 
 \provision\label{prov:concrete-numeric-conversion}
-Already typed integer and floating-point values do not implicitly convert to a different concrete numeric type, including between \code{f32} and \code{f64} or between an integer and floating-point type. An explicit cast is required. Built-in arithmetic and comparisons on concrete floating-point operands require the same semantic floating-point type; a meta numeric operand may convert to the independently established concrete type under the meta-expression rules. For concrete operands of the same floating-point type, the arithmetic operators \code{+}, \code{-}, \code{*}, and \code{/} and the comparisons \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, and \code{>=} have the corresponding C++ floating-point semantics. Arithmetic retains the operand type and comparison produces \code{bool}; no integer promotion follows from this rule.
-
-\begin{openitem}
-Remaining details of integer arithmetic, including division and remainder edge cases not specified above and the set of additional operations covered, remain open. Detailed floating-point evaluation precision, rounding modes, and the remaining details of explicit numeric conversions remain to be specified. The remaining arithmetic and comparison rules shall not introduce implicit numeric promotions or common-type conversions or change the established same-type arithmetic, signed overflow, or unsigned wrapping rules.
-\end{openitem}
+Already typed integer and floating-point values do not implicitly convert to a different concrete numeric type, including between \code{f32} and \code{f64} or between an integer and floating-point type. An explicit cast is required. Built-in arithmetic and comparisons on concrete floating-point operands require the same semantic floating-point type; a meta numeric operand may convert to the independently established concrete type under the meta-expression rules. For concrete operands of the same floating-point type, the arithmetic operators \code{+}, \code{-}, \code{*}, and \code{/} and the comparisons \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, and \code{>=} follow IEEE 754 arithmetic and comparisons for the operand format. Arithmetic retains the operand type and comparison produces \code{bool}; no integer promotion follows from this rule.
 
 
 \subsection{Logical and Bitwise Operators}
 
 \provision\label{prov:no-implicit-bool}
-No implicit conversion between \code{bool} and any other value type is permitted, including through a user-defined conversion. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A class may provide a conversion function to \code{bool}, usable by an explicit cast such as \code{(bool)value} but never by an implicit conversion.
+Built-in conversions between \code{bool} and other value types require an explicit cast. An explicit conversion to an integer type yields zero for \code{false} and one for \code{true}. A conversion function declared with \code{implicit} may supply conversion to \code{bool} under the ordinary user-defined conversion rules.
 
 \provision\label{prov:boolean-logic}
-The logical operators \code{!}, \code{&&}, and \code{||} require operands of type \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition shall have type \code{bool}.
+The logical operators \code{!}, \code{&&}, and \code{||} implicitly convert their operands to \code{bool} and produce \code{bool}. Logical negation reverses its operand. Built-in logical AND evaluates its left operand first and evaluates its right operand only if the left operand is true. Built-in logical OR evaluates its left operand first and evaluates its right operand only if the left operand is false. The logical operators cannot be overloaded: they require Boolean operands, whereas an operator overload requires a non-primitive operand type (\S\ref{sec:declarations}). In a conditional expression using \code{?:}, the condition is implicitly converted to \code{bool}.
 
 \provision\label{prov:integer-bitwise-types}
 The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer operands of the same semantic type after contextual literal typing, as for integer arithmetic, and operate on the corresponding bits of their operands. The result has that type. The unary operator \code{~} complements every bit of its integer operand and produces that operand's type. Unscoped enumeration operands participate through their implicit enumeration-to-integer conversions; scoped enumeration operands do not participate in built-in bitwise operations. No resulting integer operand is promoted or implicitly converted to another integer type.
@@ -426,13 +471,40 @@ The built-in bitwise operators \code{&}, \code{|}, and \code{^} require integer 
 Shift operators require integer operands without implicit integer promotions or common-type conversions and produce the left operand's type. The shift count retains its own integer type; shifting does not establish a common operand type. A negative shift count or a count greater than or equal to the width of the left operand has undefined behavior. Left shift produces the residue of the shifted value modulo the width's power of two. Right shift of a signed integer is arithmetic; right shift of an unsigned integer is logical.
 
 \provision\label{prov:meta-integer-shift}
-A literal-only shift instead operates on unbounded mathematical integers, without selecting a left-operand width. Both values shall be integral and the count nonnegative; otherwise the meta expression is ill-formed. Left shift multiplies by the corresponding power of two; right shift divides by that power of two and rounds toward negative infinity. Only the final implicit conversion to a concrete type checks representability. For example, \code{(1 << 8) >> 1} converts to \code{u08} with value 128, whereas \code{1 << 8} does not.
+A literal-only shift instead operates on unbounded mathematical integers, without selecting a left-operand width. Both values shall be integral and the count nonnegative; otherwise the meta expression is ill-formed. Left shift multiplies by the corresponding power of two; right shift divides by that power of two and rounds toward negative infinity. Only the final implicit conversion to a concrete type checks representability. For example, \code{(1 <}\kern0pt\code{< 8) >}\kern0pt\code{> 1} converts to \code{u08} with value 128, whereas \code{1 <}\kern0pt\code{< 8} does not.
 
 \provision\label{prov:compound-assignment-types}
 A built-in compound assignment applies its corresponding binary operator, including that operator's operand-type requirements. In particular, integer arithmetic and binary bitwise compound assignments do not implicitly convert unlike integer operands to a common type; the integer result already has the left operand's type. For other operations, the result is converted to the left operand's type before storing it. The left designation is evaluated only once.
 
 \provision\label{prov:integer-inc-dec}
-Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable integer object designation. The designation is evaluated once. Increment adds one and decrement subtracts one using the operand's own integer type and its ordinary overflow rules. Prefix designates the updated object; postfix produces its previous value. These operations do not introduce integer promotions. User-defined overload syntax and behavior for these operators remain open.
+Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable integer object designation. The designation is evaluated once. Increment adds one and decrement subtracts one using the operand's own integer type and its ordinary overflow rules. Prefix designates the updated object; postfix produces its previous value. These operations do not introduce integer promotions.
+
+\provision\label{prov:overloaded-inc-dec}
+A unary overload declared with \code{fn operator++} or \texttt{fn operator-\kern0pt-} defines the corresponding prefix operation. The postfix operation is derived from the same overload and is instantiated only when the operand type has an available copy constructor. The postfix expression has the operand's object type as its result type.
+
+\provision
+The operand designation is evaluated once. The result object of a postfix expression is directly copy-constructed from the designated object before the corresponding prefix operation is invoked on that original designation. Postfix notation constitutes explicit construction for copy-constructor selection. The prefix operation's ordinary result is discarded, and the constructed copy is the result of the postfix expression. Failure of copy construction prevents the prefix operation; failure of the prefix operation triggers ordinary cleanup of the constructed copy and propagates the failure. Prefix overload selection does not require the operand to be copyable.
+
+\begin{example}
+\begin{cbcode}
+class A {
+    mut i32 value;
+
+  public:
+    default fn A(A& source);
+
+    fn operator++(mut this) -> A& {
+        value += 1;
+        return this;
+    }
+}
+
+mut A a;
+A previous = a++;
+++a;
+\end{cbcode}
+The postfix expression directly constructs the previous value of \code{a}, then invokes its prefix increment. The final statement invokes the prefix overload alone.
+\end{example}
 
 \subsection{Character Arithmetic}\label{sec:character-arithmetic}
 
@@ -440,16 +512,13 @@ Built-in prefix and postfix \code{++} and \texttt{-\kern0pt-} require a mutable 
 The distinct character types \code{char}, \code{wchar}, and \code{dchar} have widths of 8, 16, and 32 bits. Built-in arithmetic, including addition, subtraction, multiplication, division and remainder, bitwise operations including complement, mask, AND, OR and XOR, and shifts on matching character types use the corresponding unsigned integer semantics, including wrapping, while retaining the character type of the result. Comparisons produce Boolean results. The same-type operator and contextual meta-conversion rules do not introduce general implicit integer-to-character or character-to-integer conversions.
 
 \provision\label{prov:character-shift-mask}
-A same-type character mask or shift count may be obtained by an explicit conversion, for example \code{c & (char)mask} or \code{c << (char)count}. These forms use the converted operand values and retain the left character type. For a count explicitly converted to a character type, the shift-count validity rule applies to the converted unsigned value, not the pre-conversion value. A shift with a character left operand may also use an independently typed integer count, which retains its integer type and is subject to the same shift-count validity rule. The operation retains the left character type and uses the corresponding unsigned shift semantics.
+A same-type character mask or shift count may be obtained by an explicit conversion, for example \code{c & (char)mask} or \code{c <}\kern0pt\code{< (char)count}. These forms use the converted operand values and retain the left character type. For a count explicitly converted to a character type, the shift-count validity rule applies to the converted unsigned value, not the pre-conversion value. A shift with a character left operand may also use an independently typed integer count, which retains its integer type and is subject to the same shift-count validity rule. The operation retains the left character type and uses the corresponding unsigned shift semantics.
 
-\begin{openitem}
-Mixed-width character operations, mixed-character-type operations and character/integer operand combinations beyond the established shift and contextual rules remain to be specified. Whether a typed integer mask or arithmetic operand may be used directly is not settled by these provisions. The contextual integer-literal rules do not by themselves establish character context for a literal mask or count. No common promotion hierarchy is implied.
-\end{openitem}
 
 \subsection{Enumeration Conversions}
 
 \provision\label{prov:enumeration-conversions}
-An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Neither scoped nor unscoped enumerations implicitly convert to Boolean values. Integer-to-enumeration conversion requires an explicit conversion.
+An explicit conversion may convert an integer to an enumeration or an enumeration to an integer, using the enumeration's underlying integer representation and the applicable integer conversion rules. An integer converted to an enumeration need not equal a named enumerator. A direct conversion between distinct enumeration types is ill-formed. Unscoped enumerations may implicitly convert to integers; scoped enumerations do not implicitly convert to integers. Built-in enumeration-to-Boolean conversion is explicit. Integer-to-enumeration conversion requires an explicit conversion.
 
 
 \subsection{Pointer Differences}\label{sec:pointer-differences}
@@ -463,22 +532,15 @@ Otherwise the operands shall identify positions in the same array of the pointed
 \provision
 If the operands are neither both null nor positions in the same array of the required type, or if the index difference is not representable in \code{ptrdiff}, the behavior is undefined.
 
-\begin{openitem}
-The remaining pointer conversion and arithmetic rules remain to be specified.
-\end{openitem}
-
 
 \subsection{Pointer Conversions}\label{sec:pointer-conversions}
 
 \provision\label{prov:null-pointer-literal}
-The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. Explicit conversion to \code{bool} yields \code{false}. No implicit conversion to \code{bool} is permitted.
+The literal \code{nullptr} denotes the single value of a distinct null pointer literal type. It is not an integer or a pointer type. A value of this type implicitly converts to a null pointer of any object pointer or function pointer type. It does not implicitly convert to an integer type. Comparing a pointer with \code{nullptr} using \code{==} or \code{!=} compares that pointer with a null pointer of its type; two null pointer literal values compare equal. An explicit built-in conversion to \code{bool} yields \code{false}.
 
-\begin{openitem}
-The spelling of the null pointer literal type when named in a type specifier, its representation, and conversion and comparison details not specified above remain to be specified. Its interaction with pointer-to-member types remains open with those types.
-\end{openitem}
 
 \provision\label{prov:pointer-cast-qualification}
-An explicit pointer conversion uses cast syntax, for example \code{(T*)p}. An ordinary cast uses static type information; it shall not perform dynamic type checking or remove readonly qualification (\code{const} qualification or the default readonly designation of a reference or pointer). Removal of readonly qualification requires a separate intrinsic. The cast performs the conversion specified by this document for the target type.
+An explicit pointer conversion uses cast syntax, for example \code{(value_t*)p}. An ordinary cast uses static type information; it shall not perform dynamic type checking or remove readonly qualification (\code{const} qualification or the default readonly designation of a reference or pointer). Removal of readonly qualification requires a separate intrinsic. The cast performs the conversion specified by this document for the target type.
 
 \provision\label{prov:void-pointer-conversion}
 A pointer to an object type may implicitly convert to \code{void*}, subject to the applicable qualification restrictions. The conversion preserves the pointer value. Conversion from \code{void*} to a pointer to an object type requires an explicit conversion. Explicitly converting the converted value back to its original pointer type recovers the original pointer value.
@@ -492,18 +554,22 @@ A conversion between a pointer type and an integer type shall be explicit. Conve
 \provision
 Neither a pointer conversion nor an integer round trip creates an object, extends its lifetime or storage duration, or permits access contrary to the applicable alignment and object access requirements.
 
-\begin{openitem}
-The remaining qualification and pointer-conversion rules, including the result of explicitly converting a non-null \code{void*} to a pointer type for which the address is insufficiently aligned, remain to be specified. This item does not reopen cast syntax, the pointer-conversion rules above, or the derived-to-base conversions specified in \S\ref{sec:declarations}. The readonly-removal intrinsic syntax and any additional bit-reinterpretation operation and semantics remain unspecified.
-\end{openitem}
-
 
 \subsection{Conversions and Overload Resolution}\label{sec:conversions}
 
 \provision\label{prov:user-defined-conversion-sequence}
-There are no implicit integer promotions in this language. The conversion model does not provide implicit common-type conversions for integer operands of built-in arithmetic, comparison, or bitwise operators. Their operand-type requirements apply independently of the conversion sequences permitted for other purposes. The draft conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, permitted numeric conversions, pointer conversions, and qualification conversions. The explicit-only conversion rule for distinct concrete numeric types and the contextual meta numeric rules apply to viability and conversion sequences. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. An explicitly declared conversion function provides a user-defined conversion from its object type to its result type. A constructor marked \code{implicit} may provide a user-defined conversion from an expression of another type to its class type when it is viable with that expression as its single supplied argument. Matching that expression to the constructor parameter shall use only permitted standard conversions; the constructor itself is the one user-defined conversion in the sequence. Selection is static; no dynamic type check or dispatch selects a conversion function or constructor. Conversion functions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}. An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. The prohibition on implicit conversions to or from \code{bool} applies even to a conversion function or constructor marked \code{implicit}. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
+Integer operands of built-in arithmetic, comparison, and bitwise operators shall meet the independently established operand-type requirements. The conversion model permits a standard conversion sequence or a standard sequence followed by one user-defined conversion and another standard conversion sequence. Standard conversions include value transformations, permitted numeric conversions, pointer conversions, and qualification conversions. The explicit-only conversion rule for distinct concrete numeric types and the contextual meta numeric rules apply to viability and conversion sequences. An accessible, unambiguous derived-to-base pointer or reference conversion is a standard conversion of conversion rank. An explicitly declared conversion function provides a user-defined conversion from its object type to its result type.
+
+A constructor marked \code{implicit} may provide a user-defined conversion from an expression of another type to its class type when it is viable with that expression as its single supplied argument. Matching that expression to the constructor parameter shall use only permitted standard conversions; the constructor itself is the one user-defined conversion in the sequence. Selection is static; no dynamic type check or dispatch selects a conversion function or constructor. Conversion functions are explicit by default and are unavailable in an implicit conversion sequence unless their declaration begins with \code{implicit}.
+
+An explicit cast may request a conversion function that is not marked \code{implicit}, but it does not select a constructor. Copy or move construction of an exact-type object parameter uses the corresponding special member and is not itself a user-defined conversion.
 
 \provision\label{prov:call-candidate-viability}
-For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}. For an ordinary instance member-function call on an existing object, the receiver marker shall be present exactly when the selected object parameter requires mutable access. An owned mutable temporary is exempt from the explicit marker requirement, and a mutable-receiver candidate is preferred over an otherwise equally good immutable-receiver candidate. Applying the prefix operator to a const reference as an expression does not grant mutable access; an attempted mutable call remains ill-formed. The implicit receiver of a constructor or destructor is not a supplied argument or an explicitly declared object parameter for overload matching or marker checking. Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
+For an overloaded function call, constructor invocation, or operator expression, name lookup first forms the candidate set. A candidate is viable only if it accepts the supplied number of arguments and object parameter, if any, every argument can be matched to its corresponding parameter by the applicable deduction and allowed implicit conversion rules, and its explicit constraint, if any, is satisfied. For an explicit function call or constructor invocation, marker presence is part of candidate viability: each argument shall be marked with \code{@} exactly when its corresponding parameter is declared \code{mut}.
+
+For an ordinary instance member-function call on an existing object, the receiver marker shall be present exactly when the selected object parameter requires mutable access. An owned mutable temporary is exempt from the explicit marker requirement, and a mutable-receiver candidate is preferred over an otherwise equally good immutable-receiver candidate. Applying the prefix operator to a const reference as an expression does not grant mutable access; an attempted mutable call remains ill-formed. The implicit receiver of a constructor or destructor is not a supplied argument or an explicitly declared object parameter for overload matching or marker checking.
+
+Operator notation remains exempt from these marker requirements and may obtain the mutable access required by the operator. A candidate requiring an explicit user-defined conversion is not viable. A deleted declaration remains a candidate and participates in viability and ranking; if it is selected, the call or initialization is ill-formed.
 
 Subject to the owned-temporary receiver preference above, among viable candidates, one candidate is better than another when its conversion sequence is no worse for every argument and object parameter and better for at least one. When all conversion sequences tie, explicit constraints are compared as specified in \S\ref{sec:templates}. If the constraints are equivalent, a non-template declaration is better than a function-template specialization. Tied function-template specializations are compared by the parameter-pattern ordering rules in \S\ref{sec:templates}; remaining incomparable patterns are unordered. A call is well-formed only when exactly one viable candidate is better than every other viable candidate. No viable candidate makes the call ill-formed; the absence of one unique best candidate makes it ambiguous.
 
@@ -515,10 +581,6 @@ A candidate rejected because its explicit constraint is unsatisfied is a specula
 
 \provision
 For a function template candidate, deduction under \S\ref{sec:templates} occurs before implicit conversions are considered. A deduction failure makes the candidate nonviable; a conversion sequence shall not repair a failed deduction.
-
-\begin{openitem}
-The remaining conversion rules applied after deduction, permitted numeric conversion rankings and details of explicit numeric conversions, conversion-function semantics, constructor conversion candidate ordering not resolved by the specified conversion ranks, and reference-binding rankings remain to be specified. This item does not reopen cast syntax, the distinction between casting and construction or the prohibition on implicit integer arithmetic promotions or conversions, or implicit conversions to or from Boolean types.
-\end{openitem}
 
 
 \subsection{Relocation Expressions}\label{sec:relocation-expressions}
@@ -534,7 +596,9 @@ An operand of relocation shall designate an object within its lifetime or produc
 A base-class subobject shall not be the object designated by a relocation operand. This prohibition applies whether the base subobject is designated directly or through a pointer or reference. A complete derived object remains eligible for relocation under the ordinary rules. This prohibition does not prevent a generated move constructor from moving its base subobjects as part of moving the complete derived object; those subobject steps do not yield independent relocation results.
 
 \provision
-A subobject relocation designates a non-static class data member or array element through a sequence of member accesses using \code{.} and/or subscripts, rooted in the name of an identity. A member relocation is the class-member case of this operation. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object or array. Each access shall designate a non-static data member or array element. Subscript expressions are evaluated once. The root object and all members on the path shall be within their lifetimes. No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall support physical relocation under \S\ref{sec:relocation-from-temporary-reference}; otherwise the member relocation is ill-formed.
+A subobject relocation designates a non-static class data member or array element through a sequence of member accesses using \code{.} and/or subscripts, rooted in the name of an identity. A member relocation is the class-member case of this operation. Parentheses around the operand or any receiver in the sequence do not change this classification. The root identity shall designate a complete class object or array. Each access shall designate a non-static data member or array element. Subscript expressions are evaluated once. The root object and all members on the path shall be within their lifetimes.
+
+No member on the path shall have an independent bearer of destruction responsibility. Each named path step is resolved under the ordinary or access-qualified lookup rules in \S\ref{sec:declarations}. An access qualifier selects the member at that step and contributes no path step. The root and each selected member remain subject to the ordinary mutability and lifetime requirements. The selected member shall support physical relocation under \S\ref{sec:relocation-from-temporary-reference}; otherwise the member relocation is ill-formed.
 
 \provision\label{prov:subobject-relocation-result}
 Evaluation physically relocates the selected member or element into independent result storage, ending its lifetime and occupancy at the original member storage. The independent result storage shall not overlap storage occupied by the selected member or any enclosing object. The member-relocation expression yields a temporary reference to the relocated object that bears its destruction responsibility. The member is left unoccupied; no replacement object is implicitly constructed.
@@ -566,27 +630,24 @@ When a relocation operand produces a temporary value materialized as a complete 
 \begin{example}
 
 \begin{cbcode}
-Foo x = Foo();
-Foo* ptr = &x;
+A x = A();
+A* ptr = &x;
 discard $*ptr;
 \end{cbcode}
 At evaluation of \code{$*ptr}, destruction responsibility for the designated object is borne by \code{x}. The operation violates the execution requirement for relocation through a pointer and has undefined behavior.
 \end{example}
 
 \begin{example}
-Assume \code{Foo::member} has type \code{Bar}, \code{Bar} supports physical relocation and can be initialized again, and \code{Foo::inspect} returns \code{void}.
+Assume \code{A::member} has type \code{B}, \code{B} supports physical relocation and can be initialized again, and \code{A::inspect} returns \code{void}.
 
 \begin{cbcode}
-Foo x = Foo();
-Bar member = $x.member;
+A x = A();
+B member = $x.member;
 x.inspect();
 \end{cbcode}
 The member relocation extracts the member, leaving its storage unoccupied. The call may use the still-live enclosing object, subject to the prohibition on accessing the unoccupied member. If ordinary destruction attempts to destroy the unoccupied member, the behavior is undefined. The member may be reconstructed before that step, or the enclosing object may be abandoned.
 \end{example}
 
-\begin{openitem}
-The materialization rules for value operands remain to be specified.
-\end{openitem}
 
 \subsubsection{Relocated Identities}\label{sec:relocated-identities}
 
@@ -602,7 +663,7 @@ Indirect relocation does not change the statically tracked direct-relocation sta
 \begin{example}
 
 \begin{cbcode}
-Foo x = Foo();
+A x = A();
 
 if (condition) {
     discard $x;
@@ -619,67 +680,81 @@ new expression = "new", unary expression, "@", unary expression;
 \end{grammarcode}
 
 \provision
-In a new-expression, the first operand shall denote construction of an object of type \(T\). The second operand shall have type \(T*\) and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. The grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
+In a new-expression, the first operand shall denote construction of an object of type \code{value_t}. The second operand shall have type \code{value_t*} and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. The grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
 
 \provision
 The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating the object under construction at that storage position. When the construction operand uses a supported constructor-call form, its argument markers follow the constructor rules in \S\ref{sec:declarations}; the \code{@} between the new-expression operands remains the storage separator. An operation in this sequence is performed only after the preceding operations have completed normally.
 
 \provision\label{prov:new-construction-result}
-If construction completes normally, the expression yields an ordinary reference of type \(T\code{&}\) to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).
+If construction completes normally, the expression yields an ordinary reference of type \code{value_t&} to the constructed object. If construction is canceled, it yields no reference. After cleanup, the constructor failure is available at the site of the new-expression (\S\ref{sec:construction} and \S\ref{sec:constructor-failures}).
 
 \provision
-A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \(T\). It shall not schedule automatic destruction of the constructed object.
+A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \code{value_t}. It shall not schedule automatic destruction of the constructed object.
 
 \provision
-A direct new-expression may be used where \S\ref{sec:statements} permits a discardable expression. Discarding its result discards only the ordinary reference produced by the new-expression; it does not end the constructed object's lifetime or release the supplied storage.
+The result of a new-expression is discardable. In the statement contexts specified in \S\ref{sec:statements}, it implicitly converts to \code{void}. Discarding the ordinary reference leaves the constructed object alive in the supplied storage.
 
 \begin{example}
 
 \begin{cbcode}
-new Foo(get_value()) @ get_storage();
+new A(get_value()) @ get_storage();
 \end{cbcode}
-Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{Foo} is constructed in the storage designated by the pointer returned by \code{get_storage()}. The expression statement discards the resulting ordinary reference; the constructed object remains within its lifetime in the supplied storage.
+Evaluation calls \code{get_storage()} before \code{get_value()}. If both calls complete normally, \code{A} is constructed in the storage designated by the pointer returned by \code{get_storage()}. The expression statement discards the resulting ordinary reference; the constructed object remains within its lifetime in the supplied storage.
 \end{example}
 
 \begin{example}
 
 \begin{cbcode}
-discard $(new Foo() @ ptr);
+discard $(new A() @ ptr);
 \end{cbcode}
-Assuming \code{ptr} designates available storage, the new-expression constructs \code{Foo} there and yields an ordinary reference to it. Relocation through that valid designation acquires previously unassigned destruction responsibility; the temporary reference destroys the object at the end of the full expression.
+Assuming \code{ptr} designates available storage, the new-expression constructs \code{A} there and yields an ordinary reference to it. Relocation through that valid designation acquires previously unassigned destruction responsibility; the temporary reference destroys the object at the end of the full expression.
 \end{example}
 
 
 \subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
 
 \begin{grammarcode}
-result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
+result dispatch expression =
+    postfix operand, result dispatch suffix, {result dispatch suffix};
+
 result dispatch suffix = "??", (abbreviated dispatch type |
     ["(", type, ")"], result dispatch body);
-abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
-result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
-result dispatch branch = result dispatch label, unlabeled statement, {unlabeled statement};
-result dispatch label = ((["return" | "raise"], "default", [identifier]) | ("case", type, [identifier])), ":";
+
+abbreviated dispatch type =
+    primitive type keyword | type name | "(", type, ")";
+
+result dispatch body =
+    "{", result dispatch branch, {result dispatch branch}, "}";
+
+result dispatch branch =
+    result dispatch label, unlabeled statement, {unlabeled statement};
+
+result dispatch label =
+    ((["return" | "raise"], "default", [identifier]) | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
 \provision
-A result dispatch expression applies each dispatch suffix to the result of the expression to its left. For a function result represented by a tagged union, evaluation shall first determine the active alternative. For a raised failure from a function call or construction, the same compound form may handle the failure as specified in \S\ref{sec:constructor-failures}.
+A result dispatch expression applies each dispatch suffix to the result of the expression to its left. For a tagged-union operand, evaluation shall determine its active alternative. This rule applies equally to a value obtained by a call, a construction, a variable access, or any other expression. For a raised failure from a function call or construction, the same compound form may handle the failure as specified in \S\ref{sec:constructor-failures}.
 
 \provision
-For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type, unless the form supplies an explicit result type. Each reachable \code{yield} in a failure-handling branch shall establish the dispatch expression's result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \(T\), a temporary reference to an object of type \(T\) contributes \(T\) and move construction applies.
+For compound dispatch that handles a constructor failure, successful evaluation of the left operand retains that operand's result type, including an ordinary reference type, unless the form supplies an explicit result type. Each reachable \code{yield} in a failure-handling branch shall establish the dispatch expression's result type. For an ordinary-reference result, the operand shall be an ordinary designation that binds the reference; a temporary reference cannot be the reference result. For an object result of type \code{value_t}, a temporary reference to an object of type \code{value_t} contributes \code{value_t} and move construction applies.
 
 \provision\label{prov:dispatch-branch-scope}
-A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in an abbreviated dispatch shall be parenthesized, as in \code{value ?? (T*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? T * *p} parses as \code{(f() ?? T) * (*p)}; a pointer alternative is written \code{f() ?? (T*)}. In compound dispatch, an optional parenthesized type before the branch body is an explicit result type, not an alternative selector. It may be any complete type specifier, including qualified pointer and reference types. A compound dispatch branch consists of its label followed by a sequence of one or more statements, up to the next label of the same dispatch or the closing brace of the dispatch body. No additional braces are required. Each branch introduces its own block scope (\S\ref{sec:scopes}); a compound statement within the branch introduces a nested block scope. At the branch statement-sequence level, a result dispatch label starts a new branch rather than a statement of the preceding branch. Labels belonging to nested statements or nested result dispatch expressions are not labels of the enclosing result dispatch.
+A bare abbreviated dispatch type is a primitive type keyword or a type name, which may be qualified and may include template arguments; it does not include type qualifiers or pointer or reference suffixes. A complete type specifier in an abbreviated dispatch shall be parenthesized, as in \code{value ?? (value_t*)}. A pointer or reference suffix following a bare type name is parsed as part of the surrounding expression, not as part of the dispatch type. Thus \code{f() ?? value_t * *p} parses as \code{(f() ?? value_t) * (*p)}; a pointer alternative is written \code{f() ?? (value_t*)}.
+
+In compound dispatch, an optional parenthesized type before the branch body is an explicit result type, not an alternative selector. It may be any complete type specifier, including qualified pointer and reference types. A compound dispatch branch consists of its label followed by a sequence of one or more statements, up to the next label of the same dispatch or the closing brace of the dispatch body. No additional braces are required. Each branch introduces its own block scope (\S\ref{sec:scopes}); a compound statement within the branch introduces a nested block scope.
+
+At the branch statement-sequence level, a result dispatch label starts a new branch rather than a statement of the preceding branch. Labels belonging to nested statements or nested result dispatch expressions are not labels of the enclosing result dispatch.
 
 \provision
-For compound dispatch on a function result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \(T\) contributes \(T\); an ordinary designation of an object of type \(T\) contributes \(T\) and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \(T\) contributes \(T\) and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit conversion. The type shall not be inferred from unresolved overload candidates.
+For compound dispatch on a tagged-union result, the type of the dispatch expression is determined by an already-known expected type when its use supplies one independently of overload resolution. Each reachable value-yielding statement shall initialize that type by the ordinary initialization rules. Without such an expected type, all reachable value-yielding statements shall contribute the same semantic object type: a value of type \code{value_t} contributes \code{value_t}; an ordinary designation of an object of type \code{value_t} contributes \code{value_t} and initializes the result from that designation under the ordinary initialization rules; and a temporary reference to an object of type \code{value_t} contributes \code{value_t} and initializes the result from that designated object. A context-dependent literal requires an already-known expected type or an explicit conversion. The type shall not be inferred from unresolved overload candidates.
 
 When no expected type is supplied, if reachable \code{yield} statements exist and all are valueless, the result type is \code{void}. A valueless yield shall not be mixed with a value-yielding statement. When an expected type is supplied, a valueless yield is permitted only if that type is \code{void}. If no reachable \code{yield} exists because every reachable path explicitly transfers control out of the dispatch, the dispatch has no normal result and initializes no result object.
 
 \provision\label{prov:dispatch-explicit-exit}
 An object result of a compound dispatch is initialized directly in a destination supplied by its use when that destination has exactly the dispatch's established result type. If the surrounding destination has a different type, the dispatch first establishes its own result and the surrounding initialization applies its ordinary conversion rules. An ordinary-reference result is established by binding, not by object construction. A \code{yield} does not require an intermediate object solely to move an object result again. Every reachable path through a handler shall explicitly terminate by an appropriate control transfer, either by yielding from the dispatch or by transferring control out of the branch and dispatch. A branch whose end can be reached by normal completion under \S\ref{sec:static-reachability} is ill-formed, including for a \code{void} result. Implicit handler completion and implicit fallthrough into another handler are prohibited. A control transfer whose destination remains within the branch does not satisfy this requirement.
 
-When a compound dispatch supplies an explicit result type \(T\), that type determines the dispatch expression's type. If the left operand completes normally with a value, that value initializes the result of type \(T\) under the ordinary initialization rules, as if yielded by the dispatch. The handler branches run only for the handled alternative or failure; any reachable \code{yield} in a branch shall initialize \(T\). A branch path that explicitly transfers control out of the dispatch instead of establishing its result does not need to yield. Without an explicit result type, the existing result type determination rules apply.
+When a compound dispatch supplies an explicit result type \code{value_t}, that type determines the dispatch expression's type. If the left operand completes normally with a value, that value initializes the result of type \code{value_t} under the ordinary initialization rules, as if yielded by the dispatch. The handler branches run only for the handled alternative or failure; any reachable \code{yield} in a branch shall initialize \code{value_t}. A branch path that explicitly transfers control out of the dispatch instead of establishing its result does not need to yield. Without an explicit result type, the existing result type determination rules apply.
 
 \begin{example}
 \begin{cbcode}
@@ -703,11 +778,11 @@ Otherwise the active alternative and its associated value, if any, shall be prop
 \begin{example}
 
 \begin{cbcode}
-fn search() -> Foo | usize | void;
+fn search() -> A | usize | void;
 
-Foo foo = search() ?? Foo;
+A foo = search() ?? A;
 \end{cbcode}
-The associated \code{Foo} value is used if the \code{Foo} alternative is active. Otherwise the enclosing function propagates the active value by type.
+The associated \code{A} value is used if the \code{A} alternative is active. Otherwise the enclosing function propagates the active value by type.
 \end{example}
 
 \begin{example}
@@ -718,9 +793,6 @@ allocate() ?? err_alloc
 The selected alternative has type \code{err_alloc}. If a different alternative is active, the ordinary propagation rule applies.
 \end{example}
 
-\begin{openitem}
-Only an alternative of the same type is propagated by the rule stated here. Conversion of a propagated alternative is not implicit; any conversion rules that preserve its typed identity remain to be specified.
-\end{openitem}
 
 \subsubsection{Compound Form}
 
@@ -730,7 +802,9 @@ In compound dispatch on a function result represented by a tagged union, a case 
 A compound dispatch may handle ordinary tagged-union alternatives and raised failures in the same body. An explicit case type matches the associated value by semantic type in either channel. If the same type occurs in both interfaces, a single explicit case handles both occurrences; the case body observes the corresponding value under the ordinary case-binding rules, and its yields establish the same dispatch result under the ordinary yield rules. This matching does not merge the channels of an unhandled outcome. Each ordinary alternative of a tagged-union result shall match an explicit case or an applicable default. A single ordinary result may pass through an otherwise failure-only dispatch unchanged. Raised alternatives that have no matching case or applicable default propagate automatically, subject to the enclosing explicit or inferred failure interface. A duplicate explicit case type is ill-formed, including when that type occurs in both interfaces.
 
 \provision\label{prov:dispatch-case-binding}
-In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A raised failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type in its designated channel or channels not named by an explicit case. An explicit case of a shared type excludes both occurrences from default coverage; without an explicit case, channel-specific defaults cover only their designated occurrence. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
+In a case branch, an identifier following the type binds the associated value, if present, within that branch. Binding the associated value does not itself construct a copy or transfer destruction responsibility. A raised failure’s payload and its designation remain valid through the handling branch, subject to explicit lifetime-ending operations. A default branch without an identifier does not introduce a payload binding. A default branch with an identifier is instantiated independently for every semantic alternative or failure payload type in its designated channel or channels not named by an explicit case.
+
+An explicit case of a shared type excludes both occurrences from default coverage; without an explicit case, channel-specific defaults cover only their designated occurrence. Each instantiation binds its identifier to the associated value under the same rules as a case binding of that concrete type. If any covered alternative has no associated value, a binding default is ill-formed. Each instantiation shall independently satisfy the ordinary type, lifetime, control-flow and result rules; an invalid instantiation makes the dispatch ill-formed. Only the instantiation corresponding to the selected alternative executes. If no alternative remains, no instantiation is required.
 
 \begin{example}
 \begin{cbcode}
@@ -748,23 +822,29 @@ A \code{yield} statement completes evaluation of its target dispatch expression 
 \begin{example}
 
 \begin{cbcode}
-Foo result = operation() ?? {
-    case Foo value:
-        Bar local = Bar();
-        yield Foo();
+A result = operation() ?? {
+    case A value:
+        B local = B();
+        yield A();
 };
 \end{cbcode}
 The yielded result is established before \code{local} is destroyed on exit from the branch.
 \end{example}
 
-\begin{openitem}
-Initialization from a relocated payload follows \S\ref{sec:relocation-expressions} and the ordinary initialization rules.
-\end{openitem}
 
 \subsubsection{Handling Raised Failures}\label{sec:constructor-failures}
 
 \provision\label{prov:raised-failure-propagation}
-A raised failure is a typed returned outcome of the called operation, not a thrown exception. After the call completes its ordinary scope-exit or construction-failure cleanup, the caller examines the returned outcome. Unless compound dispatch handles the failure at that call site, it propagates by returning the failure outcome from the enclosing function or canceling the enclosing construction, as applicable. This is ordinary result-based control flow, not exception throwing, catching or exception-stack unwinding. Raised failures and ordinary results are distinct semantic channels of a returned outcome, with no prescribed physical representation or ABI: a declared or inferred \code{!} payload propagates automatically through compatible enclosing functions and must be handled when it cannot propagate, while a \code{|} result alternative is an ordinary returned value that is handled only when the caller explicitly dispatches on it. A raised failure from an ordinary function propagates through each enclosing ordinary function whose effective failure set contains that exact payload type, including a type inferred by \code{var}; it becomes the caller's raised outcome and does not select an ordinary return alternative. A raised failure from a call in a constructor cancels that constructor and propagates when its payload type is in the constructor's effective failure set. A constructor selected for an implicit conversion participates in the same construction-failure and propagation rules as any other constructor. In particular, if construction of a converted argument fails, the target function is not invoked. A failure from a base, member or array-element initializer propagates through an enclosing constructor and contributes to its effective failure set as specified in \S\ref{sec:construction}. A constructor failure from construction within an ordinary function propagates when its payload type is in the function's effective failure set. A raised type absent from the enclosing context's effective failure set shall be handled at the call or construction site, except that an unhandled raised outcome escaping program-duration initialization at global, namespace or shared class scope terminates execution under \S\ref{sec:program-storage}; only ordinary alternatives require exhaustive handling. The payload and its destruction responsibility propagate without conversion or reinitialization. A handled failure does not propagate from that site. A failure declaration containing \code{var} infers unhandled outcomes that return from the enclosing operation under \S\ref{sec:raise-statements}; it does not infer a failure merely because the callee can produce it if all such outcomes are handled.
+A raised failure is a typed outcome of an operation. The operation completes its scope-exit or construction-failure cleanup and establishes the raised payload in its returned outcome. Raised outcomes follow the operation's effective failure interface; ordinary result alternatives follow its ordinary result type.
+
+\provision
+If compound dispatch handles a raised outcome at the operation site, its handler executes after cleanup. Otherwise the outcome propagates through the enclosing ordinary function or constructor when its effective failure set contains the exact payload type. Propagation transfers the payload and its destruction responsibility unchanged.
+
+\provision
+For a constructor, propagation cancels construction according to \S\ref{sec:construction}. Construction selected by implicit conversion follows the same rules; a failure during argument construction cancels the enclosing call before invocation. Failures from base, member and array-element initialization contribute to the enclosing constructor's effective failure set.
+
+\provision
+A raised outcome outside the enclosing operation's effective failure set shall be handled at the call or construction site. An unhandled outcome escaping program-duration initialization terminates execution under \S\ref{sec:program-storage}. A failure declaration containing \code{var} infers the unhandled payload types that propagate from the enclosing operation. The cases requiring exhaustive dispatch are the ordinary result alternatives.
 
 \provision
 The compound form may be applied at a function-call or construction site. If the call or construction completes normally, an applicable ordinary-alternative branch executes; otherwise a single successful ordinary result passes through unchanged. No raised branch executes on an ordinary outcome. For a new-expression that result is the reference specified in \S\ref{sec:new-expressions}. A new-expression followed by compound dispatch is parenthesized, as in \code{(new Foo() @ storage) ??} \texttt{\{ ... \}}; dispatch handles that construction’s failure after cleanup.
@@ -778,11 +858,11 @@ A handler path shall explicitly transfer control as specified for the compound f
 \begin{example}
 
 \begin{cbcode}
-Foo value = Foo() ?? {
+A value = A() ?? {
     case unavailable_error: yield make_fallback();
 };
 \end{cbcode}
-The branch supplies a replacement result for a failure with payload type \code{unavailable_error}. It is not executed when \code{Foo()} completes normally.
+The branch supplies a replacement result for a failure with payload type \code{unavailable_error}. It is not executed when \code{A()} completes normally.
 \end{example}
 
 \provision
@@ -790,28 +870,24 @@ An unhandled raised failure propagates from the call site under the effective fa
 
 \begin{example}
 \begin{cbcode}
-class out_of_bounds {};
+class B {};
 
-class array_view {
-    fn operator[](usize index) -> i32 ! out_of_bounds;
+class A {
+    fn operator[](usize index) -> i32 ! B;
 };
 
-fn read(array_view view) -> i32 ! out_of_bounds {
+fn read(A view) -> i32 ! B {
     return view[4];
 }
 
-fn safe_read(array_view view) -> i32 {
+fn safe_read(A view) -> i32 {
     return view[4] ?? {
-        case out_of_bounds: yield -1;
+        case B: yield -1;
     };
 }
 \end{cbcode}
-The overloaded subscript may raise \code{out_of_bounds}. The failure propagates through \code{read}, whose effective failure set includes that type, and \code{safe_read} handles it at the operator call site.
+The overloaded subscript may raise \code{B}. The failure propagates through \code{read}, whose effective failure set includes that type, and \code{safe_read} handles it at the operator call site.
 \end{example}
 
 \provision
 On construction failure, no object is established and the destination becomes available only after required cleanup; a handler shall not treat it as a successfully constructed object. For a failed ordinary function call, its ordinary result is not established. A recovery \code{yield} establishes the result of the dispatch expression. The surrounding initialization or return consumes that result under its ordinary rules.
-
-\begin{openitem}
-Abbreviated dispatch for raised failures remains to be specified.
-\end{openitem}

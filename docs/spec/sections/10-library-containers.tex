@@ -1,0 +1,385 @@
+\subsection{Vector}\label{sec:standard-vector}
+
+\begin{cbcode}
+template<typename element_t>
+class vector {
+  public:
+    fn vector();
+    fn ~vector();
+    fn reserve(mut this, usize capacity)
+        -> void | allocation_failure | overflow;
+    fn emplace_back(mut this)
+        -> mut element_t& | allocation_failure | overflow;
+    fn push_back(mut this, element_t value)
+        -> void | allocation_failure | overflow;
+    fn resize(mut this, usize length)
+        -> void | allocation_failure | overflow;
+    fn pop_back(mut this);
+    fn clear(mut this);
+    fn length(this) -> usize;
+    fn size(this) -> usize;
+    fn capacity(this) -> usize;
+    fn max_size(this) -> usize;
+    fn empty(this) -> bool;
+    fn data(auto this) -> auto(this) element_t*;
+    fn at(auto this, usize index)
+        -> auto(this) element_t& | out_of_range;
+    fn operator[](auto this, usize index)
+        -> auto(this) element_t& ! out_of_range;
+}
+\end{cbcode}
+
+\provision
+The \code{std::vector} module shall provide a dynamically sized owning contiguous sequence of live objects. A newly constructed vector is empty. The vector owns its allocation and destroys all live elements before releasing it. Element access and mutation use the receiver's mutability.
+
+\provision
+\code{size()} and \code{length()} return the number of live elements; \code{capacity()} reports the number of element positions available in the current allocation; \code{empty()} returns whether the size is zero. \code{data()} returns the start of the storage. The maximum supported count is the largest representable byte-count quotient; zero-size element types have a maximum count of zero in this interface.
+
+\provision
+\code{reserve(count)} shall establish capacity at least count while preserving element order and values. If existing capacity suffices, the storage and its existing element designations remain unchanged. Growth may relocate existing elements; relocation shall be valid and infallible. Allocation or size overflow returns the corresponding failure and preserves the existing vector.
+
+\provision
+\code{push_back(value)} appends an owned element; \code{emplace_back()} default-constructs a new element and returns its mutable reference. \code{resize(count)} truncates and destroys trailing elements or appends default-constructed elements until the requested size is reached. The applicable element move and default construction operations shall meet the infallible-construction requirements. These operations return allocation or overflow failures before modification when growth cannot be performed.
+
+\provision
+\code{pop_back()} destroys and removes the last element when present. \code{clear()} destroys all elements in reverse order, retaining the allocation. \code{at(index)} supplies an element reference or \code{out_of_range} as an ordinary result; subscripting raises \code{out_of_range} when the index is outside the live sequence. Access and size queries have constant complexity.
+
+\subsection{Owning String}\label{sec:standard-string}
+
+\begin{cbcode}
+template<typename char_t>
+class basic_string {
+  public:
+    fn basic_string();
+    fn ~basic_string();
+    fn reserve(mut this, usize capacity)
+        -> void | allocation_failure | overflow;
+    fn resize(mut this, usize length)
+        -> void | allocation_failure | overflow;
+    fn append(mut this, char_t* data, usize length)
+        -> void | allocation_failure | overflow;
+    fn append(mut this, basic_string& other)
+        -> void | allocation_failure | overflow;
+    fn append(mut this, char_t* data)
+        -> void | allocation_failure | overflow;
+    fn assign(mut this, char_t* data, usize length)
+        -> void | allocation_failure | overflow;
+    fn to_string(this) -> basic_string | allocation_failure | overflow;
+    fn clone(this) -> basic_string | allocation_failure | overflow;
+    fn concat(this, char_t* other) -> basic_string | allocation_failure | overflow;
+    fn push_back(mut this, char_t value)
+        -> void | allocation_failure | overflow;
+    fn pop_back(mut this);
+    fn clear(mut this);
+    fn size(this) -> usize;
+    fn length(this) -> usize;
+    fn capacity(this) -> usize;
+    fn max_size(this) -> usize;
+    fn empty(this) -> bool;
+    fn data(this) -> char_t*;
+    fn cstr(this) -> char_t*;
+    fn at(auto this, usize index)
+        -> auto(this) char_t& | out_of_range;
+    fn operator[](auto this, usize index)
+        -> auto(this) char_t& ! out_of_range;
+}
+using string = basic_string<char>;
+using wstring = basic_string<wchar>;
+using dstring = basic_string<dchar>;
+\end{cbcode}
+
+\provision
+A \code{basic_string} owns a contiguous sequence of character code units followed by one zero-valued terminating code unit. The size and capacity exclude that terminator. Embedded zero-valued code units are valid within the counted sequence. The empty string has size zero and an accessible zero terminator.
+
+\provision
+Capacity growth and resize obey the corresponding vector storage and error rules, with space reserved additionally for the terminator. The counted append overloads append exactly the supplied code units; the terminated overload reads up to the first zero. Assignment replaces the sequence with the supplied counted sequence. A source subrange of the same string, including its terminating zero when counted explicitly, is supported. Successful mutation preserves the terminating zero. Allocation or overflow failure preserves the previous sequence.
+
+\provision
+\code{clone()} establishes an independently owned copy. \code{push_back}, \code{pop_back}, and \code{clear} operate on the counted sequence. \code{data()} and \code{cstr()} expose a read-only start designation; the terminator is accessible at index size through that designation. \code{at()} and subscript access are bounded by the counted sequence and follow the ordinary-result and raised-failure distinction of vector access.
+
+\subsection{Contiguous Views}\label{sec:contiguous-views}
+
+\provision\label{prov:stdlib-view-basics}
+The types \code{std::span<value_t>} and \code{std::string_view} are non-owning, dynamically sized views of contiguous sequences of objects. Their declarations are exposed through \code{std::span} and \code{std::string_view} modules respectively, and the aggregate \code{std} module. A default-constructed view is empty. A view stores a designation of the start of its range and a count. An empty view may have a null designation. Zero-length arrays have no elements to designate; the detailed construction rules from array references remain open. No operation on a view allocates or releases storage, and a view does not acquire destruction responsibility for any referenced object.
+
+\provision
+For a nonempty view of count \(N\), the designated storage shall contain \(N\) live contiguous objects of the element type accessible with the access qualification of the view. A count-based construction shall satisfy this execution requirement. A view does not extend the lifetime or storage duration of the objects. Access through a view after invalidation of the stored designation, including following physical relocation or destruction of the designated objects, is governed by \S\ref{sec:storage-reuse}. Relocation or copying of a view copies its designation and count without relocating or copying any designated object; it does not affect the lifetime of those objects.
+
+\subsubsection{Span}
+
+\begin{cbcode}
+template<typename value_t>
+class span {
+  public:
+    fn span();
+    fn span(mut value_t* pointer, usize count);
+    fn span(mut vector<value_t>& source);
+    fn size(this) -> usize;
+    fn size_bytes(this) -> usize;
+    fn empty(this) -> bool;
+    fn data(auto this) -> auto(this) value_t*;
+    fn at(auto this, usize index)
+        -> auto(this) value_t& | out_of_range;
+    fn operator[](auto this, usize index)
+        -> auto(this) value_t& ! out_of_range;
+    fn front(auto this) -> auto(this) value_t& | out_of_range;
+    fn back(auto this) -> auto(this) value_t& | out_of_range;
+    fn subspan(mut this, usize offset, usize count)
+        -> span | out_of_range;
+    fn subspan(mut this, usize offset) -> span | out_of_range;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-span-construction}
+A span is constructed from a pointer designating mutable objects of the element type and an element count, or from a mutable \code{std::vector<value_t>} designation. Vector construction observes the vector's current storage and size. An ordinary reference to a span grants element access according to the receiver's mutability: a read-only receiver provides read-only references and pointers and a mutable receiver provides mutable references and pointers. This follows the mutability-deduction convention of the ordinary container interface.
+
+\provision\label{prov:stdlib-span-size}
+\code{size()} returns the count, \code{size_bytes()} returns the count multiplied by the size of the element type, and \code{empty()} is true exactly when the count is zero. \code{data()} returns the start designation. These operations have constant complexity.
+
+\provision\label{prov:stdlib-span-access}
+\code{at(index)} returns an ordinary reference to the element at the given index, or the alternative \code{std::out_of_range} when the index is outside the range. The named functions \code{front()} and \code{back()} return the corresponding ordinary element reference or the ordinary result alternative \code{std::out_of_range} for an empty span. Subscript notation accesses the corresponding element and raises \code{std::out_of_range} on invalid access. These operations do not transfer destruction responsibility and have constant complexity.
+
+\provision\label{prov:stdlib-span-subrange}
+\code{subspan(offset, count)} on a mutable receiver returns another span designating the indicated subrange. The single-argument form selects the remainder beginning at the offset. If the offset exceeds the size or the requested count exceeds the remaining size, the operation returns \code{std::out_of_range}. An offset equal to the size is valid for an empty subrange. No referenced object is constructed, destroyed or relocated. Subspan construction has constant complexity.
+
+
+\subsubsection{String View}
+
+\begin{cbcode}
+template<typename char_t>
+class basic_string_view {
+  public:
+    fn basic_string_view();
+    fn basic_string_view(char_t* pointer, usize count);
+    implicit fn basic_string_view(char_t* terminated);
+    implicit fn basic_string_view(basic_string<char_t>& source);
+    fn size(this) -> usize;
+    fn length(this) -> usize;
+    fn empty(this) -> bool;
+    fn data(this) -> char_t*;
+    fn at(this, usize index) -> char_t& | out_of_range;
+    fn operator[](this, usize index) -> char_t& ! out_of_range;
+    fn front(this) -> char_t& | out_of_range;
+    fn back(this) -> char_t& | out_of_range;
+    fn substr(this, usize offset, usize count)
+        -> basic_string_view | out_of_range;
+    fn substr(this, usize offset)
+        -> basic_string_view | out_of_range;
+    fn compare(this, basic_string_view other) -> i32;
+    fn equals(this, basic_string_view other) -> bool;
+    fn starts_with(this, basic_string_view prefix) -> bool;
+    fn ends_with(this, basic_string_view suffix) -> bool;
+    fn find(this, basic_string_view needle, usize position) -> usize;
+    fn find(this, basic_string_view needle) -> usize;
+    fn find(this, char_t needle, usize position) -> usize;
+    fn find(this, char_t needle) -> usize;
+}
+using string_view = basic_string_view<char>;
+using wstring_view = basic_string_view<wchar>;
+using dstring_view = basic_string_view<dchar>;
+\end{cbcode}
+
+\provision\label{prov:stdlib-stringview-construction}
+A string view designates a sequence of \code{char} objects through read-only access. It can be constructed from a pointer and a count, from a pointer to a null-terminated character sequence (scanning until the first zero code unit, excluding that unit), or from a reference to \code{std::string}. The constructors from a pointer to a null-terminated character sequence and from a read-only reference to \code{std::string} are marked \code{implicit}. The count-based and string-reference forms have constant complexity; null-terminated construction is linear in the sequence length. A string view is not required to designate a null-terminated sequence.
+
+\provision\label{prov:stdlib-stringview-access}
+\code{size()}, \code{length()}, \code{empty()}, \code{data()}, \code{at()}, subscript notation, \code{front()}, and \code{back()} have the corresponding semantics of the span operations, with read-only character access. \code{substr(offset, count)} returns a view beginning at the offset with the lesser of the given count and the remaining number of characters. The single-argument form selects the remainder. An offset greater than the size returns \code{std::out_of_range}. Substring construction has constant complexity.
+
+\provision\label{prov:stdlib-stringview-comparison}
+\code{compare(other)} compares the sequences lexicographically by their nonnegative character code-unit values, returning a negative value, zero, or a positive value for less, equal, or greater respectively. It examines at most the length of the shorter sequence. \code{equals(other)} and the equality operator \code{==} are true exactly when compare returns zero. \code{starts_with(prefix)} and \code{ends_with(suffix)} test for the designated prefix or suffix; the empty sequence satisfies either test. These operations have linear complexity in the number of characters compared.
+
+\provision\label{prov:stdlib-stringview-search}
+\code{npos} equals \code{usize::max}. \code{find(needle, position)} returns the least index not less than position at which the entire needle occurs, or npos if there is no such index. The starting position defaults to zero through the single-argument overload. An empty needle occurs at every position up to and including the size. The character overload searches for one character. Character search is linear in the examined range; sequence search has worst-case complexity proportional to the product of the examined range length and needle length.
+
+
+\subsection{Hash Map}\label{sec:standard-hash-map-list}
+
+\begin{cbcode}
+template<typename key_t, typename value_t>
+class hash_map_entry {
+  public:
+    key_t key;
+    value_t value;
+    fn hash_map_entry(key_t key, value_t value);
+}
+
+template<typename key_t, typename value_t,
+    typename policy_t = hash_map_policy<key_t>>
+class hash_map {
+  public:
+    fn hash_map();
+    fn hash_map(initializer_list<hash_map_entry<key_t, value_t>> initial)
+        ! allocation_failure | overflow;
+    fn size(this) -> usize;
+    template<typename query_t>
+    fn find(auto this, query_t& query) -> auto(this) value_t& | void;
+    fn insert(mut this, key_t key, value_t value)
+        -> bool | allocation_failure | overflow;
+    fn insert_or_assign(mut this, key_t key, value_t value)
+        -> void | allocation_failure | overflow;
+}
+\end{cbcode}
+
+\provision
+The map and entry declarations are exposed through the \code{std::hash_map} and aggregate \code{std} modules. An entry has public \code{key} and \code{value} members of the respective types and a constructor taking those two values.
+
+\provision\label{prov:stdlib-map-list}
+The hash map has a constructor taking \code{initializer_list<hash_map_entry<key_t, value_t>}\kern0pt\code{>}. The constructor reads each entry in list order and constructs owned copies of its key and value in accordance with their ordinary construction rules. It does not retain designations of the list's backing elements, or relocate the read-only list entries into the map. Insertion uses the map's key equality and replacement semantics: for equivalent keys, the last entry in the initializer list determines the associated value. The constructor declares the raised outcomes \code{std::allocation_failure} and \code{std::overflow}.
+
+\provision
+A map owns one key and one associated value per equivalence class under its key policy. The default policy compares keys by equality and hashes through the standard hash operation. The policy's hash and equality shall agree for equivalent keys, including heterogeneous queries. A default-constructed map is empty; \code{size()} returns the number of stored key-value pairs.
+
+\provision
+\code{find(query)} supplies the associated value by reference with the receiver's mutability when an equivalent key exists; otherwise it returns the \code{void} alternative. \code{insert(key, value)} establishes a new owned pair and returns true when its key is absent; otherwise it returns false and retains the existing association. \code{insert_or_assign} establishes or replaces the value for the equivalent key. Growth may invalidate earlier reference designations. Allocation and overflow are ordinary failure results.
+
+\subsection{Hash Set}\label{sec:standard-hash-set}
+
+\begin{cbcode}
+template<typename key_t, typename policy_t = hash_map_policy<key_t>>
+class hash_set {
+  public:
+    fn hash_set();
+    fn hash_set(initializer_list<key_t> initial)
+        ! allocation_failure | overflow;
+    fn size(this) -> usize;
+    fn empty(this) -> bool;
+    template<typename query_t>
+    fn contains(this, query_t& query) -> bool;
+    fn insert(mut this, key_t key)
+        -> bool | allocation_failure | overflow;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-set-list}
+The type \code{std::hash_set<key_t, policy_t>} is exposed through the \code{std::hash_set} and aggregate \code{std} modules. Its default key policy is \code{std::hash_map_policy<key_t>}. It owns unique keys; the policy's equality determines membership and equivalent keys shall have equal hashes, including heterogeneous queries. A default-constructed set is empty. The initializer-list constructor takes \code{initializer_list<key_t>}, establishes owned copies of its elements in list order, and raises \code{std::allocation_failure} or \code{std::overflow} on the corresponding failure. An equivalent key already present is not replaced.
+
+\provision\label{prov:stdlib-set-operations}
+\code{size()} returns the number of stored keys and \code{empty()} is true exactly when the size is zero. \code{contains(query)} returns whether an equivalent key is present. \code{insert(key)} transfers the supplied key value to the set when no equivalent key is present and returns true; insertion of an equivalent key leaves the existing key unchanged and returns false. Allocation and overflow failures are ordinary alternatives \code{std::allocation_failure} and \code{std::overflow}.
+
+\subsection{Deque}\label{sec:standard-deque}
+
+\begin{cbcode}
+template<typename element_t>
+class deque {
+  public:
+    fn deque();
+    fn ~deque();
+    fn size(this) -> usize;
+    fn capacity(this) -> usize;
+    fn empty(this) -> bool;
+    fn max_size(this) -> usize;
+    fn reserve(mut this, usize capacity)
+        -> void | allocation_failure | overflow;
+    fn push_back(mut this, element_t value)
+        -> void | allocation_failure | overflow;
+    fn push_front(mut this, element_t value)
+        -> void | allocation_failure | overflow;
+    fn pop_back(mut this);
+    fn pop_front(mut this);
+    fn clear(mut this);
+    fn at(auto this, usize index)
+        -> auto(this) element_t& | out_of_range;
+    fn operator[](auto this, usize index)
+        -> auto(this) element_t& ! out_of_range;
+    fn front(auto this) -> auto(this) element_t& | out_of_range;
+    fn back(auto this) -> auto(this) element_t& | out_of_range;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-deque-sequence}
+The type \code{std::deque<element_t>} is exposed through the \code{std::deque} and aggregate \code{std} modules. It owns a dynamically sized sequence of element objects, initially empty. Copy construction is deleted. Its storage is released at destruction after destroying its elements. Growth is implemented using infallible element relocation and does not guarantee a contiguous sequence of live elements or preserve element designations across a reallocation.
+
+\provision\label{prov:stdlib-deque-capacity}
+\code{size()}, \code{capacity()}, and \code{empty()} report the number of live elements, the available element capacity, and whether the sequence is empty. \code{max_size()} gives the maximum element count representable by the byte-count calculation; for a zero-size element type it returns zero in the specified interface. \code{reserve(count)} ensures at least the requested capacity, preserving sequence order. \code{push_back(value)} and \code{push_front(value)} transfer the supplied element value into the corresponding end of the sequence. These three operations return void on success or the ordinary alternatives \code{std::allocation_failure} and \code{std::overflow} on failure.
+
+\provision\label{prov:stdlib-deque-removal}
+\code{pop_back()} and \code{pop_front()} destroy and remove the corresponding end element, and have no effect when empty. \code{clear()} destroys all remaining elements, retaining the allocation. \code{at(index)}, \code{front()}, and \code{back()} return an ordinary reference with the receiver's mutability or ordinary alternative \code{std::out_of_range} if no such element exists. Subscript notation likewise supplies access with the receiver's mutability but raises \code{std::out_of_range} on invalid access. No iterator representation is specified.
+
+\subsection{Construction Concept}\label{sec:standard-constructible}
+
+\begin{cbcode}
+template<typename value_t>
+concept default_constructible {
+    fn value_t::value_t();
+}
+template<typename value_t, typename...argument_t>
+concept constructible {
+    fn value_t::value_t(argument_t...) ! var;
+}
+template<typename value_t, typename...argument_t>
+concept infallibly_constructible {
+    fn value_t::value_t(argument_t...);
+}
+template<typename value_t>
+concept copyable {
+    fn value_t::value_t(value_t&) ! var;
+}
+\end{cbcode}
+
+\provision
+The \code{std::constructible<value_t, argument_t...>} concept is exposed by the \code{std::concepts} and aggregate \code{std} modules. It uses an ordinary constructor operation requirement, with the supplied argument types expanded in order. Satisfaction follows the language rules for accessible, viable and available constructor selection; the concept name has no special compiler meaning.
+
+\subsection{Optional}\label{sec:standard-optional}
+
+\begin{cbcode}
+template<typename value_t>
+class optional {
+  public:
+    fn optional();
+    fn optional(value_t value);
+    fn has_value(this) -> bool;
+    fn value(auto this) -> auto(this) value_t& | no_value;
+    fn value_or(this, value_t& fallback) -> value_t&;
+    fn reset(mut this);
+    fn set(mut this, value_t value);
+    fn emplace(mut this, value_t value);
+    fn take(mut this) -> value_t | no_value;
+    fn swap(mut this, mut optional& other);
+    fn operator=(mut this, value_t other);
+    fn operator->(auto this) -> auto(this) value_t* ! no_value;
+    fn operator*(auto this) -> auto(this) value_t& ! no_value;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-optional-storage}
+The \code{std::optional<value_t>} type is exposed by the \code{std::optional} and aggregate \code{std} modules. Its payload storage is an ordinary tagged union \code{value_t | void}. Default construction selects the void alternative, and payload construction initializes the value alternative. A disengaged instance has no live payload; an engaged instance has exactly one. The duplicate alternative rule excludes \code{std::optional<void>}. Ordinary tagged-union lifetime rules govern destruction, copying and relocation.
+
+\provision\label{prov:stdlib-optional-operations}
+\code{has_value()} tests whether the payload alternative is active. \code{std::no_value} is the failure alternative for an empty optional. \code{value()} returns an ordinary reference with the receiver's mutability or the ordinary result alternative \code{std::no_value} if disengaged; it does not raise that failure. \code{value_or(fallback)} takes a read-only reference of type \code{value_t&} and returns a read-only reference of that type. If the optional is engaged, the result designates its actual payload; otherwise it designates the supplied fallback object. The operation copies neither object, grants no mutable access, and does not extend the designated object's lifetime. \code{reset()} selects the void alternative. The value-taking form of \code{emplace(value)} replaces the current alternative with the supplied value. \code{take()} transfers the payload to the ordinary result and leaves the instance disengaged, or returns the ordinary result alternative \code{std::no_value} when empty; it does not raise that failure. \code{swap(other)} exchanges alternatives and does nothing for self-swap. These operations have constant overhead in addition to the required payload operations.
+
+
+\subsection{Unique Ownership}\label{sec:standard-unique}
+
+\begin{cbcode}
+template<typename value_t, typename deleter_t = default_deleter<value_t>>
+class unique {
+  public:
+    fn unique();
+    fn unique(mut value_t* ptr);
+    fn unique(mut value_t* ptr, deleter_t$ deleter);
+    fn ~unique();
+    fn get(auto this) -> auto(this) value_t*;
+    fn release(mut this) -> mut value_t*;
+    fn reset(mut this);
+    fn reset(mut this, mut value_t* ptr);
+    template<typename...argument_t>
+    requires constructible<value_t, argument_t...> &&
+        infallibly_constructible<value_t, argument_t...>
+    fn make(argument_t...arguments)
+        -> unique<value_t> | allocation_failure;
+    template<typename...argument_t>
+    requires constructible<value_t, argument_t...> &&
+        !infallibly_constructible<value_t, argument_t...>
+    fn make(argument_t...arguments)
+        -> unique<value_t> | allocation_failure ! var;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-unique-ownership}
+The \code{std::unique<value_t, deleter_t>} type is exposed by the \code{std::memory} and aggregate \code{std} modules. The default deleter policy is \code{std::default_deleter<value_t>}. A default-constructed owner is empty. An owner constructed from a pointer assumes responsibility for the designated object; a supplied deleter may determine how that responsibility is discharged. Ownership cannot be copied and transfers by relocation. Destruction of a nonempty owner invokes its deleter. A null pointer does not designate an owned object.
+
+\provision\label{prov:stdlib-unique-reset}
+\code{get()} returns the stored pointer without releasing ownership. \code{release()} relinquishes ownership and returns the pointer, leaving the owner empty. \code{reset()} discharges current ownership and leaves the owner empty; the pointer-taking overload then assumes ownership of the supplied pointer, except that resetting to the identical pointer does nothing.
+
+\provision\label{prov:stdlib-unique-factory}
+The type-associated factory \code{make} for the default deleter policy requires a constructible value type. It obtains suitable storage and directly constructs the object there. The ordinary result is either the owner or \code{std::allocation_failure} if the factory cannot obtain storage. The overload for a selected construction with an empty effective failure set is constrained by \code{std::infallibly_constructible} and has no raised interface; the other overload has an inferred raised interface (\code{! var}). If payload construction raises a failure, the factory releases its acquired storage after the required construction cleanup and propagates the same typed raised outcome, without establishing an owner. The ordinary allocation-failure alternative is distinct from a raised constructor outcome, including when that outcome has the same semantic type.
