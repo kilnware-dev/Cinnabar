@@ -35,7 +35,7 @@ internal static class LaunchMetadataTests
             state.Connect(first);
             Require(state.Update(first, Config(1, "triangle", executable, directory, true)), "initial configuration");
             var selected = state.Current;
-            Require(selected.Launch.Present && selected.Launch.CanLaunch, "existing product uses local metadata");
+            Require(selected.Launch.Present && selected.Launch.CanLaunch, "existing product metadata valid");
             Require(state.Matches(first, selected), "same connection and configuration");
             Require(state.Update(first, Config(2, "triangle", executable, directory, true)), "new equivalent selection");
             Require(state.Matches(first, selected), "equivalent newer selection does not cancel launch");
@@ -47,13 +47,13 @@ internal static class LaunchMetadataTests
             Require(state.Update(first, Config(5, "invalid", "relative.exe", directory, true)), "malformed path packet");
             Require(state.Current.Launch.Present && !state.Current.Launch.CanLaunch, "relative executable rejected");
             Require(state.Update(first, Config(6, "missing", executable + ".missing", directory, true)), "missing artifact packet");
-            Require(state.Current.Launch.Present && !state.Current.Launch.CanLaunch, "missing artifact does not query server");
+            Require(state.Current.Launch.Present && !state.Current.Launch.CanLaunch, "missing artifact metadata retained for authoritative wait");
 
             state.Connect(second);
             Require(state.Current == null && !state.Matches(first, selected), "new connection invalidates old snapshot");
             Require(!state.Update(first, Config(100, "stale", executable, directory, true)), "old RPC cannot publish");
             Require(state.Update(second, new JObject { ["target"] = "legacy" }), "old compiler configuration");
-            Require(!state.Current.Launch.Present, "missing metadata permits compatibility RPC");
+            Require(!state.Current.Launch.Present, "missing metadata identified as legacy");
             Require(!state.Disconnect(first), "old disconnection cannot clear new connection");
             Require(state.Update(second, new JObject { ["target"] = "partial", ["launchRunnable"] = true }), "partial metadata");
             Require(state.Current.Launch.Present && !state.Current.Launch.CanLaunch, "partial metadata cannot launch or fallback");

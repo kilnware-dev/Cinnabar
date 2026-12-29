@@ -243,17 +243,30 @@ namespace Cinnabar.Tools
         private static readonly ConfigurationState<JsonRpc> configurationState = new ConfigurationState<JsonRpc>();
         private static readonly SemaphoreSlim busy = new SemaphoreSlim(1, 1);
         private static int automaticDiagnostics;
+        private static CancellationTokenSource pendingLaunch;
+        private static void CancelPendingLaunch()
+        {
+            var cancellation = Volatile.Read(ref pendingLaunch);
+            if (cancellation == null) return;
+            try { cancellation.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         internal static void MarkAutomaticDiagnostics() => Volatile.Write(ref automaticDiagnostics, 1);
         private static bool HasAutomaticDiagnostics => Volatile.Read(ref automaticDiagnostics) != 0;
         internal static string Arguments { get; set; } = "";
         internal static bool IsReady => configurationState.Connection != null && busy.CurrentCount != 0;
         internal static Task WaitForIdleAsync(CancellationToken token) => busy.WaitAsync(token);
         internal static void ReleaseIdle() => busy.Release();
-        internal static void Connect(JsonRpc rpc) => configurationState.Connect(rpc);
+        internal static void Connect(JsonRpc rpc)
+        {
+            if (!ReferenceEquals(configurationState.Connection, rpc)) CancelPendingLaunch();
+            configurationState.Connect(rpc);
+        }
         internal static void Disconnect(JsonRpc rpc)
         {
             if (configurationState.Disconnect(rpc))
             {
+                CancelPendingLaunch();
                 Volatile.Write(ref automaticDiagnostics, 0);
                 _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
                 {
@@ -265,7 +278,9 @@ namespace Cinnabar.Tools
         }
         internal static void SetConfigurations(JsonRpc rpc, JObject values)
         {
+            var previous = configurationState.Current;
             if (!configurationState.Update(rpc, values)) return;
+            if (previous != null && !configurationState.Matches(rpc, previous)) CancelPendingLaunch();
             var error = values.Value<string>("error");
             if (!string.IsNullOrEmpty(error)) CrucibleOutput.Write("Manifest configuration: " + error);
             _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
@@ -293,6 +308,9 @@ namespace Cinnabar.Tools
         }
         internal static async Task ConfigureAsync(string field, string value)
         {
+            if (!Choices(field).Contains(value) || Selection(field) == value) return;
+            // Do not wait behind an obsolete F5 request before changing target.
+            CancelPendingLaunch();
             await busy.WaitAsync();
             try
             {
@@ -311,6 +329,7 @@ namespace Cinnabar.Tools
             Func<double> elapsed = () => (Stopwatch.GetTimestamp() - routeTimestamp) * 1000.0 / Stopwatch.Frequency;
             if (!await busy.WaitAsync(0)) { CrucibleOutput.Write("Another Cinnabar command is running."); return; }
             JsonRpc rpc = null;
+            CancellationTokenSource launchCancellation = null;
             try
             {
                 await CrucibleOutput.InitializeAsync();
@@ -352,49 +371,33 @@ namespace Cinnabar.Tools
                     return;
                 }
                 var lookup = Stopwatch.StartNew();
-                string executable, directory;
-                if (selection.Launch.Present)
-                {
-                    // The applied target/profile/platform already supplied its
-                    // native product. Validate the file locally; never query a
-                    // compiler that may be occupied with analysis or builds.
-                    if (!selection.Launch.CanLaunch)
-                    {
-                        CrucibleOutput.Activate();
-                        CrucibleOutput.Write("The selected executable is unavailable. Save or build first.");
-                        return;
-                    }
-                    executable = selection.Launch.Executable;
-                    directory = selection.Launch.Directory;
-                }
-                else
-                {
-                    // Compatibility only: older compilers do not publish paths.
-                    var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new { });
-                    if (!configurationState.Matches(rpc, selection)) return;
-                    CrucibleOutput.Write(result.Value<string>("message"));
-                    if (!result.Value<bool>("success"))
-                    {
-                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                        CrucibleOutput.Activate();
-                        CrucibleOutput.Write("Save or build the selected executable target first.");
-                        return;
-                    }
-                    executable = result.Value<string>("executable");
-                    if (result.Value<bool?>("runnable") != true || string.IsNullOrEmpty(executable) || !File.Exists(executable))
-                    {
-                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                        CrucibleOutput.Activate();
-                        CrucibleOutput.Write("The built executable is unavailable. Save or build the selected target first.");
-                        return;
-                    }
-                    directory = result.Value<string>("workingDirectory");
-                    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) directory = Path.GetDirectoryName(executable);
-                }
-                lookup.Stop();
-                CrucibleOutput.Write("Artifact lookup (" + (selection.Launch.Present ? "cached metadata" : "legacy RPC") + "): " +
-                    lookup.Elapsed.TotalMilliseconds.ToString("F1") + " ms; command to resolved path: " + elapsed().ToString("F1") + " ms.");
+                launchCancellation = new CancellationTokenSource();
+                Volatile.Write(ref pendingLaunch, launchCancellation);
                 if (!configurationState.Matches(rpc, selection)) return;
+                // The coordinator owns publication. This query NEVER requests a
+                // build. An idle target resolves immediately; a queued or running
+                // automatic build returns only after its captured revision settles.
+                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new JObject
+                {
+                    ["target"] = selection.Values.Value<string>("target"),
+                    ["profile"] = selection.Values.Value<string>("profile"),
+                    ["platform"] = selection.Values.Value<string>("platform")
+                }, launchCancellation.Token);
+                launchCancellation.Token.ThrowIfCancellationRequested();
+                if (!configurationState.Matches(rpc, selection)) return;
+                lookup.Stop();
+                CrucibleOutput.Write("Artifact resolution (" + (result?.Value<bool?>("awaitedBuild") == true ?
+                    "waited for scheduled build" : "idle lookup") + "): " + lookup.Elapsed.TotalMilliseconds.ToString("F1") +
+                    " ms; command to resolved path: " + elapsed().ToString("F1") + " ms.");
+                if (!LaunchResponse.TryResolve(selection, result, out string executable, out string directory, out string message))
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (!configurationState.Matches(rpc, selection) || launchCancellation.IsCancellationRequested) return;
+                    CrucibleOutput.Activate();
+                    CrucibleOutput.Write(message);
+                    return;
+                }
+                if (!configurationState.Matches(rpc, selection) || launchCancellation.IsCancellationRequested) return;
                 if (action == "run")
                 {
                     // Reuse Crucible's existing console wrapper (keeps the window open on exit).
@@ -406,6 +409,7 @@ namespace Cinnabar.Tools
                     return;
                 }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                launchCancellation.Token.ThrowIfCancellationRequested();
                 if (!configurationState.Matches(rpc, selection)) return;
                 var debugger = ServiceProvider.GlobalProvider.GetService(typeof(SVsShellDebugger)) as IVsDebugger4;
                 if (debugger == null) throw new InvalidOperationException("The Visual Studio native debugger is unavailable.");
@@ -424,9 +428,10 @@ namespace Cinnabar.Tools
                 CrucibleOutput.Write("Native debugger LaunchDebugTargets4 returned: " + debuggerLaunch.Elapsed.TotalMilliseconds.ToString("F1") +
                     " ms; F5/Debug command total: " + elapsed().ToString("F1") + " ms (not first application frame).");
             }
+            catch (OperationCanceledException) when (launchCancellation?.IsCancellationRequested == true) { }
             catch (Exception ex)
             {
-                if (rpc != null && rpc != configurationState.Connection) return;
+                if (launchCancellation?.IsCancellationRequested == true || (rpc != null && rpc != configurationState.Connection)) return;
                 CrucibleOutput.Write("Crucible command failed: " + ex.Message);
                 // Launch failures must not erase diagnostics from the last save.
                 if (action == "build" && !HasAutomaticDiagnostics)
@@ -437,7 +442,15 @@ namespace Cinnabar.Tools
                     CrucibleOutput.Activate();
                 }
             }
-            finally { busy.Release(); }
+            finally
+            {
+                if (launchCancellation != null)
+                {
+                    Interlocked.CompareExchange(ref pendingLaunch, null, launchCancellation);
+                    launchCancellation.Dispose();
+                }
+                busy.Release();
+            }
         }
     }
 }

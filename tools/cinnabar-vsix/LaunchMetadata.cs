@@ -13,8 +13,8 @@ namespace Cinnabar.Tools
 
         internal LaunchMetadata(JObject values)
         {
-            // No launch fields means an older compiler. Partial or malformed
-            // metadata is not permission to fall back to a potentially stale RPC.
+            // The snapshot records the acknowledged configuration destination.
+            // It is not a replacement for the authoritative active-build wait.
             Present = values?.Property("launchArtifact") != null ||
                 values?.Property("launchWorkingDirectory") != null ||
                 values?.Property("launchRunnable") != null;
@@ -26,7 +26,7 @@ namespace Cinnabar.Tools
                 ? values.Value<string>("launchWorkingDirectory") : null;
         }
 
-        private static bool IsAbsolute(string path) =>
+        internal static bool IsAbsolute(string path) =>
             !string.IsNullOrEmpty(path) && path.Length >= 3 &&
             (path[1] == ':' && (path[2] == '\\' || path[2] == '/') ||
              path.StartsWith(@"\\", StringComparison.Ordinal));
@@ -39,6 +39,56 @@ namespace Cinnabar.Tools
             Present == other.Present && Runnable == other.Runnable &&
             string.Equals(Executable, other.Executable, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(Directory, other.Directory, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A cached configuration identifies the intended artifact, but only the
+    // compiler can know whether its automatic build is still in flight. Validate
+    // the authoritative launch response; a failed/obsolete build is never a
+    // license to launch the file that happened to exist before that build.
+    internal static class LaunchResponse
+    {
+        internal static bool TryResolve<T>(ConfigurationSnapshot<T> selection, JObject result,
+            out string executable, out string directory, out string message) where T : class
+        {
+            executable = directory = null;
+            message = result?.Value<string>("message") ?? "Crucible did not return launch information.";
+            if (result == null || selection == null) return false;
+            if (result["awaitedBuild"]?.Type != JTokenType.Boolean)
+            {
+                message = "This Crucible version cannot wait for an active scheduled build. Update Crucible first.";
+                return false;
+            }
+            foreach (var field in new[] { "target", "profile", "platform" })
+                if (result.Value<string>(field) != selection.Values.Value<string>(field))
+                {
+                    message = "The selected configuration changed before the target could launch.";
+                    return false;
+                }
+            if (result.Value<bool?>("success") != true || result.Value<bool?>("runnable") != true) return false;
+            if (result.Value<bool>("awaitedBuild") && string.IsNullOrEmpty(result.Value<string>("buildRevision")))
+            {
+                message = "Crucible did not identify the completed build revision.";
+                return false;
+            }
+            var path = result.Value<string>("executable");
+            var working = result.Value<string>("workingDirectory");
+            if (!LaunchMetadata.IsAbsolute(path) || !LaunchMetadata.IsAbsolute(working) ||
+                !File.Exists(path) || !System.IO.Directory.Exists(working))
+            {
+                message = "The selected executable or working directory is unavailable. Save or build first.";
+                return false;
+            }
+            if (selection.Launch.Present && (!selection.Launch.Runnable ||
+                !string.Equals(selection.Launch.Executable, path, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(selection.Launch.Directory, working, StringComparison.OrdinalIgnoreCase)))
+            {
+                message = "Crucible returned an artifact outside the acknowledged selected configuration.";
+                return false;
+            }
+            executable = path;
+            directory = working;
+            return true;
+        }
     }
 
     internal sealed class ConfigurationSnapshot<T> where T : class

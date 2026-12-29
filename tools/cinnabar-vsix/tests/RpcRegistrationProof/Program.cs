@@ -51,5 +51,42 @@ static class Program
         first.Retire();
         if (await client.InvokeWithParameterObjectAsync<bool>("cinnabar/configurationsChanged", snapshot)) throw new Exception("Retired target accepted");
         Console.WriteLine("PASS pre-registered target bound after StartListening handles exact configuration notifications, rejects stale revision and retired target");
+        CheckLaunchResponses();
+    }
+
+    static void CheckLaunchResponses()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "CinnabarLaunchProof-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var executable = Path.Combine(root, "triangle.exe");
+        var state = new ConfigurationState<object>();
+        var connection = new object();
+        state.Connect(connection);
+        var config = new JObject { ["target"]="triangle", ["profile"]="debug", ["platform"]="host", ["configurationRevision"]=1,
+            ["launchRunnable"]=true, ["launchArtifact"]=executable, ["launchWorkingDirectory"]=root };
+        if (!state.Update(connection, config)) throw new Exception("configuration rejected");
+        var selection = state.Current;
+        try
+        {
+            var result = new JObject { ["target"]="triangle", ["profile"]="debug", ["platform"]="host",
+                ["success"]=true, ["runnable"]=true, ["awaitedBuild"]=true, ["buildRevision"]="77",
+                ["executable"]=executable, ["workingDirectory"]=root };
+            // No artifact before the active build publishes; selecting it must
+            // not fail early just because the cached destination does not exist.
+            if (LaunchResponse.TryResolve(selection, result, out _, out _, out _)) throw new Exception("missing artifact accepted");
+            File.WriteAllBytes(executable, new byte[] { 1 });
+            if (!LaunchResponse.TryResolve(selection, result, out var path, out var cwd, out _) || path != executable || cwd != root)
+                throw new Exception("newly published artifact rejected");
+            result["success"] = false;
+            if (LaunchResponse.TryResolve(selection, result, out _, out _, out _)) throw new Exception("failed active build launched old artifact");
+            result["success"] = true; result["target"] = "voxel";
+            if (LaunchResponse.TryResolve(selection, result, out _, out _, out _)) throw new Exception("wrong target accepted");
+            result["target"] = "triangle"; result["awaitedBuild"] = false; result.Remove("buildRevision");
+            if (!LaunchResponse.TryResolve(selection, result, out _, out _, out _)) throw new Exception("idle authoritative artifact rejected");
+            result.Remove("awaitedBuild");
+            if (LaunchResponse.TryResolve(selection, result, out _, out _, out _)) throw new Exception("unverified legacy wait accepted");
+            Console.WriteLine("PASS missing startup artifact waits for authoritative publication; failed build cannot launch old file; wrong config and legacy response rejected; idle artifact accepted");
+        }
+        finally { File.Delete(executable); Directory.Delete(root); }
     }
 }
