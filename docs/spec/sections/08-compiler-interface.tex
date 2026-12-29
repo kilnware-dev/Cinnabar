@@ -10,7 +10,7 @@ A compiler shall distinguish a successful artifact from a failed build and shall
 \subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
 \provision
-The check operation shall validate the selected target and resolved build variant. When that variant enables testing, the operation shall discover test declarations from their attribute metadata in the registered target and invoke its test harness. Test declarations use the attribute key \code{"test"}; a callable harness declaration uses the key \code{"test_harness"}. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
+An explicit check request shall validate the selected target and resolved build variant. Build requests produce artifacts, and execution requests launch an existing published artifact. Check requests alone invoke the test harness. When that variant enables testing, the operation shall discover test declarations from their attribute metadata in the registered target and invoke its test harness. Test declarations use the attribute key \code{"test"}; a callable harness declaration uses the key \code{"test_harness"}. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
 
 \provision
 A test-enabled target shall provide one applicable harness for the requested check. The compiler shall resolve test declarations by semantic identity. A check request may select a subset of the available tests; the default selection includes all test declarations in the target. The selection identifies each test by its declaration identity and qualified name. An unknown requested test or ambiguous harness is a diagnostic.
