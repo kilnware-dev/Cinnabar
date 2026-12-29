@@ -376,10 +376,52 @@ class unique {
 \end{cbcode}
 
 \provision\label{prov:stdlib-unique-ownership}
-The \code{std::unique<value_t, deleter_t>} type is exposed by the \code{std::memory} and aggregate \code{std} modules. The default deleter policy is \code{std::default_deleter<value_t>}. A default-constructed owner is empty. An owner constructed from a pointer assumes responsibility for the designated object; a supplied deleter may determine how that responsibility is discharged. Ownership cannot be copied and transfers by relocation. Destruction of a nonempty owner invokes its deleter. A null pointer does not designate an owned object.
+The primary \code{std::unique<value_t, deleter_t>} class template is exposed by the \code{std::memory} and aggregate \code{std} modules. The default deleter policy is \code{std::default_deleter<value_t>}. A default-constructed owner is empty. An owner constructed from a pointer assumes responsibility for the designated object; a supplied deleter may determine how that responsibility is discharged. Ownership cannot be copied and transfers by relocation. Destruction of a nonempty owner invokes its deleter. A null pointer does not designate an owned object.
 
 \provision\label{prov:stdlib-unique-reset}
-\code{get()} returns the stored pointer without releasing ownership. \code{release()} relinquishes ownership and returns the pointer, leaving the owner empty. \code{reset()} discharges current ownership and leaves the owner empty; the pointer-taking overload then assumes ownership of the supplied pointer, except that resetting to the identical pointer does nothing.
+For the primary template, \code{get()} returns the stored pointer without releasing ownership. \code{release()} relinquishes ownership and returns the pointer, leaving the owner empty. \code{reset()} discharges current ownership and leaves the owner empty; the pointer-taking overload then assumes ownership of the supplied pointer, except that resetting to the identical pointer does nothing.
 
 \provision\label{prov:stdlib-unique-factory}
-The type-associated factory \code{make} for the default deleter policy requires a constructible value type. It obtains suitable storage and directly constructs the object there. The ordinary result is either the owner or \code{std::allocation_failure} if the factory cannot obtain storage. The overload for a selected construction with an empty effective failure set is constrained by \code{std::infallibly_constructible} and has no raised interface; the other overload has an inferred raised interface (\code{! var}). If payload construction raises a failure, the factory releases its acquired storage after the required construction cleanup and propagates the same typed raised outcome, without establishing an owner. The ordinary allocation-failure alternative is distinct from a raised constructor outcome, including when that outcome has the same semantic type.
+For the primary template, the type-associated factory \code{make} for the default deleter policy requires a constructible value type. It obtains suitable storage and directly constructs the object there. The ordinary result is either the owner or \code{std::allocation_failure} if the factory cannot obtain storage. The overload for a selected construction with an empty effective failure set is constrained by \code{std::infallibly_constructible} and has no raised interface; the other overload has an inferred raised interface (\code{! var}). If payload construction raises a failure, the factory releases its acquired storage after the required construction cleanup and propagates the same typed raised outcome, without establishing an owner. The ordinary allocation-failure alternative is distinct from a raised constructor outcome, including when that outcome has the same semantic type.
+
+
+\begin{cbcode}
+template<typename value_t>
+class handle;
+
+template<typename value_t>
+concept is_handle {
+    typename handle<value_t>::failure;
+}
+
+template<typename value_t> requires is_handle<value_t>
+class unique<value_t, default_deleter<value_t>> {
+  public:
+    fn unique();
+    fn unique(value_t value);
+    delete fn unique(unique& other);
+    fn ~unique();
+
+    template<typename...argument_t>
+    fn make(argument_t...arguments)
+        -> unique<value_t> | handle<value_t>::failure;
+
+    fn get(this) -> value_t;
+    fn release(mut this) -> value_t;
+    fn reset(mut this) -> void | handle<value_t>::failure;
+    fn reset(mut this, value_t value)
+        -> void | handle<value_t>::failure;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-unique-handle-policy}
+The \code{std::memory} and aggregate \code{std} modules also expose the incomplete primary class template \code{std::handle<value_t>} and the concept \code{std::is_handle<value_t>}. A library may provide a visible specialization of \code{std::handle} for a resource-handle type. The concept requires the nested type \code{failure}, which denotes the policy's ordinary failure alternatives. An owning operation additionally requires the corresponding policy operation to be well-formed at instantiation. The policy provides type-associated operations \code{create(arguments...)} with ordinary result \code{value_t | failure}, and \code{destroy(value)} with ordinary result \code{void | failure}. Neither operation requires a receiver. The handle type supports equality and the empty value \code{nullptr}; destroying the empty handle shall be valid and have no resource effect. These requirements introduce no compiler-defined ownership policy.
+
+\provision\label{prov:stdlib-unique-handle-ownership}
+For a type satisfying \code{is_handle}, the default-deleter specialization of \code{unique} stores the handle value itself; it neither allocates a separate object to hold that handle nor stores a per-owner deleter. A default-constructed owner is empty. The value-taking constructor assumes responsibility for the supplied handle unless it is empty. Ownership cannot be copied and transfers by relocation. \code{get()} returns a handle value without transferring its ownership; it does not extend the resource's lifetime. \code{release()} returns the stored value and sets the owner to \code{nullptr}, without calling the destruction operation.
+
+\provision\label{prov:stdlib-unique-handle-factory}
+The specialization's type-associated \code{make(arguments...)} calls \code{handle<value_t>::create(arguments...)} and establishes an owner from its returned handle value. If creation returns a failure alternative, the factory returns that same typed failure instead of establishing an owner. The specialization introduces no separate allocation or allocation-failure alternative.
+
+\provision\label{prov:stdlib-unique-handle-reset}
+\code{reset()} calls the policy's \code{destroy} with the current handle, including the empty handle. On ordinary success it sets the owner to \code{nullptr}. On a returned failure it propagates that failure unchanged and retains the stored handle. \code{reset(value)} has no effect when the supplied value equals the stored handle; otherwise it performs \code{reset()} and assumes ownership of the supplied value only on success. A returned failure does not consume the supplied value's ownership. A destructor performs the no-argument reset and consumes its ordinary result without propagating a failure. The owner's destruction adds no generic retry or termination policy; the resource policy defines how its resource lifetime is managed.
