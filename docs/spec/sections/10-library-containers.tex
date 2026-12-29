@@ -359,6 +359,7 @@ class unique {
     fn unique(mut value_t* ptr, deleter_t$ deleter);
     fn ~unique();
     fn get(auto this) -> auto(this) value_t*;
+    implicit fn operator view<value_t>(this);
     fn release(mut this) -> mut value_t*;
     fn reset(mut this);
     fn reset(mut this, mut value_t* ptr);
@@ -407,6 +408,7 @@ class unique<value_t, default_deleter<value_t>> {
         -> unique<value_t> | handle<value_t>::failure;
 
     fn get(this) -> value_t;
+    implicit fn operator view<value_t>(this);
     fn release(mut this) -> value_t;
     fn reset(mut this) -> void | handle<value_t>::failure;
     fn reset(mut this, value_t value)
@@ -425,3 +427,36 @@ The specialization's type-associated \code{make(arguments...)} calls \code{handl
 
 \provision\label{prov:stdlib-unique-handle-reset}
 \code{reset()} calls the policy's \code{destroy} with the current handle, including the empty handle. On ordinary success it sets the owner to \code{nullptr}. On a returned failure it propagates that failure unchanged and retains the stored handle. \code{reset(value)} has no effect when the supplied value equals the stored handle; otherwise it performs \code{reset()} and assumes ownership of the supplied value only on success. A returned failure does not consume the supplied value's ownership. A destructor performs the no-argument reset and consumes its ordinary result without propagating a failure. The owner's destruction adds no generic retry or termination policy; the resource policy defines how its resource lifetime is managed.
+
+
+\subsection{Single-Object Views}\label{sec:standard-view}
+
+\begin{cbcode}
+template<typename value_t>
+class view {
+  public:
+    fn view();
+    implicit fn view(value_t* ptr);
+    fn get(this) -> value_t*;
+}
+
+template<typename value_t> requires is_handle<value_t>
+class view<value_t> {
+  public:
+    fn view();
+    implicit fn view(value_t value);
+    fn get(this) -> value_t;
+}
+\end{cbcode}
+
+\provision\label{prov:stdlib-single-view}
+The \code{std::view<value_t>} class template is exposed by the \code{std::memory} and aggregate \code{std} modules. An ordinary view stores a pointer designating an object without acquiring responsibility for its cleanup. A default-constructed view stores \code{nullptr}. The constructor from the corresponding pointer is implicit. The named operation \code{get()} returns the stored pointer and grants read-only access to the designated object; it does not grant mutable pointee access even when the designation originated from a mutable pointer. Copying or relocating a view copies its designation, not the designated object. Constructing, copying, relocating, assigning or destroying a view does not allocate, release or extend the lifetime of the designated object. The stored designation follows the ordinary rules governing object lifetime and storage reuse.
+
+\provision\label{prov:stdlib-single-view-handle}
+For a type satisfying \code{std::is_handle<value_t>}, the specialization of \code{view} stores the handle value itself, not a pointer to a separate handle object. A default-constructed view stores the empty handle. The constructor from the handle value is implicit, and \code{get()} returns that same handle value with its existing type and access qualification. A view neither assumes resource ownership nor invokes the handle policy's destruction operation.
+
+\provision\label{prov:stdlib-single-view-unique}
+For an ordinary object type using the primary \code{view} template, the primary \code{std::unique<value_t, deleter_t>} provides an implicit conversion to \code{std::view<value_t>}. The default-deleter native-handle specialization of \code{unique} likewise provides an implicit conversion to its native-handle view. Conversion observes the owner's stored designation without transferring responsibility or extending the designated object's or resource's lifetime. Neither owner destruction nor release is delayed by the existence of a view. Neither \code{unique} nor \code{view} supplies an implicit conversion to its raw pointer or handle; the named \code{get()} operation obtains that designation. A view provides no implicit conversion to an owner.
+
+\provision\label{prov:stdlib-single-view-win32}
+When building for the Windows platform, the standard library also provides an explicit specialization \code{std::view<win32::HANDLE>} whose default constructor stores the empty handle, whose constructor from \code{win32::HANDLE} is implicit, and whose named \code{get()} operation returns the stored \code{win32::HANDLE}. This specialization observes the opaque handle value without implying a destruction policy, closing the handle, or establishing an owning \code{std::handle} specialization. It does not establish a native-handle owner for \code{win32::HANDLE}.
