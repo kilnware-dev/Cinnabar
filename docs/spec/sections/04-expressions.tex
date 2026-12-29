@@ -163,9 +163,6 @@ When an expression of the form \code{value_t(arguments...)} names a type \code{v
 \provision
 An explicit cast is written as \code{(value_t) expression}, where \code{value_t} is the target type. It performs an explicit conversion using the specified built-in conversions or a declared conversion function (\S\ref{sec:conversions}); it does not select a constructor as a conversion function. When its operand is a context-dependent numeric literal, the target type supplies its type context, subject to the applicable literal rules.
 
-\provision
-The forms \code{i32::min}, \code{u64::max}, and \code{usize::max} use ordinary type-qualified lookup. The standard library provides the declarations described in \S\ref{sec:standard-integer-limits}; they are available only when visible under ordinary symbol-context and import rules. There is no privileged primitive limit expression.
-
 \provision\label{prov:this-designation}
 In an ordinary member function that declares an explicit object parameter, \code{this} denotes that reference parameter. In a constructor or destructor, \code{this} denotes the implicit mutable reference to the object being constructed or destroyed (\S\ref{sec:declarations} and \S\ref{sec:destruction}). In each case \code{this} is a reference, not a pointer, and is a primary expression. Within a scope block, \code{this} denotes its associated object (\S\ref{sec:scope-blocks}). In other contexts, \code{this} is not an expression.
 
@@ -423,8 +420,8 @@ An explicit integer conversion preserves the source value when representable in 
 
 \begin{example}
 \begin{cbcode}
-u08 left = u08::max;
-u08 right = u08::max;
+u08 left = 255;
+u08 right = 255;
 u08 sum = left + right;
 i32 wide_sum = (i32)left + (i32)right;
 \end{cbcode}

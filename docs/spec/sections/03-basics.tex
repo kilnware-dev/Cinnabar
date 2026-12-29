@@ -938,9 +938,6 @@ The types \code{i08}, \code{i16}, \code{i32}, \code{i64}, and \code{i128} and th
 \]
 
 \provision
-The standard library declares type-associated compile-time constants for integer limits (\S\ref{sec:standard-integer-limits}). These are ordinary declarations, not built-in members or privileged expressions.
-
-\provision
 The unsigned value representation is binary positional notation. The signed value representation is the unsigned binary representation of the least nonnegative residue of \(x\) modulo \(2^N\). Each fixed-width integer type has an object representation of exactly its declared bit width, with no padding bits. In particular, \code{u08} occupies one byte. Byte order for multibyte integer representations is implementation-defined.
 
 \provision

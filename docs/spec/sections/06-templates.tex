@@ -82,9 +82,8 @@ class constant {
     }
 }
 
-// With the standard-library limit declaration visible:
 using size_t = usize;
-using size_limit = constant<size_t, size_t::max>;
+using C = constant<size_t, 64>;
 \end{cbcode}
 \end{example}
 
