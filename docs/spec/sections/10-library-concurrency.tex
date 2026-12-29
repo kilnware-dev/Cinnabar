@@ -101,13 +101,13 @@ The \code{std::chrono} module exposes \code{std::duration}, \code{std::timepoint
 
 \begin{cbcode}
 class stop_token {
-public:
+  public:
     fn stop_token();
     fn stop_requested(this) -> bool;
     fn stop_possible(this) -> bool;
 }
 class stop_source {
-public:
+  public:
     fn stop_source() ! allocation_failure;
     fn get_token(this) -> stop_token;
     fn stop_requested(this) -> bool;
@@ -115,7 +115,7 @@ public:
 }
 template<typename callback_t>
 class stop_callback {
-public:
+  public:
     fn stop_callback(stop_token& token, callback_t callback)
         ! allocation_failure | var;
     fn ~stop_callback();
@@ -130,7 +130,7 @@ A stop callback registers a callable against a token and unregisters at destruct
 
 \begin{cbcode}
 class thread {
-public:
+  public:
     fn thread();
     template<typename callable_t>
     fn thread(callable_t callable) !

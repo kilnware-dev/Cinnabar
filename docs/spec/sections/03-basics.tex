@@ -8,9 +8,14 @@
 
 \begin{grammarcode}
 identifier = identifier start character, {identifier continuation character};
+
 identifier start character = "_" | alphabetic character;
-identifier continuation character = identifier start character | decimal digit;
+
+identifier continuation character =
+    identifier start character | decimal digit;
+
 alphabetic character = ? ASCII letter A through Z or a through z ?;
+
 decimal digit = ? ASCII digit 0 through 9 ?;
 \end{grammarcode}
 
@@ -49,12 +54,22 @@ A character literal consists of one character or one escape sequence between sin
 A character literal denotes a single code-unit value of its selected character type, not an integer value. An ordinary unprefixed character literal denoting a single ASCII character, such as \code{'a'}, has type \code{char} and the corresponding UTF-8 code-unit value. Encoded character and string contents use the Unicode encoding associated with their selected code-unit type. A character literal cannot represent multiple code units in a single code-unit value. Further literal encoding, prefix selection, malformed input and diagnostic rules remain open below.
 
 \begin{grammarcode}
-character literal = [literal prefix], ? single quotation mark ?, character, ? single quotation mark ?;
-ordinary string literal = [literal prefix], ? double quotation mark ?, {string character}, ? double quotation mark ?;
+character literal =
+    [literal prefix], ? single quotation mark ?, character, ? single quotation mark ?;
+
+ordinary string literal =
+    [literal prefix], ? double quotation mark ?, {string character}, ? double quotation mark ?;
+
 character = unescaped character | escape sequence;
-unescaped character = ? source character other than single quotation mark, reverse solidus, or line terminator ?;
+
+unescaped character =
+    ? source character other than single quotation mark, reverse solidus, or line terminator ?;
+
 string character = unescaped string character | escape sequence;
-unescaped string character = ? source character other than double quotation mark, reverse solidus, or line terminator ?;
+
+unescaped string character =
+    ? source character other than double quotation mark, reverse solidus, or line terminator ?;
+
 literal prefix = "u8" | "u" | "U" | "L";
 \end{grammarcode}
 
@@ -62,20 +77,34 @@ literal prefix = "u8" | "u" | "U" | "L";
 A raw string literal begins with \code{R"}, optionally preceded by \code{u8}, \code{u}, \code{U}, or \code{L}, and then a delimiter followed by \code{(}. The delimiter contains at most sixteen characters and contains no whitespace, parentheses, backslash, or control character. The literal ends at the first \code{)} followed by the same delimiter and \code{"}. The characters between the opening parenthesis and this closing sequence are its contents without escape processing.
 
 \begin{grammarcode}
-raw string literal = [literal prefix], "R", ? double quotation mark ?, raw delimiter, "(", raw string contents,
+raw string literal =
+    [literal prefix], "R", ? double quotation mark ?, raw delimiter, "(", raw string contents,
     ")", raw delimiter, ? double quotation mark ?;
+
 raw delimiter = {raw delimiter character};
-raw delimiter character = ? non-whitespace source character other than parentheses, reverse solidus, or control character ?;
-raw string contents = ? source characters ending immediately before the first closing sequence consisting of ) followed by the same raw delimiter and a double quotation mark ?;
+
+raw delimiter character =
+    ? non-whitespace source character other than parentheses, reverse solidus, or control character ?;
+
+raw string contents =
+    ? source characters ending immediately before the first closing sequence consisting of ) followed by the same raw delimiter and a double quotation mark ?;
 \end{grammarcode}
 
 \begin{grammarcode}
-escape sequence = simple escape | octal escape | hexadecimal escape | universal character escape;
-simple escape = ? reverse solidus ?, (? reverse solidus ? | "'" | ? double quotation mark ? | "?" | "a" | "b" | "f" |
+escape sequence =
+    simple escape | octal escape | hexadecimal escape | universal character escape;
+
+simple escape =
+    ? reverse solidus ?, (? reverse solidus ? | "'" | ? double quotation mark ? | "?" | "a" | "b" | "f" |
     "n" | "r" | "t" | "v");
+
 octal escape = ? reverse solidus ?, octal digit, [octal digit, [octal digit]];
-hexadecimal escape = ? reverse solidus ?, "x", hexadecimal digit, {hexadecimal digit};
-universal character escape = ? reverse solidus ?, "u", hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit |
+
+hexadecimal escape =
+    ? reverse solidus ?, "x", hexadecimal digit, {hexadecimal digit};
+
+universal character escape =
+    ? reverse solidus ?, "u", hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit |
     ? reverse solidus ?, "U", hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit,
     hexadecimal digit, hexadecimal digit, hexadecimal digit, hexadecimal digit;
 \end{grammarcode}
@@ -90,7 +119,9 @@ A multiline string literal is delimited by three consecutive double-quote charac
 When the next source characters are three consecutive double-quote characters, they begin a multiline string token rather than an ordinary string token. In a multiline string, the first subsequent occurrence of three consecutive double-quote characters ends the literal. Other characters, including line terminators, are included unchanged. The opening backslash rule removes only that backslash and the immediately following line terminator; no indentation is removed. Adjacent ordinary, raw, and multiline string literals are separate tokens and are not concatenated.
 
 \begin{grammarcode}
-string literal = ordinary string literal | raw string literal | multiline string literal;
+string literal =
+    ordinary string literal | raw string literal | multiline string literal;
+
 multiline string literal = ? three consecutive double-quote characters ?,
     ? contents ending immediately before the first subsequent three consecutive double-quote characters ?,
     ? three consecutive double-quote characters ?;
@@ -98,19 +129,36 @@ multiline string literal = ? three consecutive double-quote characters ?,
 
 \provision\label{prov:integer-radix-literals}
 \begin{grammarcode}
-integer literal = decimal integer | octal integer | hexadecimal integer | binary integer;
-decimal integer = "0" | nonzero decimal digit, { [digit separator], decimal digit};
+integer literal =
+    decimal integer | octal integer | hexadecimal integer | binary integer;
+
+decimal integer =
+    "0" | nonzero decimal digit, { [digit separator], decimal digit};
+
 octal integer = "0o", octal digit sequence;
+
 hexadecimal integer = "0x", hexadecimal digit sequence;
+
 binary integer = "0b", binary digit sequence;
+
 decimal digit sequence = decimal digit, { [digit separator], decimal digit};
+
 octal digit sequence = octal digit, { [digit separator], octal digit};
-hexadecimal digit sequence = hexadecimal digit, { [digit separator], hexadecimal digit};
+
+hexadecimal digit sequence =
+    hexadecimal digit, { [digit separator], hexadecimal digit};
+
 binary digit sequence = binary digit, { [digit separator], binary digit};
+
 nonzero decimal digit = ? ASCII digit 1 through 9 ?;
+
 octal digit = ? ASCII digit 0 through 7 ?;
+
 binary digit = "0" | "1";
-hexadecimal digit = decimal digit | ? ASCII letter A through F or a through f ?;
+
+hexadecimal digit =
+    decimal digit | ? ASCII letter A through F or a through f ?;
+
 digit separator = "'";
 \end{grammarcode}
 An integer literal is decimal, octal, hexadecimal, or binary. Decimal integers have no radix prefix; binary, octal, and hexadecimal integers use \code{0b}, \code{0o}, and \code{0x}, respectively. For example, \code{123}, \code{0b1010}, \code{0o755}, and \code{0xFF} are the four forms. A leading zero alone does not designate octal: \code{0123} never denotes an octal integer. A digit separator is an apostrophe and is permitted only between two digits in the same digit sequence. No built-in integer suffix is defined.
@@ -118,12 +166,19 @@ An integer literal is decimal, octal, hexadecimal, or binary. Decimal integers h
 \provision
 \begin{grammarcode}
 floating literal = decimal floating literal | hexadecimal floating literal;
-decimal floating literal = decimal digit sequence, ".", [decimal digit sequence], [decimal exponent] |
+
+decimal floating literal =
+    decimal digit sequence, ".", [decimal digit sequence], [decimal exponent] |
     ".", decimal digit sequence, [decimal exponent] | decimal digit sequence, decimal exponent;
+
 decimal exponent = ("e" | "E"), ["+" | "-"], decimal digit sequence;
+
 hexadecimal floating literal = "0x", hexadecimal significand, binary exponent;
-hexadecimal significand = hexadecimal digit sequence, [".", [hexadecimal digit sequence]] |
+
+hexadecimal significand =
+    hexadecimal digit sequence, [".", [hexadecimal digit sequence]] |
     ".", hexadecimal digit sequence;
+
 binary exponent = ("p" | "P"), ["+" | "-"], decimal digit sequence;
 \end{grammarcode}
 A decimal floating literal has a decimal point or decimal exponent. A hexadecimal floating literal has a hexadecimal significand and a mandatory binary exponent. Exponent digits are decimal digits. Digit separators may occur only between digits in a digit sequence. No built-in floating suffix is defined.
@@ -152,15 +207,21 @@ A declaration introduces or redeclares an entity. Declarations include the follo
 
 
 \begin{grammarcode}
-declaration = namespace variable declaration | compile-time constant declaration |
+declaration =
+    namespace variable declaration | compile-time constant declaration |
     function declaration | exported function declaration | qualified function definition | literal-prefix declaration |
     class declaration | untagged union declaration | tagged union declaration |
     unscoped enumeration declaration | scoped enumeration declaration |
     type alias declaration | concept declaration | dynamic function declaration |
     namespace declaration | grouped declaration | meta conditional | meta iteration;
-namespace declaration = ["export"], [function linkage], "namespace", namespace name,
+
+namespace declaration =
+    ["export"], [function linkage], "namespace", namespace name,
     "{", {namespace body item}, "}";
-namespace body item = declaration | file import declaration | module import declaration;
+
+namespace body item =
+    declaration | file import declaration | module import declaration;
+
 grouped declaration = "export", "{", {namespace body item}, "}" |
     function linkage, "{", {namespace body item}, "}";
 \end{grammarcode}
@@ -171,10 +232,10 @@ A grouped \code{export} declaration applies export to the enclosed declarations 
 \subsubsection{Attributes}\label{sec:attributes}
 
 \provision\label{prov:attribute-leading-placement}
-An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]} or \texttt{\#[key]}. The latter omits the attribute value and denotes a present key with no value. An attribute is written in leading position immediately before the annotated declaration or entity. More than one attribute may precede the same declaration or entity. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
+An attribute attaches compile-time key/value metadata to a declaration or entity. Any declaration or entity may be attributed; attributes do not require a fixed set of language-defined attribute names. The attribute notation is \texttt{\#[key: value]} or \texttt{\#[key]}. The latter denotes a present key with a null value. An attribute is written in leading position immediately before the annotated declaration or entity. More than one attribute may precede the same declaration or entity. For example, \texttt{\#["key":2]} specifies the string key \code{"key"} and numeric value \code{2}.
 
 \provision\label{prov:attribute-compiletime-values}
-The key and, when supplied, the value are stored as references to compile-time values. Omission of the value establishes no value reference; equivalently the metadata entry has a null value slot. A present key with an omitted value is distinct from an absent key. Values may be supplied inline, including by creating compile-time objects, or through identifiers that refer to existing compile-time values. References through the same identifier preserve the identity of the referenced compile-time value. These references describe compile-time metadata, not necessarily pointers or references to runtime objects.
+The key and, when supplied, the value are stored as references to compile-time values. A null-valued entry has no value reference and is distinct from an absent key. Values may be supplied inline, including by creating compile-time objects, or through identifiers that refer to existing compile-time values. References through the same identifier preserve the identity of the referenced compile-time value. These references describe compile-time metadata, not necessarily pointers or references to runtime objects.
 
 \provision\label{prov:attribute-key-comparison}
 Attribute key equality compares table references by identity, scalar keys by value, and string keys by their contents. Attribute values and keys can contain arbitrary compile-time data.
@@ -239,14 +300,20 @@ A module interface is available when its declaring source file is registered wit
 source registration directive =
     "include", string literal, ";" |
     "include", "<", library name, ">", ";";
+
 file import declaration = ["export"], "import", string literal, ";";
+
 module import declaration = ["export"], "import", "<", module name, ">", ";";
+
 module body declaration = declaration | namespace declaration |
     source registration directive | file import declaration |
     module import declaration | module declaration | empty expression statement;
+
 module declaration = "module", ["namespace"], identifier, "{",
     {module body declaration}, "}";
+
 library name = identifier;
+
 module name = identifier, {"::", identifier};
 \end{grammarcode}
 
@@ -568,26 +635,26 @@ After required cleanup, the failed object's occupancy ends and the selected fail
 A constructor of class \(C\) is a copy constructor when its declared parameter list consists of one ordinary-reference parameter designating an object of semantic type \(C\), after alias resolution. Its source parameter shall not require the \code{@} argument marker. Ordinary references designate const by default, so the canonical source parameter is written \code{C& source}. The parameter name is illustrative. Its \code{implicit} marker determines whether it may be selected by implicit copy initialization, including initialization of an object-valued result or failure payload; explicit direct construction may select it whether or not the marker is present.
 
 \provision\label{prov:copy-operation-availability}
-A class that declares no copy constructor and no user-defined destructor has a generated copy constructor. An unrelated constructor does not suppress it. The generated constructor is implicitly callable if every required subobject can be copied implicitly; otherwise it is callable only by explicit construction, provided every required copy is available. A user-defined destructor suppresses this automatic declaration as a conservative indication that ownership may not be inferable from member representations, even if each member is copyable. The programmer may supply a copy constructor or explicitly request one with \code{= default}.
+A class that declares no copy constructor and no user-defined destructor has a generated copy constructor. An unrelated constructor does not suppress it. The generated constructor is implicitly callable if every required subobject can be copied implicitly; otherwise it is callable only by explicit construction, provided every required copy is available. A user-defined destructor suppresses this automatic declaration as a conservative indication that ownership may not be inferable from member representations, even if each member is copyable. The programmer may supply a copy constructor or explicitly request one with \code{default}.
 
 A declared copy constructor replaces the automatic declaration and is explicit unless marked \code{implicit}; that marker is permitted on a user-defined body as well as a defaulted declaration. If a generated or explicitly defaulted operation cannot copy every required subobject, the operation is unavailable. A user-defined copy constructor may provide copying even when a member cannot be copied by the generated operation. Copy construction and move construction are provided independently; declaring one does not suppress the other.
 
 \begin{example}
 \begin{cbcode}
 class A {
-public:
-    fn A(A& source) = default;
+  public:
+    default fn A(A& source);
 }
 
-class implicitly_copyable {
-public:
-    implicit fn implicitly_copyable(implicitly_copyable& source) = default;
+class B {
+  public:
+    default implicit fn B(B& source);
 }
 
 A source;
 A copy(source);
-implicitly_copyable other;
-implicitly_copyable other_copy = other;
+B other;
+B other_copy = other;
 \end{cbcode}
 The unmarked declared copy constructor permits direct initialization but not copy initialization. The \code{implicit} marker permits copy initialization. In contrast, a class with no user-defined destructor or declared copy constructor and exclusively implicitly copyable members, such as a class containing only two \code{i32} coordinates, has an implicitly callable generated copy constructor.
 \end{example}
@@ -607,7 +674,7 @@ Copy construction leaves the source object's lifetime, occupancy, and destructio
 A reference binding establishes a designation of an existing object. A transfer of destruction responsibility changes the bearer. Neither operation constructs a destination object or ends the designated object’s lifetime. When object initialization uses a temporary reference as a construction source, the designated object shall be within its lifetime. Initialization constructs a separate destination object from that source. This applies to object-valued returns (\S\ref{sec:return-statements}).
 
 \provision\label{prov:move-constructor-form}
-A constructor of class \(C\) is a move constructor when its declared parameter list consists of one parameter whose semantic type, after alias resolution, is the temporary-reference type corresponding to \(C\). Its source parameter shall not require the \code{@} argument marker. In source form, this signature is written \code{fn C(C$ source)}; the parameter name is illustrative. The optional \code{implicit} marker does not alter move-construction selection. Unless a class declares a move constructor, the compiler implicitly declares one. A user-declared move constructor, including a deleted declaration, replaces that implicit operation; a declaration with \code{= default} requests the generated move operation. Copy and move construction are provided independently.
+A constructor of class \(C\) is a move constructor when its declared parameter list consists of one parameter whose semantic type, after alias resolution, is the temporary-reference type corresponding to \(C\). Its source parameter shall not require the \code{@} argument marker. In source form, this signature is written \code{fn C(C$ source)}; the parameter name is illustrative. The optional \code{implicit} marker does not alter move-construction selection. Unless a class declares a move constructor, the compiler implicitly declares one. A user-declared move constructor, including a deleted declaration, replaces that implicit operation; a declaration with \code{default} requests the generated move operation. Copy and move construction are provided independently.
 
 \provision\label{prov:move-constructor-selection}
 Initializing an object of type \(C\) from one temporary reference that designates a live object of semantic type \(C\) selects move construction. This move path applies to constructor-call expressions, parenthesized direct initialization, copy-initialization syntax, and object-valued returns. It uses the move-construction selection rules above regardless of the \code{implicit} marker. If the selected move constructor is inaccessible or unavailable, initialization is ill-formed; copy construction is not a fallback.
@@ -637,7 +704,7 @@ Trivial move construction transfers the object representation bitwise to establi
 \subsubsection{Trivial Construction Properties}\label{sec:trivial-construction-properties}
 
 \provision
-Default construction, copy construction, and move construction have separate triviality properties. The compiler derives each property from the applicable constructor declaration and the required operations of the type's subobjects. No source annotation or explicit representation-copy operation is required. A constructor explicitly defaulted with \code{= default} has the generated behavior specified in \S\ref{sec:declarations} and may satisfy the corresponding property. A user-provided constructor body does not satisfy that operation's property.
+Default construction, copy construction, and move construction have separate triviality properties. The compiler derives each property from the applicable constructor declaration and the required operations of the type's subobjects. No source annotation or explicit representation-copy operation is required. A constructor explicitly defaulted with \code{default} has the generated behavior specified in \S\ref{sec:declarations} and may satisfy the corresponding property. A user-provided constructor body does not satisfy that operation's property.
 
 \provision
 An object type is trivially default-constructible if its default constructor is implicitly declared or explicitly defaulted, is available, has an empty effective failure set, and default-initializes each required base and non-static data member using a trivially default-constructible operation. Primitive object types and pointer types whose default values are specified by this specification are trivially default-constructible. An array type is trivially default-constructible if its element type is. User-declared constructors other than copy and move constructors suppress implicit declaration of a default constructor; they do not prevent an explicitly defaulted zero-argument constructor from being trivial.
@@ -695,7 +762,7 @@ A destructor is declared with a destructor name following \code{fn} and an empty
 \begin{example}
 \begin{cbcode}
 class A {
-public:
+  public:
     fn ~A() {
         // cleanup
     }
@@ -947,19 +1014,33 @@ A class type is declared with \code{class}. Its definition introduces a class sc
 
 \begin{grammarcode}
 type = established type form | additional type form;
-established type form = type atom, {pointer type suffix | array type suffix}, [reference type suffix];
-type atom = primitive type keyword | initializer-list type | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
+
+established type form =
+    type atom, {pointer type suffix | array type suffix}, [reference type suffix];
+
+type atom =
+    primitive type keyword | initializer-list type | type name | pack index | anonymous class type | anonymous union type | anonymous enumeration type |
     "(", function type, ")";
-primitive type keyword = "void" | "bool" | integer type keyword | "f32" | "f64" |
+
+primitive type keyword =
+    "void" | "bool" | integer type keyword | "f32" | "f64" |
     "char" | "wchar" | "dchar";
+
 initializer-list type = "initializer_list", "<", type, ">";
+
 integer type keyword = "i08" | "i16" | "i32" | "i64" | "i128" | "ptrdiff" |
     "u08" | "u16" | "u32" | "u64" | "u128" | "usize";
+
 type name = ["::"], type name component, {"::", type name component};
+
 type name component = identifier, [generic type arguments];
+
 pack index = identifier, "{", expression, "}";
+
 pointer type suffix = "*";
+
 array type suffix = "[", [array bound], "]";
+
 reference type suffix = "&" | "$";
 \end{grammarcode}
 
@@ -974,20 +1055,34 @@ The type name \code{A::B} qualifies \code{B} with \code{A}. The type name \code{
 For a type specifier \code{value_t}, \code{value_t*} denotes a pointer type, \code{value_t&} denotes a reference type, and \code{value_t$} denotes a temporary reference type, subject to the restrictions on derived types (\S\ref{sec:void-type}). An ordinary reference of type \code{value_t&} designates an object of type \code{value_t} and does not bear destruction responsibility. A temporary reference of type \code{value_t$} bears that responsibility (\S\ref{sec:temporary-reference-lifetime}). The suffix \code{$} in a type specifier is distinct from the prefix relocation operator in an expression (\S\ref{sec:relocation-expressions}).
 
 \begin{grammarcode}
-additional type form = function type | type with qualifiers | additional type composition;
+additional type form =
+    function type | type with qualifiers | additional type composition;
+
 function type = [foreign ABI], "fn", "(", [function parameter types], ")",
     ["->", concrete result interface], ["!", concrete failure interface];
+
 concrete result interface = type, {"|", type};
+
 concrete failure interface = type, {"|", type};
+
 function parameter types = type, {",", type};
 foreign ABI = "extern", string literal;
+
 type with qualifiers = ("mut" | "const" | deduced mutability qualifier), type;
+
 deduced mutability qualifier = "auto", ["(", object designator, ")"];
-object designator = name | "this" | member designator | dereference designator | subscript designator | "(", object designator, ")";
+
+object designator =
+    name | "this" | member designator | dereference designator | subscript designator | "(", object designator, ")";
+
 subscript designator = object designator, subscript suffix;
+
 member designator = object designator, member access suffix;
+
 dereference designator = "*", object designator;
+
 additional type composition = ? incomplete ? (* <???> *);
+
 generic type arguments = template argument list;
 \end{grammarcode}
 

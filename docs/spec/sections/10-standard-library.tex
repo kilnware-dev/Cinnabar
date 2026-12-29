@@ -7,7 +7,7 @@ The standard library shall provide the facilities, declaration interfaces, and o
 
 \begin{cbcode}
 class error {
-public:
+  public:
     fn error();
     fn error(string message);
     fn error(string_view text) ! allocation_failure | overflow;
@@ -195,7 +195,7 @@ namespace fs {
     }
     template<mode flags>
     class file {
-    public:
+      public:
         fn file(string_view path) !
             invalid_path | not_found | permission_denied |
             interrupted | resource_exhausted | error |
@@ -231,7 +231,7 @@ File operations read or write bytes at the current file position, advancing by t
 \begin{cbcode}
 template<typename callable_t>
 class test_case {
-public:
+  public:
     string_view name;
     callable_t invoke;
     fn test_case(string_view name, callable_t invoke);

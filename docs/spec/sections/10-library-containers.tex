@@ -3,7 +3,7 @@
 \begin{cbcode}
 template<typename element_t>
 class vector {
-public:
+  public:
     fn vector();
     fn ~vector();
     fn reserve(mut this, usize capacity)
@@ -49,7 +49,7 @@ The \code{std::vector} module shall provide a dynamically sized owning contiguou
 \begin{cbcode}
 template<typename char_t>
 class basic_string {
-public:
+  public:
     fn basic_string();
     fn ~basic_string();
     fn reserve(mut this, usize capacity)
@@ -110,7 +110,7 @@ For a nonempty view of count \(N\), the designated storage shall contain \(N\) l
 \begin{cbcode}
 template<typename value_t>
 class span {
-public:
+  public:
     fn span();
     fn span(mut value_t* pointer, usize count);
     fn span(mut vector<value_t>& source);
@@ -148,7 +148,7 @@ A span is constructed from a pointer designating mutable objects of the element 
 \begin{cbcode}
 template<typename char_t>
 class basic_string_view {
-public:
+  public:
     fn basic_string_view();
     fn basic_string_view(char_t* pointer, usize count);
     implicit fn basic_string_view(char_t* terminated);
@@ -197,7 +197,7 @@ A string view designates a sequence of \code{char} objects through read-only acc
 \begin{cbcode}
 template<typename key_t, typename value_t>
 class hash_map_entry {
-public:
+  public:
     key_t key;
     value_t value;
     fn hash_map_entry(key_t key, value_t value);
@@ -206,7 +206,7 @@ public:
 template<typename key_t, typename value_t,
     typename policy_t = hash_map_policy<key_t>>
 class hash_map {
-public:
+  public:
     fn hash_map();
     fn hash_map(initializer_list<hash_map_entry<key_t, value_t>> initial)
         ! allocation_failure | overflow;
@@ -237,7 +237,7 @@ A map owns one key and one associated value per equivalence class under its key 
 \begin{cbcode}
 template<typename key_t, typename policy_t = hash_map_policy<key_t>>
 class hash_set {
-public:
+  public:
     fn hash_set();
     fn hash_set(initializer_list<key_t> initial)
         ! allocation_failure | overflow;
@@ -261,7 +261,7 @@ The type \code{std::hash_set<key_t, policy_t>} is exposed through the \code{std:
 \begin{cbcode}
 template<typename element_t>
 class deque {
-public:
+  public:
     fn deque();
     fn ~deque();
     fn size(this) -> usize;
@@ -324,7 +324,7 @@ The \code{std::constructible<value_t, argument_t...>} concept is exposed by the 
 \begin{cbcode}
 template<typename value_t>
 class optional {
-public:
+  public:
     fn optional();
     fn optional(value_t value);
     fn has_value(this) -> bool;
@@ -353,7 +353,7 @@ The \code{std::optional<value_t>} type is exposed by the \code{std::optional} an
 \begin{cbcode}
 template<typename value_t, typename deleter_t = default_deleter<value_t>>
 class unique {
-public:
+  public:
     fn unique();
     fn unique(mut value_t* ptr);
     fn unique(mut value_t* ptr, deleter_t$ deleter);

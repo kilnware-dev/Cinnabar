@@ -12,25 +12,51 @@ A declarator is the part of a declaration that specifies the declared name and i
 
 \begin{grammarcode}
 ordinary parameter = ["mut"], type, identifier, ["=", expression];
-parameter = ordinary parameter | function parameter pack | explicit object parameter;
+
+parameter =
+    ordinary parameter | function parameter pack | explicit object parameter;
+
 constant expression = assignment expression;
+
 array bound = constant expression | identifier;
+
 explicit object parameter = ["mut" | "auto"], "this";
+
 parameter list = [parameter, {",", parameter}];
+
 ordinary parameter list = [non-object parameter, {",", non-object parameter}];
+
 non-object parameter = ordinary parameter | function parameter pack;
-virtual declaration modifiers = "virtual" | "override" | "virtual", "override" | "override", "virtual";
-function declarator = [virtual declaration modifiers], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
-function declaration = [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
-deleted function declaration = "delete", [template head], [requires clause], (function declarator | constructor declarator | destructor declarator | operator declarator), ";";
+
+virtual declaration modifiers =
+    "virtual" | "override" | "virtual", "override" | "override", "virtual";
+
+function declarator =
+    [virtual declaration modifiers], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
+
+function declaration =
+    [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
+
+deleted function declaration =
+    "delete", [template head], [requires clause], (function declarator | constructor declarator | destructor declarator | operator declarator), ";";
+
 exported function declaration = "export", [template head], [requires clause],
     [function linkage], function declarator, (";" | function body);
-qualified function definition = ["export"], [template head], [requires clause], qualified function declarator, (";" | function body);
+
+qualified function definition =
+    ["export"], [template head], [requires clause], qualified function declarator, (";" | function body);
+
 function linkage = "extern", [string literal];
+
 function body = compound statement;
-qualified function declarator = [virtual declaration modifiers], "fn", qualified function name, "(", parameter list, ")",
+
+qualified function declarator =
+    [virtual declaration modifiers], "fn", qualified function name, "(", parameter list, ")",
     ["->", ["discard"], return form], [failure declaration];
-qualified function name = namespace name, "::", identifier, [template argument list] | type qualifier, "::", identifier, [template argument list];
+
+qualified function name =
+    namespace name, "::", identifier, [template argument list] | type qualifier, "::", identifier, [template argument list];
+
 namespace name = ["::"], identifier, {"::", identifier};
 \end{grammarcode}
 
@@ -40,37 +66,72 @@ An ordinary parameter may have a default argument expression. Parameters with de
 When a call omits trailing arguments, each omitted parameter's default expression is evaluated at the call site in parameter order, after the explicitly written arguments, and is matched under the same conversion and mutable-access rules as an explicit argument. Default expressions are evaluated in the declaration context and may refer only to names available there. Defaults do not change function identity or overload ranking; a candidate is viable when every omitted parameter has a default. A redeclaration may add a default only where no visible prior declaration has one, and conflicting defaults are ill-formed.
 
 \begin{grammarcode}
-constructor declarator = ["implicit"], "fn", type name, "(", ordinary parameter list, ")", [constructor failure declaration];
+constructor declarator =
+    ["implicit"], "fn", type name, "(", ordinary parameter list, ")", [constructor failure declaration];
+
 constructor declaration = [template head], [requires clause],
     (constructor declarator, (";" | [constructor initializer list], function body) |
      deleted function declaration | defaulted special member declaration);
-defaulted special member declaration = ["implicit"], "fn", type name,
-    "(", ordinary parameter list, ")", "=", "default", ";";
-constructor initializer list = ":", member initializer, {",", member initializer};
+
+defaulted special member declaration =
+    "default", ["implicit"], "fn", type name, "(", ordinary parameter list, ")", ";";
+
+constructor initializer list =
+    ":", member initializer, {",", member initializer};
+
 member initializer = base initializer, ["..."] | data member initializer;
+
 base initializer = type name, "(", [call argument list], ")";
-data member initializer = [access qualifier], "this", ".", identifier, "=", assignment expression;
+
+data member initializer =
+    [access qualifier], "this", ".", identifier, "=", assignment expression;
+
 constructor failure declaration = failure declaration;
+
 failure declaration = "!", failure alternative, {"|", failure alternative};
+
 failure alternative = type | "var";
-destructor declarator = [virtual declaration modifiers], "fn", "~", type name, "(", ")", ["final"];
-operator declarator = [virtual declaration modifiers], ["implicit"], "fn", "operator", operator spelling,
+
+destructor declarator =
+    [virtual declaration modifiers], "fn", "~", type name, "(", ")", ["final"];
+
+operator declarator =
+    [virtual declaration modifiers], ["implicit"], "fn", "operator", operator spelling,
     "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"] |
     ["implicit"], "fn", "operator", type, "(", explicit object parameter, ")", [failure declaration];
+
 operator spelling = one operator token listed in the expression grammar;
-operator declaration = [template head], [requires clause], operator declarator, (";" | function body);
+
+operator declaration =
+    [template head], [requires clause], operator declarator, (";" | function body);
+
 destructor declaration = destructor declarator, (";" | function body);
-variable declaration = typed variable declaration | inferred variable declaration;
-compile-time constant declaration = ["export"], "meta", "const", type, (identifier | type qualifier, "::", identifier), "=", constant expression, ";";
-typed variable declaration = type, init declarator, {",", init declarator}, ";";
+
+variable declaration =
+    typed variable declaration | inferred variable declaration;
+
+compile-time constant declaration =
+    ["export"], "meta", "const", type, (identifier | type qualifier, "::", identifier), "=", constant expression, ";";
+
+typed variable declaration =
+    type, init declarator, {",", init declarator}, ";";
+
 init declarator = identifier, [initializer];
-inferred variable declaration = ["const"], "var", identifier, "=", assignment expression, ";";
+
+inferred variable declaration =
+    ["const"], "var", identifier, "=", assignment expression, ";";
+
 initializer = "=", assignment expression | "=", braced initializer |
     "(", [call argument list], ")", [result dispatch suffix];
+
 braced initializer = "{", [initializer list], "}";
+
 initializer list = initializer clause, {",", initializer clause};
+
 initializer clause = (assignment expression | braced initializer), ["..."];
+
 call argument list = call argument, {",", call argument};
+
 call argument = (["@"], assignment expression | braced initializer), ["..."];
 \end{grammarcode}
 
@@ -87,7 +148,9 @@ A compile-time constant declaration of the form \code{meta const value_t name = 
 \subsubsection{Program and Thread Storage Duration}\label{sec:program-storage}
 
 \begin{grammarcode}
-namespace variable declaration = ["export"], ["thread_local"], variable declaration;
+namespace variable declaration =
+    ["export"], ["thread_local"], variable declaration;
+
 shared block declaration = ["thread_local"], "shared", variable declaration;
 \end{grammarcode}
 
@@ -203,7 +266,8 @@ An intrinsic call may be lowered directly to instructions or inlined. An impleme
 \subsubsection{Dynamic Function Bindings}\label{sec:dynamic-function-bindings}
 
 \begin{grammarcode}
-dynamic function declaration = ["export"], [foreign ABI], "dynamic", "fn", identifier,
+dynamic function declaration =
+    ["export"], [foreign ABI], "dynamic", "fn", identifier,
     "(", parameter list, ")", ["->", type], ";";
 dynamic ABI block = ["export"], foreign ABI, "{", {dynamic function declaration}, "}";
 \end{grammarcode}
@@ -258,7 +322,7 @@ A template head on a qualified function definition follows the rules in \S\ref{s
 \begin{example}
 \begin{cbcode}
 class A {
-private:
+  private:
     i32 value;
 }
 
@@ -281,7 +345,7 @@ The definitions introduce public members without prior declarations inside \code
 \begin{cbcode}
 template<typename value_t>
 class A {
-public:
+  public:
     value_t value;
 }
 
@@ -308,12 +372,12 @@ A deleted function declaration uses leading \code{delete} and a declaration endi
 All declarations of the same function shall agree on whether it is deleted. A deleted declaration shall not be redeclared with a body or as non-deleted.
 
 \provision
-A defaulted special-member declaration shall declare only a zero-argument constructor, copy constructor, or move constructor with the corresponding signature in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. It requests the generated behavior for the declared operation. If that generated operation is unavailable, the defaulted operation is deleted. The defaulted declaration defines the operation and shall not be redeclared.
+A declaration beginning with \code{default fn} or \code{default implicit fn} shall declare only a zero-argument constructor, copy constructor, or move constructor with the corresponding signature in \S\ref{sec:declarations}, \S\ref{sec:copy-construction}, or \S\ref{sec:relocation-from-temporary-reference}. It shall not have a constructor failure declaration, member initializer list, or body. It requests the generated behavior for the declared operation. If that generated operation is unavailable, the defaulted operation is deleted. The defaulted declaration defines the operation and shall not be redeclared.
 
 \begin{example}
 \begin{cbcode}
 class A {
-public:
+  public:
     delete fn A(A& source);
     delete fn A(A$ source);
 }
@@ -360,7 +424,7 @@ An ordinary function or operator function may declare failure alternatives after
 In a declaration with \code{var} and a corresponding definition, the effective failure set is determined from that definition, not from the absence of a body at the declaration. The inferred set shall be available when needed to check a caller's interface. Operation requirements use the matching rules in \S\ref{sec:concepts} instead of body inference.
 
 \provision\label{prov:default-constructor-selection}
-A zero-argument constructor can be called without ordinary arguments, either because it has no ordinary parameters or because all of them have defaults. A public default constructor is implicitly declared only if the class has no user-declared constructor other than a copy or move constructor. A user-declared constructor with other parameters suppresses implicit default construction; a user-declared zero-argument constructor is selected under ordinary overload rules. When it is declared \code{= default}, it requests the same generated initialization.
+A zero-argument constructor can be called without ordinary arguments, either because it has no ordinary parameters or because all of them have defaults. A public default constructor is implicitly declared only if the class has no user-declared constructor other than a copy or move constructor. A user-declared constructor with other parameters suppresses implicit default construction; a user-declared zero-argument constructor is selected under ordinary overload rules. When it is declared \code{default}, it requests the same generated initialization.
 
 The generated default constructor default-initializes each virtual base for which it is responsible in virtual-base order, then each non-virtual direct base in base-clause order, then each instance data member in declaration order. If any base or member cannot be default-initialized, the generated constructor is unavailable. Failures propagated from base, member, or array-element initialization contribute to its effective failure set. Default initialization of a class and empty-parentheses construction, as in \code{Foo()}, use this same constructor; empty-parentheses construction of other object types follows the default-construction rules in \S\ref{sec:construction}.
 
@@ -373,7 +437,7 @@ In parenthesized direct initialization, a marked argument slot is permitted only
 \begin{example}
 \begin{cbcode}
 class A {
-public:
+  public:
     i32 first;
     i32 second;
 
@@ -403,7 +467,8 @@ The first declaration overloads \code{+} for an expression with a \code{A} opera
 \subsubsection{Literal-Prefix Declarations}\label{sec:literal-prefix-declarations}
 
 \begin{grammarcode}
-literal-prefix declaration = ["export"], "meta", "inline", "fn", identifier, ? adjacent empty string literal ?,
+literal-prefix declaration =
+    ["export"], "meta", "inline", "fn", identifier, ? adjacent empty string literal ?,
     "(", "char", "*", identifier, ")", "->", "var", function body;
 \end{grammarcode}
 
@@ -415,7 +480,10 @@ A literal-prefix declaration introduces the compile-time literal function select
 
 \begin{grammarcode}
 return form = type | "var" | alternative return form;
-alternative return form = return alternative, "|", return alternative, {"|", return alternative};
+
+alternative return form =
+    return alternative, "|", return alternative, {"|", return alternative};
+
 return alternative = type | "var";
 \end{grammarcode}
 
@@ -495,38 +563,77 @@ The operand has type \code{A$}. Its designated object type \code{A} selects the 
 The following productions introduce or redeclare types. The syntax that denotes an existing type is specified in \S\ref{sec:type-specifiers}.
 
 \begin{grammarcode}
-class declaration = ["export"], [template head], [requires clause], "class", (identifier | type name, "::", identifier), [template argument list],
+class declaration =
+    ["export"], [template head], [requires clause], "class", (identifier | type name, "::", identifier), [template argument list],
     (";" | ["final"], [base clause], "{", class body, "}");
+
 base clause = ":", base specifier, {",", base specifier};
-base specifier = ([access specifier], ["virtual"] | "virtual", access specifier), type name, ["..."];
+
+base specifier =
+    ([access specifier], ["virtual"] | "virtual", access specifier), type name, ["..."];
+
 access specifier = "public" | "protected" | "private";
-type alias declaration = ["export"], [template head], [requires clause], "using", identifier, "=", type, ";";
-untagged union declaration = "union", identifier, (";" | "{", untagged union body, "}");
-tagged union declaration = "union", "class", identifier, (";" | "{", tagged union body, "}");
-unscoped enumeration declaration = "enum", identifier, ":", integer type keyword, (";" | "{", enumerator list, "}");
-scoped enumeration declaration = "enum", "class", identifier, ":", integer type keyword, (";" | "{", enumerator list, "}");
-anonymous class type = [template head], [requires clause], "class", [base clause], "{", class body, "}";
+
+type alias declaration =
+    ["export"], [template head], [requires clause], "using", identifier, "=", type, ";";
+
+untagged union declaration =
+    "union", identifier, (";" | "{", untagged union body, "}");
+
+tagged union declaration =
+    "union", "class", identifier, (";" | "{", tagged union body, "}");
+
+unscoped enumeration declaration =
+    "enum", identifier, ":", integer type keyword, (";" | "{", enumerator list, "}");
+
+scoped enumeration declaration =
+    "enum", "class", identifier, ":", integer type keyword, (";" | "{", enumerator list, "}");
+
+anonymous class type =
+    [template head], [requires clause], "class", [base clause], "{", class body, "}";
+
 anonymous union type = "union", "{", untagged union body, "}" |
     "union", "class", "{", tagged union body, "}";
-anonymous enumeration type = "enum", ":", integer type keyword, "{", unscoped enumeration body, "}" |
+
+anonymous enumeration type =
+    "enum", ":", integer type keyword, "{", unscoped enumeration body, "}" |
     "enum", "class", ":", integer type keyword, "{", scoped enumeration body, "}";
+
 class body = {access section | class member};
+
 access section = ("public" | "private" | "protected"), ":";
+
 class member = [requires clause], data member declaration |
     function declaration | pure virtual declaration | constructor declaration | destructor declaration | operator declaration |
     base using declaration | friend declaration | nested type declaration;
-nested type declaration = class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
+
+nested type declaration =
+    class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
+
 friend declaration = "friend", ("class", type name, ";" |
     function declarator, (";" | function body) | qualified function declarator, ";");
-pure virtual declaration = (function declarator | destructor declarator | operator declarator), "=", "0", ";";
+
+pure virtual declaration =
+    (function declarator | destructor declarator | operator declarator), "=", "0", ";";
+
 base using declaration = "using", type name, "::", inherited member name, ";";
-inherited member name = identifier, [template argument list] | operator function name;
-data member declaration = typed variable declaration | ["thread_local"], "shared", variable declaration;
+
+inherited member name =
+    identifier, [template argument list] | operator function name;
+
+data member declaration =
+    typed variable declaration | ["thread_local"], "shared", variable declaration;
+
 untagged union body = {typed variable declaration};
+
 tagged union body = ? incomplete ? (* <???> *);
+
 enumerator list = [enumerator, {",", enumerator}, [","]];
+
 enumerator = identifier, ["=", assignment expression];
+
 unscoped enumeration body = enumerator list;
+
 scoped enumeration body = enumerator list;
 \end{grammarcode}
 
@@ -599,7 +706,7 @@ class A {
     friend class B;
     friend fn inspect(A& record) -> i32;
 
-private:
+  private:
     i32 value;
 }
 
@@ -626,10 +733,10 @@ A base using-declaration shall name an accessible, unambiguous base class and a 
 \begin{example}
 \begin{cbcode}
 class string {
-private:
+  private:
     usize size;
 
-public:
+  public:
     fn size(this) -> usize {
         return this.size;
     }
@@ -661,7 +768,7 @@ In a user-declared move constructor of class \(D\), an initializer of the form \
 \begin{example}
 \begin{cbcode}
 class A {
-public:
+  public:
     i32 value;
 
     fn A(i32 initial) : this.value = initial {
@@ -669,7 +776,7 @@ public:
 }
 
 class B : public A {
-public:
+  public:
     i32 extra;
 
     fn B(i32 initial)
@@ -683,14 +790,14 @@ The \code{A} subobject is initialized before \code{extra}. Its constructor is se
 \begin{example}
 \begin{cbcode}
 class A {
-public:
+  public:
     fn A(A$ source) {
         // move the base state
     }
 }
 
 class B : public A {
-public:
+  public:
     fn B(B$ source)
         : A(source) {
     }
@@ -740,14 +847,14 @@ Different build variants may select different dependencies exporting classes wit
 // Linux provider
 namespace std {
     export class file {
-    private:
+      private:
         i32 descriptor;
     }
 }
 // Alternative Windows provider (not part of the same build)
 namespace std {
     export class file {
-    private:
+      private:
         u64 handle;
     }
 }
@@ -812,22 +919,38 @@ A constant expression is an expression whose evaluation under the compile-time r
 
 \begin{grammarcode}
 statement = unlabeled statement | case label, statement;
-unlabeled statement = compound statement | discard statement | abandon statement | return statement |
+
+unlabeled statement =
+    compound statement | discard statement | abandon statement | return statement |
     raise statement | yield statement | conditional statement | iteration statement |
     selection statement | jump statement | expression statement | scope block statement | declaration statement | meta conditional | meta iteration;
+
 scope block statement = scope block expression, [";"];
+
 compound statement = "{", {statement}, "}";
-conditional statement = "if", "(", expression, ")", statement, ["else", statement];
+
+conditional statement =
+    "if", "(", expression, ")", statement, ["else", statement];
+
 iteration statement = "while", "(", expression, ")", statement |
     "do", statement, "while", "(", expression, ")", ";" |
     "for", "(", [for initializer], ";", [expression], ";", [expression], ")", statement;
+
 for initializer = expression | type, init declarator, {",", init declarator};
+
 selection statement = "switch", "(", expression, ")", statement;
+
 case label = "case", constant expression, ":" | "default", ":";
+
 jump statement = "break", ";" | "continue", ";" | "fallthrough", ";";
+
 expression statement = [expression], ";";
-declaration statement = variable declaration | shared block declaration | local type declaration;
-local type declaration = class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
+
+declaration statement =
+    variable declaration | shared block declaration | local type declaration;
+
+local type declaration =
+    class declaration | untagged union declaration | tagged union declaration | unscoped enumeration declaration | scoped enumeration declaration | type alias declaration;
 \end{grammarcode}
 
 \provision\label{prov:expression-statement-results}

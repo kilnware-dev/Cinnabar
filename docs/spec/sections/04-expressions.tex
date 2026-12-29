@@ -8,76 +8,152 @@
 
 \begin{grammarcode}
 expression = comma expression;
+
 comma expression = assignment expression, {",", assignment expression};
+
 assignment expression = conditional expression |
     logical-or expression, assignment operator, assignment expression;
+
 assignment operator = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" |
     ">>=" | "&=" | "^=" | "|=";
+
 conditional expression = logical-or expression |
     logical-or expression, "?", expression, ":", assignment expression;
-logical-or expression = logical-and expression, {"||", logical-and expression};
-logical-and expression = inclusive-or expression, {"&&", inclusive-or expression};
-inclusive-or expression = exclusive-or expression, {"|", exclusive-or expression};
+
+logical-or expression =
+    logical-and expression, {"||", logical-and expression};
+
+logical-and expression =
+    inclusive-or expression, {"&&", inclusive-or expression};
+
+inclusive-or expression =
+    exclusive-or expression, {"|", exclusive-or expression};
+
 exclusive-or expression = and expression, {"^", and expression};
+
 and expression = equality expression, {"&", equality expression};
-equality expression = relational expression, {("==" | "!="), relational expression};
+
+equality expression =
+    relational expression, {("==" | "!="), relational expression};
+
 relational expression = three-way comparison expression,
     {("<" | "<=" | ">" | ">="), three-way comparison expression};
+
 three-way comparison expression = shift expression, {"<=>", shift expression};
+
 shift expression = additive expression, {("<<" | ">>"), additive expression};
-additive expression = multiplicative expression, {("+" | "-"), multiplicative expression};
+
+additive expression =
+    multiplicative expression, {("+" | "-"), multiplicative expression};
+
 multiplicative expression = pointer-to-member expression,
     {("*" | "/" | "%"), pointer-to-member expression};
-pointer-to-member expression = unary expression, {(".*" | "->*"), unary expression};
-unary expression = postfix expression | relocation expression | new expression | cast expression |
+
+pointer-to-member expression =
+    unary expression, {(".*" | "->*"), unary expression};
+
+unary expression =
+    postfix expression | relocation expression | new expression | cast expression |
     prefix expression | "#sizeof", "(", type, ")" |
     "#alignof", "(", type, ")" |
     "#countof", "(", template parameter pack name, ")";
+
 prefix expression = prefix operator, unary expression;
+
 cast expression = "(", type, ")", unary expression;
+
 prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&" | "@";
+
 postfix expression = postfix operand | result dispatch expression;
-postfix operand = ordinary postfix expression | scope block expression | mutable member call |
+
+postfix operand =
+    ordinary postfix expression | scope block expression | mutable member call |
     access-qualified member expression | access-qualified mutable member call |
     access-qualified type member expression;
+
 ordinary postfix expression = primary expression, {postfix suffix};
-scope block expression = ordinary postfix expression, scope block, {scope block};
+
+scope block expression =
+    ordinary postfix expression, scope block, {scope block};
+
 scope block = compound statement;
-mutable member call = "@", primary expression, {receiver suffix}, member access suffix, call suffix, {postfix suffix};
+
+mutable member call =
+    "@", primary expression, {receiver suffix}, member access suffix, call suffix, {postfix suffix};
+
 receiver suffix = subscript suffix | member access suffix;
+
 access qualifier = "public" | "protected" | "private";
+
 access-qualified member expression = access qualifier, primary expression,
     named member access suffix, {postfix suffix};
-access-qualified mutable member call = access qualifier, "@", primary expression,
+
+access-qualified mutable member call =
+    access qualifier, "@", primary expression,
     {receiver suffix}, named member access suffix, call suffix, {postfix suffix};
-access-qualified type member expression = access qualifier, type qualifier, "::",
+
+access-qualified type member expression =
+    access qualifier, type qualifier, "::",
     identifier, [template argument list], {postfix suffix};
-type-qualified member expression = type qualifier, "::", identifier, [template argument list];
+
+type-qualified member expression =
+    type qualifier, "::", identifier, [template argument list];
+
 type qualifier = primitive type keyword | type name;
-primary expression = "this" | lambda expression | type-qualified member expression |
+
+primary expression =
+    "this" | lambda expression | type-qualified member expression |
     construction expression | template-id | name | literal | literal-prefix expression | parenthesized expression;
+
 construction expression = type, "(", [call argument list], ")";
-lambda expression = "[", [lambda capture list], "]", [template head], "(", ordinary parameter list, ")", ["->", return form], [failure declaration], compound statement;
+
+lambda expression =
+    "[", [lambda capture list], "]", [template head], "(", ordinary parameter list, ")", ["->", return form], [failure declaration], compound statement;
+
 lambda capture list = lambda capture, {",", lambda capture};
-lambda capture = "=" | "&" | identifier | "&", identifier | "$", identifier | identifier, "=", assignment expression;
+
+lambda capture =
+    "=" | "&" | identifier | "&", identifier | "$", identifier | identifier, "=", assignment expression;
+
 template-id = name, template argument list;
+
 name = ["::"], identifier, {"::", identifier};
+
 qualified name = ["::"], identifier, "::", identifier, {"::", identifier};
+
 parenthesized expression = "(", expression, ")";
-postfix suffix = call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+
+postfix suffix =
+    call suffix | subscript suffix | member access suffix | postfix increment or decrement;
+
 call suffix = "(", [call argument list], ")";
+
 subscript suffix = "[", expression, "]";
+
 member access suffix = ("." | "->"), member name;
-named member access suffix = ("." | "->"), identifier, [template argument list];
-member name = identifier, [template argument list] | operator function name | destructor member name |
+
+named member access suffix =
+    ("." | "->"), identifier, [template argument list];
+
+member name =
+    identifier, [template argument list] | operator function name | destructor member name |
     base-qualified member name;
-base-qualified member name = type name, "::", identifier, [template argument list] |
+
+base-qualified member name =
+    type name, "::", identifier, [template argument list] |
     type name, "::", operator function name | type name, "::", destructor member name;
+
 operator function name = "operator", operator spelling | "operator", type;
+
 destructor member name = "~", type name;
+
 postfix increment or decrement = "++" | "--";
-literal = integer literal | floating literal | character literal | string literal | boolean literal | null pointer literal;
+
+literal =
+    integer literal | floating literal | character literal | string literal | boolean literal | null pointer literal;
+
 boolean literal = "true" | "false";
+
 null pointer literal = "nullptr";
 \end{grammarcode}
 
@@ -178,7 +254,9 @@ The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \c
 
 \begin{grammarcode}
 literal-prefix expression = identifier, ordinary narrow string literal;
-ordinary narrow string literal = ? double quotation mark ?, {string character}, ? double quotation mark ?;
+
+ordinary narrow string literal =
+    ? double quotation mark ?, {string character}, ? double quotation mark ?;
 \end{grammarcode}
 
 \provision
@@ -590,7 +668,7 @@ If construction completes normally, the expression yields an ordinary reference 
 A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \code{value_t}. It shall not schedule automatic destruction of the constructed object.
 
 \provision
-A direct new-expression may be used where \S\ref{sec:statements} permits a discardable expression. Discarding its result discards only the ordinary reference produced by the new-expression; it does not end the constructed object's lifetime or release the supplied storage.
+The result of a new-expression is discardable. In the statement contexts specified in \S\ref{sec:statements}, it implicitly converts to \code{void}. Discarding the ordinary reference leaves the constructed object alive in the supplied storage.
 
 \begin{example}
 
@@ -612,13 +690,23 @@ Assuming \code{ptr} designates available storage, the new-expression constructs 
 \subsection{Result Dispatch Expressions}\label{sec:result-dispatch}
 
 \begin{grammarcode}
-result dispatch expression = postfix operand, result dispatch suffix, {result dispatch suffix};
+result dispatch expression =
+    postfix operand, result dispatch suffix, {result dispatch suffix};
+
 result dispatch suffix = "??", (abbreviated dispatch type |
     ["(", type, ")"], result dispatch body);
-abbreviated dispatch type = primitive type keyword | type name | "(", type, ")";
-result dispatch body = "{", result dispatch branch, {result dispatch branch}, "}";
-result dispatch branch = result dispatch label, unlabeled statement, {unlabeled statement};
-result dispatch label = ((["return" | "raise"], "default", [identifier]) | ("case", type, [identifier])), ":";
+
+abbreviated dispatch type =
+    primitive type keyword | type name | "(", type, ")";
+
+result dispatch body =
+    "{", result dispatch branch, {result dispatch branch}, "}";
+
+result dispatch branch =
+    result dispatch label, unlabeled statement, {unlabeled statement};
+
+result dispatch label =
+    ((["return" | "raise"], "default", [identifier]) | ("case", type, [identifier])), ":";
 \end{grammarcode}
 
 \provision
