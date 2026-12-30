@@ -1107,10 +1107,10 @@ abandon statement = "abandon", expression, ";";
 \end{grammarcode}
 
 \provision\label{prov:abandon-operand}
-An abandon statement consumes a temporary reference bearing destruction responsibility for a live object.
+An abandon statement consumes a temporary reference bearing destruction responsibility for a live object. The consumed reference shall be the current bearer of that responsibility. A pointer or ordinary reference that borrows an object does not itself transfer destruction responsibility or permit abandonment. Verification shall establish the responsibility transfer and the applicable lifetime and resource conditions (\S\ref{sec:static-state-verification}).
 
 \provision\label{prov:abandon-recursive}
-Abandonment discharges destruction responsibility and ends the lifetime and occupancy of the designated object and all of its remaining live subobjects. It leaves the object’s storage available until the end of its existing storage duration. The destructor is omitted. Independently constructed complete objects occupying storage within the object retain their own lifetimes and responsibilities.
+Abandonment discharges destruction responsibility and ends the lifetime and occupancy of the designated object and all of its remaining live subobjects. It leaves the object’s storage available until the end of its existing storage duration. The destructor is omitted. Independently constructed complete objects occupying storage within the object retain their own lifetimes and responsibilities. The omitted destructor does not discharge independent object or resource obligations. Those obligations shall have been discharged or retained in surviving state.
 
 \provision
 Subsequent construction and reuse follow the storage-availability requirements in \S\ref{sec:object-creation} and \S\ref{sec:storage-reuse}. Designations of objects whose lifetimes ended are invalidated.
@@ -1118,10 +1118,10 @@ Subsequent construction and reuse follow the storage-availability requirements i
 \begin{example}
 
 \begin{cbcode}
-A foo = A();
-abandon $foo;
+A a = A();
+abandon $a;
 \end{cbcode}
-Evaluation of \code{$foo} transfers destruction responsibility to the resulting reference. Abandonment consumes that reference and ends the object’s lifetime and occupancy.
+Evaluation of \code{$a} transfers destruction responsibility to the resulting reference. Abandonment consumes that reference and ends the object’s lifetime and occupancy.
 \end{example}
 
 \begin{example}
