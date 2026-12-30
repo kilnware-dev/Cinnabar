@@ -883,8 +883,8 @@ Reuse and release of storage do not implicitly destroy any object. A program sha
 \begin{example}
 
 \begin{cbcode}
-discard $(new A() @ ptr);
-new A() @ ptr;
+discard $(new A() @ (ptr));
+new A() @ (ptr);
 \end{cbcode}
 The first new-expression yields a designation of the constructed object. Relocation acquires its destruction responsibility, and expiration destroys it before the second construction. The storage-based designation may designate the new occupant after completed construction; an old object designation invalidated by the first destruction cannot be revived by the second construction.
 \end{example}
@@ -940,6 +940,9 @@ The requirement for a live initialized object designated by \code{a} applies onl
 An implementation is not required to use a particular representation of state, enumerate runtime values or executions, or accept every program whose operations would satisfy the execution requirements. When a required condition cannot be established, target verification shall fail with a diagnostic. When an inferred requirement cannot be established at a call, the diagnostic shall identify the call and, where available, the operation in the definition that required that condition. Failure to establish a condition is distinct from establishing that it is false.
 
 \provision
+State established at a loop entry may be used for subsequent iterations only when the loop's transitions preserve the required facts. An inferred invariant shall hold initially and on each reachable repetition; facts used after the loop shall follow from that invariant and the applicable exit conditions. Summarizing a loop shall account for its memory, lifetime, and other observable effects. A proof of bounded arithmetic or of the safety of one iteration does not by itself establish the safety of every repetition.
+
+\provision
 Verification does not require lifetime annotations on ordinary function declarations or storage for proofs at runtime. An explicitly evaluated condition may refine the state for subsequent operations. Verification shall not insert an additional runtime check, synchronization operation, allocation, or destruction to establish a missing fact. The specified evaluation and automatic cleanup rules are unchanged.
 
 \subsubsection{Lifetime, Initialization, and Designation}
@@ -952,7 +955,7 @@ Construction establishes a new object identity and, upon normal completion, begi
 
 \begin{example}
 \begin{cbcode}
-new u08(void) @ a;
+new u08(void) @ (a);
 *a = 1;
 u08 b = *a;
 discard $*a;
@@ -975,12 +978,18 @@ Every successfully constructed object creates an obligation to end its occupancy
 An outstanding obligation may remain at a function exit when it is a preserved obligation of the caller or when it is transferred to state that survives the call, for example through a returned designation or storage in a surviving object's member. Such a transfer does not by itself schedule an automatic destructor, duplicate the obligation, or prolong the object's storage duration. Verification shall account for all reachable normal and raised-failure exits and their specified cleanup. No obligation may be lost by overwriting its designation or by abandoning an unrelated object.
 
 \provision
-An object shall not be destroyed or abandoned again through a different designation after its lifetime ends. Abandonment of an enclosing object ends the lifetimes of its remaining subobjects, but not the lifetimes of independently constructed objects designated by pointer-valued members (\S\ref{sec:abandon-statements}). Their outstanding obligations shall be discharged or retained in surviving state. At normal program completion, after specified cleanup, no outstanding object-destruction obligation established by the program shall remain. This is not a requirement to prove release of storage whose acquisition or release is outside the verified state.
+An object shall not be destroyed or abandoned again through a different designation after its lifetime ends. Abandonment of an enclosing object ends the lifetimes of its remaining subobjects, but not the lifetimes of independently constructed objects designated by pointer-valued members (\S\ref{sec:abandon-statements}). Their outstanding obligations shall be discharged or retained in surviving state. At normal program completion, after specified cleanup, no outstanding object-destruction obligation established by the program shall remain. A non-returning normal termination operation shall account for the cleanup it actually performs; verification shall not assume destruction of automatic objects if that operation does not unwind their scopes. This is not a requirement to prove release of storage whose acquisition or release is outside the verified state.
 
 \subsubsection{External and Concurrent Effects}
 
 \provision
 When the definition of a called function is not available, its state requirements and effects may be established by a trusted interface contract. Such a contract describes conditions and effects of the external facility, and the execution shall satisfy that contract. A declaration's argument and result types alone do not establish object construction, initialization, lifetime preservation, or discharge of a destruction obligation. Where effects cannot be established, verification shall not assume that a potentially affected fact is preserved. An indirect call shall satisfy the requirements of every possible called definition and use only effects established for its possible outcomes. Representation of external contracts is implementation-defined; this clause does not specify portable attribute keys for them.
+
+\provision
+A separately compiled Cinnabar target may provide the inferred requirements and effects of its definitions through its interface. Verification of a consumer shall associate those facts with the corresponding compiled definition and resolved argument, result, and object types. A proof requirement is not discharged merely because the producing target was verified under that requirement. If no applicable verified transition is available, a consuming target shall not treat the call as proven. This does not require the producer to introduce an explicit annotation on an ordinary function.
+
+\provision
+Initialization of static storage establishes facts in its specified initialization order. Independent subsequent calls may rely on a fact established by initialization only if it is also preserved by the intervening operations and concurrent effects. Verification shall not assume that mutable state is restored to its initial value at each call.
 
 \provision
 Concurrent operations are subject to \S\ref{sec:concurrent-execution}. A fact required for access shall remain established throughout the relevant operation despite effects of other threads. Verification shall establish the necessary ordering or absence of conflict, including ordering with initialization, lifetime end, reuse, and transfer of destruction responsibility, using the specified synchronization effects of operations. A const designation does not by itself establish that another thread cannot modify the designated object. Shared reads and access to distinct memory locations are permitted subject to the ordinary concurrent execution rules. No implicit synchronization is introduced by state verification.
