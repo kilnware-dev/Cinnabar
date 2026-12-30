@@ -13,27 +13,39 @@ Static state verification (\S\ref{sec:static-state-verification}) is part of sem
 \subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
 \provision
-An explicit check request shall validate the selected target and resolved build variant. Build requests produce artifacts, and execution requests launch an existing published artifact. Check requests alone invoke the test harness. When that variant enables testing, the operation shall discover test declarations from their attribute metadata in the registered target and invoke its test harness. Test declarations use the attribute key \code{"test"}; a callable harness declaration uses the key \code{"test_harness"}. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
+An explicit check request shall validate the selected target and resolved build variant. Build requests produce artifacts, and execution requests launch an existing published artifact. Check requests invoke the selected target's test runtime when testing is enabled. Test and harness declarations use the attribute key \code{"test"}. The optional name value identifies the reported test or harness name; the declaration identity otherwise supplies its name. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
 
 \provision
-A test-enabled target shall provide one applicable harness for the requested check. The compiler shall resolve test declarations by semantic identity. A check request may select a subset of the available tests; the default selection includes all test declarations in the target. The selection identifies each test by its declaration identity and qualified name. An unknown requested test or ambiguous harness is a diagnostic.
+An attributed function declares a test. An attributed class declares a harness. An attributed instance member function is a test of its enclosing attributed harness. An attributed nested class is a nested harness. A check selects registered tests by their declaration identities; an omitted selection includes all registered tests. Test declarations execute in the selected target's configuration and use its ordinary types, result interfaces, and construction and destruction operations.
 
 \provision
-The check entry calls the selected harness using the ordinary function-call rules, with one typed test descriptor argument for each selected declaration. A descriptor contains its qualified name and a callable designating the test function. The harness may declare a function parameter pack so that each argument retains the corresponding callable type and failure interface. The harness determines the test-call requirements, execution order, setup and cleanup, reporting, and success or failure of the run. The harness and tests are compiled in the selected target's configuration under the ordinary language rules. The check entry returns the harness status to the client; zero indicates success. A test invocation uses the target's artifact and, where needed, a transient launcher. An unhandled failure from the harness makes the check unsuccessful.
+A successfully constructed harness establishes the state in which its selected tests execute. A nested harness is constructed with an ordinary reference to its enclosing harness. Each test of a harness executes with its ordinary receiver reference. References do not transfer destruction responsibility for the enclosing harness or objects owned by it. Harness construction and destruction follow the ordinary lifetime and failure rules. A failed setup makes its dependent tests unavailable. Only a successfully constructed harness is subject to complete-object destruction.
+
+\provision
+Tests that share a harness execute serially. The effects of a test upon the shared harness shall preserve its incoming externally observable state, including the identities and lifetimes of its live objects and owned resources, at test completion. A test may establish and end independent lifetimes of its own. The same preservation rule applies when an enclosing harness is shared across nested harness invocations. Verification shall establish preservation; equal numerical addresses or equal abstract ranges alone do not establish equal state. A borrowed designation does not authorize an operation ending the lifetime for which the enclosing harness bears responsibility. Unknown effects shall not be assumed to preserve state. Independent harnesses may execute concurrently when their lifetimes and relevant effects do not conflict under \S\ref{sec:concurrent-execution}.
+
+\provision
+Test assertions are ordinary function calls provided by \code{std::test}. Their test-only availability is constrained by a requires clause for the test-enabled build context. A runtime assertion returns \code{void | assert_failure}; a failed assertion may be reported by the runtime and propagated through ordinary result dispatch when the enclosing operation cannot proceed meaningfully. A test or a harness may invoke the same assertion function. An assertion failure in harness setup invalidates the dependent tests. Diagnostic reporting alone does not grant authority to access or change their state, and it does not change ordinary propagation or lifetime rules.
+
+\provision
+The check reports the result for the exact validated target generation; a failed build has no runtime verdict for that generation. Reuse of a previously established test verdict shall require evidence that the checked declaration, its transitive dependencies, and its applicable execution conditions preserve the verdict. The absence of such evidence requires execution. The check returns its status to the client; zero indicates success. A test invocation uses the target's artifact and, where needed, a transient launcher. No incomplete execution shall be reported as a successful test verdict.
 
 \begin{example}
 \begin{cbcode}
-#["test"]
-fn a() -> void {
-}
+#["test": "A"]
+class A {
+    fn A() {}
+    fn ~A() {}
 
-#["test_harness"]
-template<typename...test_t>
-fn check(test_t...tests) -> i32 {
-    // Execute the selected tests through the harness's own helper.
-    return run_all(tests...);
+    #["test": "B"]
+    class B {
+        fn B(A& enclosing) {}
+        fn ~B() {}
+
+        #["test": "C"]
+        fn c(this) {}
+    }
 }
 \end{cbcode}
-Assume the harness's ordinary \code{run_all} helper accepts the supplied test descriptors and reports their outcomes.
-A declaration attributed with \texttt{\#["test"]} is a test declaration. A declaration attributed with \texttt{\#["test\_harness"]} designates the check harness. A generic harness can accept the selected tests using an ordinary function parameter pack and invoke them through ordinary typed calls.
+The check constructs \code{A} and then \code{B}, supplying an ordinary reference to the enclosing object. It invokes \code{B::c} and destroys the successfully constructed harnesses in reverse order. The test does not acquire the enclosing object's destruction responsibility.
 \end{example}

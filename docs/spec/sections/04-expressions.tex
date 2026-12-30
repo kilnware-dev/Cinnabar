@@ -67,11 +67,13 @@ prefix operator = "++" | "--" | "+" | "-" | "!" | "~" | "*" | "&" | "@";
 postfix expression = postfix operand | result dispatch expression;
 
 postfix operand =
-    ordinary postfix expression | scope block expression | mutable member call |
+    ordinary postfix expression | phase-qualified call expression | scope block expression | mutable member call |
     access-qualified member expression | access-qualified mutable member call |
     access-qualified type member expression;
 
 ordinary postfix expression = primary expression, {postfix suffix};
+
+phase-qualified call expression = execution phase, name, call suffix, {postfix suffix};
 
 scope block expression =
     ordinary postfix expression, scope block, {scope block};
@@ -246,6 +248,11 @@ foo() ?? a ?? b
 The respective groupings are \code{a + (b ?? result)}, \code{$(x ?? result)}, \code{new A() @ (ptr ?? result)}, and \code{(foo() ?? a) ?? b}. Each dispatch remains subject to the requirement for an operand that produces an alternative result.
 \end{example}
 
+
+\subsection{Phase-Qualified Calls}\label{sec:phase-qualified-call}
+
+\provision
+A phase-qualified named call explicitly selects the compile-time phase with \code{meta} or the runtime phase with \code{exec}. The qualification applies to the selected call, not to an enclosing expression or subsequent calls. The declaration and evaluation requirements in \S\ref{sec:execution-phase-functions} apply. Ordinary name lookup and overload resolution govern the resulting candidate set.
 
 \subsection{Literal-Prefix Expressions}\label{sec:literal-prefix-expressions}
 

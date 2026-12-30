@@ -33,8 +33,10 @@ virtual declaration modifiers =
 
 inline function modifier = "meta", "inline";
 
+execution phase = "meta" | "exec";
+
 function declarator =
-    [virtual declaration modifiers | inline function modifier], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
+    [virtual declaration modifiers | inline function modifier | execution phase], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
 
 function declaration =
     [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
@@ -480,6 +482,32 @@ literal-prefix declaration =
 
 \provision
 A literal-prefix declaration introduces the compile-time literal function selected by the adjacent identifier and narrow string expression (\S\ref{sec:literal-prefix-expressions}). Its name is followed immediately by the empty string spelling \code{""}. The parameter designates the immutable compile-time narrow text of the invocation with its exact byte length. The declared \code{var} result is inferred from the generated expression; it is not an ordinary runtime result or a native ABI. This declaration is not a template. Ordinary import and export visibility apply. The compile-time literal invocation specified here is distinct from an ordinary named \code{meta inline} function.
+
+\subsubsection{Execution-Phase Functions}\label{sec:execution-phase-functions}
+
+\provision
+An ordinary named function may be declared as \code{meta fn} or \code{exec fn}. The execution phase participates in function declaration identity and overload resolution. A meta function and an exec function may have the same qualified name and parameter types without redeclaring one another. A definition shall preserve the execution phase of its declaration.
+
+\provision
+A meta function evaluates at compile time. An exec function evaluates at runtime. An unqualified call selects a phase-qualified overload in the phase of its enclosing evaluation. An explicit phase before a named call selects that phase instead (\S\ref{sec:phase-qualified-call}). Phase selection precedes ordinary overload ranking; it does not change parameter conversions or ordinary result rules. A call shall not depend on a value unavailable in its selected phase. A meta invocation does not establish a native runtime call. A definition necessary for compile-time evaluation shall be available to that evaluation, including through an applicable semantic interface.
+
+\begin{example}
+\begin{cbcode}
+meta fn a(i32 value) -> i32 {
+    return value + 1;
+}
+
+exec fn a(i32 value) -> i32 {
+    return value + 2;
+}
+
+meta const i32 b = a(4);
+fn c() -> i32 {
+    return meta a(4) + exec a(4);
+}
+\end{cbcode}
+The initializer of \code{b} selects the meta overload and establishes five. The function \code{c} explicitly invokes each overload in its declared phase.
+\end{example}
 
 \subsubsection{Meta Inline Functions}
 \provision
