@@ -8,7 +8,7 @@ A compiler shall distinguish a successful artifact from a failed build and shall
 
 
 \provision
-Static state verification (\S\ref{sec:static-state-verification}) is part of semantic target validation. A build or check shall not report successful validation of a target whose required state conditions could not be established. Verification does not invoke a runtime test harness and is not conditional on whether testing is enabled.
+Static state verification (\S\ref{sec:static-state-verification}) is part of semantic target validation. A build or check shall not report successful validation of a target whose required state conditions could not be established. Verification does not invoke a runtime test harness and is not conditional on whether testing is enabled. A source-only semantic interface carries definitions and declarations but no native implementation. Declaration and foreign contract validity are established when publishing that interface; executable state transitions in source-backed definitions are verified under the consumer's resolved configuration when compiled for execution. The source interface shall not represent this deferred verification as a proved native transition.
 
 \subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
