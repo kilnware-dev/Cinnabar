@@ -7,6 +7,9 @@ A compiler implementation provides project configuration, dependency resolution,
 A compiler shall distinguish a successful artifact from a failed build and shall not publish an incomplete or incompatible artifact as a successful result. Diagnostics shall identify the relevant source location when one is available. The compiler shall make its supported target kinds, platforms and profiles available to its clients.
 
 
+\provision
+Static state verification (\S\ref{sec:static-state-verification}) is part of semantic target validation. A build or check shall not report successful validation of a target whose required state conditions could not be established. Verification does not invoke a runtime test harness and is not conditional on whether testing is enabled.
+
 \subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
 \provision
