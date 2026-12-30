@@ -676,11 +676,14 @@ If both outcomes are reachable, the join has an incoming path on which \code{x} 
 \subsection{New-expressions}\label{sec:new-expressions}
 
 \begin{grammarcode}
-new expression = "new", unary expression, "@", unary expression;
+new expression =
+    "new", (unary expression | uninitialized construction), "@", unary expression;
+
+uninitialized construction = type, "(", "void", ")";
 \end{grammarcode}
 
 \provision
-In a new-expression, the first operand shall denote construction of an object of type \code{value_t}. The second operand shall have type \code{value_t*} and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. The grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
+In a new-expression, the first operand shall denote construction of an object of type \code{value_t}. The second operand shall have type \code{value_t*} and shall produce a pointer designating storage that satisfies \S\ref{sec:object-creation}. Except for the explicit uninitialized construction form, the grammar does not yet constrain the first operand to a dedicated construction form; that syntax remains to be specified.
 
 \provision
 The storage operand shall be evaluated first. After it completes normally, the construction arguments shall be evaluated and the object shall be constructed directly in the designated storage, with \code{this} designating the object under construction at that storage position. When the construction operand uses a supported constructor-call form, its argument markers follow the constructor rules in \S\ref{sec:declarations}; the \code{@} between the new-expression operands remains the storage separator. An operation in this sequence is performed only after the preceding operations have completed normally.
@@ -690,6 +693,9 @@ If construction completes normally, the expression yields an ordinary reference 
 
 \provision
 A new-expression shall neither allocate storage nor create an intermediate object to represent a temporary value of type \code{value_t}. It shall not schedule automatic destruction of the constructed object.
+
+\provision\label{prov:void-placement-construction}
+The construction operand \code{value_t(void)} in a new-expression explicitly requests construction without initialization of a scalar object. It shall not evaluate a value of type \code{void}, perform default initialization, invoke a constructor body, or write the represented bytes. If the storage operand completes normally and the object-creation requirements are satisfied, the scalar object's lifetime begins with its value uninitialized (\S\ref{sec:lifetime-and-access}). This form is not an exemption from the storage availability, alignment, and overlap requirements. It is not defined for a class or aggregate object merely by omitting its constructor arguments. An implementation may eliminate a counted loop consisting solely of such trivial lifetime transitions, provided that it preserves the abstract lifetime effects and all other observable evaluations.
 
 \provision
 The result of a new-expression is discardable. In the statement contexts specified in \S\ref{sec:statements}, it implicitly converts to \code{void}. Discarding the ordinary reference leaves the constructed object alive in the supplied storage.
