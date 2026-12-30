@@ -31,8 +31,10 @@ non-object parameter = ordinary parameter | function parameter pack;
 virtual declaration modifiers =
     "virtual" | "override" | "virtual", "override" | "override", "virtual";
 
+inline function modifier = "meta", "inline";
+
 function declarator =
-    [virtual declaration modifiers], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
+    [virtual declaration modifiers | inline function modifier], "fn", identifier, [template argument list], "(", parameter list, ")", ["->", ["discard"], return form], [failure declaration], ["final"];
 
 function declaration =
     [template head], [requires clause], [function linkage], function declarator, (";" | function body) | deleted function declaration;
@@ -50,8 +52,10 @@ function linkage = "extern", [string literal];
 
 function body = compound statement;
 
-qualified function declarator =
-    [virtual declaration modifiers], "fn", qualified function name, "(", parameter list, ")",
+qualified inline function modifier = "meta", "inline";
+
+function declarator =
+    [virtual declaration modifiers | inline function modifier], "fn", qualified function name, "(", parameter list, ")",
     ["->", ["discard"], return form], [failure declaration] |
     ["implicit"], "fn", type qualifier, "::", "operator", type,
     "(", explicit object parameter, ")", [failure declaration];
@@ -475,7 +479,14 @@ literal-prefix declaration =
 \end{grammarcode}
 
 \provision
-A literal-prefix declaration introduces the compile-time literal function selected by the adjacent identifier and narrow string expression (\S\ref{sec:literal-prefix-expressions}). Its name is followed immediately by the empty string spelling \code{""}. The parameter designates the immutable compile-time narrow text of the invocation with its exact byte length. The declared \code{var} result is inferred from the generated expression; it is not an ordinary runtime result or a native ABI. This declaration is not a template. Ordinary import and export visibility apply. The stated form does not establish a general \code{meta inline} function syntax or the meaning of arbitrary phase-qualified functions.
+A literal-prefix declaration introduces the compile-time literal function selected by the adjacent identifier and narrow string expression (\S\ref{sec:literal-prefix-expressions}). Its name is followed immediately by the empty string spelling \code{""}. The parameter designates the immutable compile-time narrow text of the invocation with its exact byte length. The declared \code{var} result is inferred from the generated expression; it is not an ordinary runtime result or a native ABI. This declaration is not a template. Ordinary import and export visibility apply. The compile-time literal invocation specified here is distinct from an ordinary named \code{meta inline} function.
+
+\subsubsection{Meta Inline Functions}
+\provision
+An ordinary named function, including a class-associated or instance member function and a function template, may be declared with the \code{meta inline} modifier before \code{fn}. The modifier does not require the function's arguments or body to be evaluated at compile time. It does not change the function type, linkage, ordinary receiver and argument evaluation, side effects, result and failure interfaces, or object lifetimes.
+
+\provision
+For a statically resolved direct call to a \code{meta inline} function whose definition is available, the implementation shall expand the called body at the call site while preserving the observable semantics of the ordinary call, independent of the selected optimization profile. Recursive call cycles may retain an ordinary callable boundary where expansion would otherwise be unbounded. If a non-recursive required expansion cannot be performed, the implementation shall diagnose it. A call through an indirect function value or dynamic dispatch, or a call whose definition is unavailable, retains ordinary call semantics. Taking the function's address and its native callable identity are unchanged. Where a source-backed binary interface makes the definition available to the consumer, the same direct-call rule applies without creating another externally linked definition.
 
 
 \subsection{Function Return Forms}\label{sec:return-forms}
