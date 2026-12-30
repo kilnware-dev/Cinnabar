@@ -89,10 +89,10 @@ A constructor failure is a typed returned outcome of a constructor, produced by 
 A well-formed program satisfies the syntactic and static semantic requirements of this document. An ill-formed program violates at least one such requirement.
 
 \provision
-An execution requirement is a condition that shall hold when an operation is performed. A violation of an execution requirement has undefined behavior unless another consequence is expressly specified. A syntactic or static semantic violation makes the program ill-formed. An implementation may diagnose a detectable execution violation, but need not prove general lifetime validity statically. This language provides no general memory-safety guarantee; a program may perform operations whose validity depends on execution requirements, and an implementation is not generally required to detect their violation.
+An execution requirement is a condition that shall hold when an operation is performed. A violation of an execution requirement has undefined behavior unless another consequence is expressly specified. A syntactic or static semantic violation makes the program ill-formed. The static state-verification requirements in \S\ref{sec:static-state-verification} identify conditions that shall be established before successful target validation. Some execution requirements, including actual storage availability at a placement-construction boundary and the behavior of external facilities, remain the responsibility of the program. Compliance with static state verification does not by itself establish compliance with those execution requirements.
 
 \provision
-A diagnostic is a message issued by an implementation to identify a violation of a requirement.
+A diagnostic is a message issued by an implementation to identify a violation of a requirement or a required condition that the implementation could not establish.
 
 \provision
 A conforming implementation shall issue at least one diagnostic for an ill-formed program. For a well-formed program, the implementation shall provide the behavior specified for executions that satisfy their execution requirements.

@@ -96,7 +96,7 @@ Additional composed qualifier forms, including the disambiguation of parameter a
 The operators listed in the grammar and precedence table are syntactically recognized. Only details not already specified remain open, including operand requirements, result types, evaluation order, short-circuit behavior, overloaded operator declarations, and mutable-access checking for assignment operators, member-pointer operators, additional reflection operations, three-way comparison, comma, and conditional expressions. The specified arithmetic, logical-operator, conversion, and dispatch rules are not reopened by this item.
 
 \subsection*{Literal-Prefix Expressions}
-General compile-time function invocation, execution-phase qualifiers and effects, arbitrary meta helper calls, filesystem or other compile-time I/O, broader reflection and generated-expression forms, and custom suffixes are not specified by this subset.
+Interactions between unqualified ordinary function declarations and phase-qualified overloads, general compile-time effects, arbitrary meta function bodies, phase-qualified member and template interfaces, filesystem or other compile-time I/O, broader reflection and generated-expression forms, and custom suffixes remain to be specified. The named phase selection in \S\ref{sec:execution-phase-functions} is specified.
 
 \subsection*{Full Expressions and Temporaries}
 The contexts that materialize temporary objects, and expression-specific boundaries beyond those stated here, remain to be specified.

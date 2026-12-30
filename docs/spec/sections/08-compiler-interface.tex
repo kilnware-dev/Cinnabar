@@ -7,30 +7,48 @@ A compiler implementation provides project configuration, dependency resolution,
 A compiler shall distinguish a successful artifact from a failed build and shall not publish an incomplete or incompatible artifact as a successful result. Diagnostics shall identify the relevant source location when one is available. The compiler shall make its supported target kinds, platforms and profiles available to its clients.
 
 
+\provision
+Static state verification (\S\ref{sec:static-state-verification}) is part of semantic target validation. A build or check shall not report successful validation of a target whose required state conditions could not be established. Verification does not invoke a runtime test harness and is not conditional on whether testing is enabled. A source-only semantic interface carries definitions and declarations but no native implementation. Declaration and foreign contract validity are established when publishing that interface; executable state transitions in source-backed definitions are verified under the consumer's resolved configuration when compiled for execution. The source interface shall not represent this deferred verification as a proved native transition.
+
 \subsection{Target Checking and Test Harnesses}\label{sec:target-checking}
 
 \provision
-An explicit check request shall validate the selected target and resolved build variant. Build requests produce artifacts, and execution requests launch an existing published artifact. Check requests alone invoke the test harness. When that variant enables testing, the operation shall discover test declarations from their attribute metadata in the registered target and invoke its test harness. Test declarations use the attribute key \code{"test"}; a callable harness declaration uses the key \code{"test_harness"}. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
+An explicit check request shall perform semantic validation of the selected target and resolved build variant without invoking the runtime test harness, emitting native objects or executable artifacts, or launching a program. It may establish the semantic interfaces required to validate the selected source graph. Build requests produce artifacts, and execution requests launch an existing published artifact. A distinct test request ensures the necessary validated test-enabled artifact is available and invokes its test runtime. Test and harness declarations use the attribute key \code{"test"}. The optional name value identifies the reported test or harness name; the declaration identity otherwise supplies its name. Attribute keys obey the ordinary attribute rules in \S\ref{sec:attributes}.
 
 \provision
-A test-enabled target shall provide one applicable harness for the requested check. The compiler shall resolve test declarations by semantic identity. A check request may select a subset of the available tests; the default selection includes all test declarations in the target. The selection identifies each test by its declaration identity and qualified name. An unknown requested test or ambiguous harness is a diagnostic.
+An attributed function declares a test. An attributed class declares a harness. An attributed instance member function is a test of its enclosing attributed harness. An attributed nested class is a nested harness. A test request selects registered tests by their declaration identities; an omitted selection includes all registered tests. Test declarations execute in the selected target's configuration and use its ordinary types, result interfaces, and construction and destruction operations.
 
 \provision
-The check entry calls the selected harness using the ordinary function-call rules, with one typed test descriptor argument for each selected declaration. A descriptor contains its qualified name and a callable designating the test function. The harness may declare a function parameter pack so that each argument retains the corresponding callable type and failure interface. The harness determines the test-call requirements, execution order, setup and cleanup, reporting, and success or failure of the run. The harness and tests are compiled in the selected target's configuration under the ordinary language rules. The check entry returns the harness status to the client; zero indicates success. A test invocation uses the target's artifact and, where needed, a transient launcher. An unhandled failure from the harness makes the check unsuccessful.
+A successfully constructed harness establishes the state in which its selected tests execute. A nested harness is constructed with a const-designating reference to its enclosing harness. Each test of a harness declares a const-designating receiver (\code{this}). A mutable receiver or a mutable enclosing reference is not eligible for test execution. Harness construction and destruction may modify the harness being constructed or destroyed, subject to the ordinary lifetime and state rules. References do not transfer destruction responsibility for the enclosing harness or objects owned by it. Harness construction and destruction follow the ordinary lifetime and failure rules. A failed setup makes its dependent tests unavailable. Only a successfully constructed harness is subject to complete-object destruction.
+
+\provision
+Tests that share a harness execute serially. The effects of a test upon the shared harness shall preserve its incoming externally observable state, including the identities and lifetimes of its live objects and owned resources, at test completion. A test may establish and end independent lifetimes of its own. The same preservation rule applies when an enclosing harness is shared across nested harness invocations. Verification shall establish preservation; equal numerical addresses or equal abstract ranges alone do not establish equal state. A borrowed designation does not authorize an operation ending the lifetime for which the enclosing harness bears responsibility. Unknown effects shall not be assumed to preserve state. Independent harnesses may execute concurrently when their lifetimes and relevant effects do not conflict under \S\ref{sec:concurrent-execution}.
+
+\provision
+Assertions are ordinary function calls provided by the module \code{test}, which exposes \code{assert} and \code{assert_failure} without a namespace qualifier. A compile-time assertion diagnoses a condition established to be false during compile-time evaluation. A runtime assertion in an ordinary application variant has ordinary result \code{void}; on a false condition it reports the source location and terminates execution. Ordinary runtime assertions remain enabled unless an explicit target capability disables them. The \code{test::no_assert} capability disables the runtime assertion operation, not ordinary evaluation of its call arguments or compile-time assertions.
+
+\provision
+In a test-enabled variant, the execution-phase assertion overload has ordinary result \code{void} and raised outcome \code{assert_failure}; a false condition is reported by the active test runtime and raised. Ordinary failure handling allows the enclosing operation to handle or propagate the failure. A test and its harness construction use the same assertion function. A setup assertion failure invalidates the dependent tests, including when its constructor handles the failure and completes. In that case the successfully constructed harness is destroyed normally. A disabled ordinary runtime assertion does not disable testing assertions. The overload requirements select the applicable interfaces without special treatment of the spelling \code{assert}. Diagnostic reporting does not confer authority to access or change the shared harness state.
+
+\provision
+The test operation reports the result for the exact validated target generation; a failed build has no runtime verdict for that generation. Reuse of a previously established test verdict shall require evidence that the checked declaration, its transitive dependencies, and its applicable execution conditions preserve the verdict. The absence of such evidence requires execution. The test operation returns its status to the client; zero indicates success. A test invocation uses the target's artifact and, where needed, a transient launcher. No incomplete execution shall be reported as a successful test verdict.
 
 \begin{example}
 \begin{cbcode}
-#["test"]
-fn a() -> void {
-}
+#["test": "A"]
+class A {
+    fn A() {}
+    fn ~A() {}
 
-#["test_harness"]
-template<typename...test_t>
-fn check(test_t...tests) -> i32 {
-    // Execute the selected tests through the harness's own helper.
-    return run_all(tests...);
+    #["test": "B"]
+    class B {
+        fn B(A& enclosing) {}
+        fn ~B() {}
+
+        #["test": "C"]
+        fn c(this) {}
+    }
 }
 \end{cbcode}
-Assume the harness's ordinary \code{run_all} helper accepts the supplied test descriptors and reports their outcomes.
-A declaration attributed with \texttt{\#["test"]} is a test declaration. A declaration attributed with \texttt{\#["test\_harness"]} designates the check harness. A generic harness can accept the selected tests using an ordinary function parameter pack and invoke them through ordinary typed calls.
+The test operation constructs \code{A} and then \code{B}, supplying a const-designating reference to the enclosing object. It invokes \code{B::c} and destroys the successfully constructed harnesses in reverse order. The test does not acquire the enclosing object's destruction responsibility.
 \end{example}

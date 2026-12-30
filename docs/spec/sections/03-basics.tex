@@ -491,12 +491,15 @@ A controlled body establishes a block scope: a compound statement supplies its o
 \provision
 A bit has one of the values 0 and 1. A byte consists of eight bits and is the smallest addressable unit of storage.
 
-\subsubsection{Storage}
+\subsubsection{Storage}\label{sec:available-storage}
 
 \provision
 Each byte in a region of storage has an address. The size of the region is the number of bytes in it. Two regions overlap if they contain at least one common byte. Availability of a region and occupancy of its bytes by an object are distinct properties (\S\ref{sec:object-phases}).
 
 This specification does not define operations for acquiring or releasing storage. Its requirements for storage availability, occupancy, reuse, and release apply regardless of which external facility provides or releases the storage.
+
+\provision\label{prov:available-storage}
+A region of storage is available when it has been made accessible to the program by the implementation or its execution environment and has not been released, expired, or otherwise withdrawn. Availability applies to the actual range of bytes and the access rights required by an operation, not merely to the existence of a numerical address. On an implementation with virtual memory, a withdrawn allocation need not cease to be mapped, and a valid accessible region need not be physically resident. The mere fact that a page is mapped does not establish that its storage is available to an object. The effects of external acquisition and release facilities are determined by their own specifications. No particular facility or function name is privileged by this language rule.
 
 
 \subsubsection{Alignment}
@@ -580,7 +583,7 @@ Every object has a type, a size, an alignment requirement, and an address. A fun
 Variable definitions and construction expressions can create objects. Constructing an object can also create its subobjects. Allocating a region of storage does not create an object in that region.
 
 \provision
-The storage designated for construction shall be of sufficient size for the object and shall remain available until the object ceases to occupy it (\S\ref{sec:object-phases}). The storage shall satisfy the alignment, overlap, and reuse requirements in \S\ref{sec:object-alignment} and \S\ref{sec:storage-reuse}.
+The storage designated for construction shall be of sufficient size for the object and shall remain available until the object ceases to occupy it (\S\ref{sec:object-phases}). The storage shall satisfy the alignment, overlap, and reuse requirements in \S\ref{sec:object-alignment} and \S\ref{sec:storage-reuse}. The behavior of construction outside available storage (\S\ref{sec:available-storage}) or in violation of these requirements is undefined, including when construction performs no memory accesses. Actual availability of externally supplied storage is an execution requirement; an implementation is not required to establish it statically or to insert a run-time availability check. The known typed occupancy, designation and alignment requirements remain subject to \S\ref{sec:static-state-verification}.
 
 
 \subsubsection{Subobjects and Nesting}
@@ -619,7 +622,7 @@ Array elements shall be constructed in ascending order of index.
 A constructor has no return type. All constructors, including implicit and generated constructors and base, member and array-element construction, participate in ordinary raised failure semantics. A constructor may cancel construction with a \code{raise} statement producing a constructor failure identified by its payload type (\S\ref{sec:raise-statements}). A construction that completes normally establishes the object within its lifetime (\S\ref{sec:lifetime-and-access}). A canceled construction produces the selected failure instead.
 
 \provision\label{prov:default-object-construction}
-Default construction of an object performs default initialization and shall establish an initialized value. An integer or floating-point scalar or character code unit is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-constructed. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, construction is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, default construction is ill-formed; it never leaves an object indeterminate. An object definition with no initializer and an empty-parentheses construction both perform this same default construction.
+Default construction of an object performs default initialization and shall establish an initialized value. An integer or floating-point scalar or character code unit is initialized to zero, \code{bool} to false, and a pointer to null. Each element of an array is default-constructed. A class object is initialized by its default constructor, and each member omitted from that constructor’s initializer list is default-initialized in member declaration order. If no default constructor can be selected, construction is ill-formed. A reference shall have an explicit initializer. A union with no defined default active member shall have an explicit initializer. If this specification defines no default value or default constructor for a type, default construction is ill-formed; it never leaves an object indeterminate. An object definition with no initializer and an empty-parentheses construction both perform this same default construction. Explicit construction without initialization is a distinct form specified for new-expressions in \S\ref{sec:new-expressions}.
 
 
 \provision\label{prov:failed-construction-cleanup}
@@ -732,6 +735,9 @@ An object's lifetime begins when construction completes normally. It ends upon i
 \provision
 An operation that reads or modifies an object’s represented value shall designate the object while it is within its lifetime, except as permitted by the rules for construction or destruction. A live subobject may be accessed independently of its enclosing object’s phase, subject to the applicable access rules. Access to an unoccupied subobject as an existing object has undefined behavior. Access to other live subobjects and invocation of member functions on the enclosing object are not prohibited solely because a subobject is unoccupied.
 
+\provision\label{prov:uninitialized-object-access}
+A live scalar object established by explicit construction without initialization has no initialized value. Reading its represented value before that value is established is undefined behavior. A permitted assignment that establishes a value initializes the object; a subsequent read may use that value subject to the ordinary access rules. Destruction that does not read the value is not prohibited merely because the object has not been initialized. A static lifetime and initialization analysis shall distinguish the presence of the object from initialization of its value.
+
 \provision
 A direct name can continue to identify its associated storage after explicit destruction. Access to a nonexistent object through that name has undefined behavior, but the name may be used to designate storage for reconstruction after occupancy ends. Pointer and ordinary-reference validity is governed by \S\ref{sec:storage-reuse}.
 
@@ -785,7 +791,7 @@ The identity of an object created by an ordinary block-scope variable definition
 Relocation may acquire previously unassigned responsibility or transfer existing responsibility, subject to the source restrictions in \S\ref{sec:relocation-expressions}. A transfer removes responsibility from the former bearer when the new bearer assumes it. The new bearing reference or binding establishes responsibility in its own ordering position for cleanup; transfer alone does not physically relocate the designated object or change its construction time. Transfer does not extend the storage duration of the designated object. Invocation of an object’s destructor discharges any outstanding responsibility for that object and consumes any temporary reference bearing it. Abandonment, including abandonment performed by generated move construction, discharges responsibility without invoking the source object’s destructor (\S\ref{sec:abandon-statements} and \S\ref{sec:relocation-from-temporary-reference}).
 
 \provision
-A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically; explicit destruction does not by itself make subsequent designation statically ill-formed.
+A former bearer shall not destroy an object on the basis of responsibility it has transferred or discharged. Direct relocation updates the identity’s responsibility state statically; explicit destruction ends the object's lifetime but does not by itself prohibit a subsequent designation of its storage. Access to the former object is subject to \S\ref{sec:static-state-verification}.
 
 \provision
 An explicit destructor call shall designate an object within its lifetime. When an object has a bearer of destruction responsibility, an explicit destructor call shall designate it through that bearer. A named identity designates through the bearer when the receiver is the identity’s name, optionally enclosed in parentheses. A temporary reference designates through the bearer when it currently bears the object’s destruction responsibility. These are execution requirements. An explicit destructor call through an ordinary reference or pointer shall also satisfy the execution requirement that the designated object is not a subobject still subject to automatic destruction by an enclosing object.
@@ -868,7 +874,7 @@ A program shall ensure that an earlier object’s occupancy has ended before rep
 \provision\label{prov:pointer-lifetime-provenance}
 Pointers and ordinary references designating an object carry provenance associated with that object. Ending its lifetime invalidates those designations, including upon abandonment or physical relocation. Construction of a replacement object at the same address does not renew their validity. Ending the designated object's lifetime does not by itself prohibit evaluation of the stored pointer value: copying it, assigning it to another pointer object, comparing pointer addresses or overwriting it remain permitted with respect to that lifetime invalidation. Access through a pointer with invalidated provenance or through an invalidated ordinary reference has undefined behavior.
 
-A pointer to a destroyed object may compare equal to a pointer to a new object at the same address without designating the new object. Evaluating a pointer does not restore provenance. A pointer designating available storage may be used for construction under \S\ref{sec:new-expressions}; construction does not grant that pointer provenance for the new object. The result of the new-expression designates the newly constructed object. These execution requirements do not require static lifetime or provenance tracking.
+A pointer to a destroyed object may compare equal to a pointer to a new object at the same address without designating the new object. Evaluating a pointer does not restore invalidated object provenance. A pointer designating available storage may be used for construction under \S\ref{sec:new-expressions}. Following normal completion of construction, a storage-based designation of the constructed object's address and type may designate that object, including a designation formed by offsetting within the available storage range. This rule does not renew a designation whose object provenance was previously invalidated. The result of the new-expression designates the newly constructed object. Static verification of lifetime and provenance is governed by \S\ref{sec:static-state-verification}.
 
 \provision
 Reuse and release of storage do not implicitly destroy any object. A program shall not release storage while an object still occupies any of its bytes, regardless of which facility provides or releases that storage. The storage position for a zero-size object shall also remain available until its occupancy ends under the ordinary creation requirements.
@@ -877,10 +883,10 @@ Reuse and release of storage do not implicitly destroy any object. A program sha
 \begin{example}
 
 \begin{cbcode}
-discard $(new A() @ ptr);
-discard new A() @ ptr;
+discard $(new A() @ (ptr));
+new A() @ (ptr);
 \end{cbcode}
-The first new-expression yields a designation of the constructed object. Relocation acquires its destruction responsibility, and expiration destroys it before the second construction. The storage pointer does not acquire object provenance from either construction.
+The first new-expression yields a designation of the constructed object. Relocation acquires its destruction responsibility, and expiration destroys it before the second construction. The storage-based designation may designate the new occupant after completed construction; an old object designation invalidated by the first destruction cannot be revived by the second construction.
 \end{example}
 
 \subsubsection{Storage Provision}\label{sec:storage-provision}
@@ -891,6 +897,9 @@ An array of \code{u08} is eligible to provide storage for the construction of a 
 \provision
 An array of arrays is not an array of \code{u08} merely because its innermost elements have that type. An individual byte-array element of such an array can provide storage only for a region wholly within that element.
 
+\provision\label{prov:constructed-byte-storage-provision}
+A contiguous range of separately constructed live \code{u08} objects within a single available storage region may jointly provide storage for a complete object whose complete object representation is contained in that range. The byte objects need not be initialized for storage provision. Overlap between the constructed object and its providing byte objects is permitted; unrelated constructed objects are subject to the ordinary overlap rules. Storage provision does not initialize the represented value of any object. The program shall end the occupancy of objects using the provided storage before discarding the complete providing byte range or releasing its backing storage.
+
 \provision
 The resulting complete object and its subobjects may overlap the providing array and the array elements occupying the bytes provided. This permission extends along the chain of nesting to enclosing objects and to elements of other providing arrays in that chain. Separate provisions by the same array do not by themselves permit occupancy of common bytes by two constructed objects.
 
@@ -899,6 +908,91 @@ Storage provision establishes a nesting relationship for the constructed object.
 
 \provision
 Storage provision does not schedule destruction or transfer destruction responsibility to the array. Until the constructed object’s occupancy ends, the program remains responsible for cleanup and for ensuring that the underlying storage is available and is neither reused nor released in violation of \S\ref{sec:storage-reuse}.
+
+
+
+\subsection{Static State Verification}\label{sec:static-state-verification}
+
+\subsubsection{State and Inference}
+
+\provision
+Static state verification establishes the conditions required for operations on objects from the semantics of the program. Its state distinguishes object identity, type, lifetime, occupancy, initialization, destruction obligations, and the values and designations used by operations. It may represent values and their relationships symbolically, including runtime values, intervals of indices, and regions whose addresses or sizes are not compile-time values.
+
+\provision
+State shall be derived along reachable control-flow paths. An operation establishes, preserves, or invalidates facts according to its semantics. The facts established by a conditional evaluation or by a particular call outcome apply only to paths on which that outcome occurs. A fact used after a control-flow join shall hold on every incoming path on which it is used. This rule does not relax the direct-relocation join requirements in \S\ref{sec:relocated-identities}.
+
+\provision
+An implementation shall infer the state requirements and effects of a function from its definition. A requirement is a condition that shall be established for a call to perform the operations of the function; an effect describes the state established or invalidated by that call. Requirements and effects may depend on argument values, receiver state, aliases, and the function's outcome, including a raised failure. Requirements that depend on the caller's state are not violations solely because that state is unavailable in the definition. Each call shall establish the applicable requirements and shall apply the effects of the call to its subsequent state.
+
+\begin{example}
+\begin{cbcode}
+fn f(u08* a, bool b) -> u08 {
+    if (b) {
+        return *a;
+    }
+    return 0;
+}
+\end{cbcode}
+The requirement for a live initialized object designated by \code{a} applies only when \code{b} is true. A call in which \code{b} is false does not require that access to be permitted.
+\end{example}
+
+\provision
+An implementation is not required to use a particular representation of state, enumerate runtime values or executions, or accept every program whose operations would satisfy the execution requirements. When a required condition cannot be established, target verification shall fail with a diagnostic. When an inferred requirement cannot be established at a call, the diagnostic shall identify the call and, where available, the operation in the definition that required that condition. Failure to establish a condition is distinct from establishing that it is false.
+
+\provision
+State established at a loop entry may be used for subsequent iterations only when the loop's transitions preserve the required facts. An inferred invariant shall hold initially and on each reachable repetition; facts used after the loop shall follow from that invariant and the applicable exit conditions. Summarizing a loop shall account for its memory, lifetime, and other observable effects. A proof of bounded arithmetic or of the safety of one iteration does not by itself establish the safety of every repetition.
+
+\provision
+Verification does not require lifetime annotations on ordinary function declarations or storage for proofs at runtime. An explicitly evaluated condition may refine the state for subsequent operations. Verification shall not insert an additional runtime check, synchronization operation, allocation, or destruction to establish a missing fact. The specified evaluation and automatic cleanup rules are unchanged.
+
+\subsubsection{Lifetime, Initialization, and Designation}
+
+\provision
+A read shall be verified to designate an object of the appropriate type within its lifetime and permitted bounds, with an initialized value. A modification shall be verified to designate a live object within its permitted bounds through a mutable designation. An assignment that establishes the object's value establishes initialization; an operation that also reads its prior value requires prior initialization. Access during construction and destruction is governed by the exceptions in \S\ref{sec:lifetime-and-access}.
+
+\provision
+Construction establishes a new object identity and, upon normal completion, begins its lifetime. Explicit construction without initialization establishes lifetime without establishing an initialized value (\S\ref{sec:lifetime-and-access}). Verification shall establish that the construction does not conflict with live occupancy and that its known bounds and alignment requirements are satisfied. Actual availability of external storage remains the separate execution requirement in \S\ref{sec:object-creation}; construction does not establish that the underlying acquisition was valid.
+
+\begin{example}
+\begin{cbcode}
+new u08(void) @ (a);
+*a = 1;
+u08 b = *a;
+discard $*a;
+\end{cbcode}
+Assume \code{a} is a mutable byte pointer designating suitably available storage. Construction establishes the lifetime, assignment initializes the object, and the read uses the initialized value. Discard ends its lifetime. A read before the assignment, or after discard, fails verification. Construction without initialization need not access storage.
+\end{example}
+
+\provision
+Designations of the same object share its state. Copying a pointer or binding another ordinary reference does not create an object, begin a new lifetime, or duplicate its destruction obligation. A verified modification through one designation changes the state observed through other designations of that object. Ending lifetime invalidates all designations of that lifetime, including designations held outside the current function. Numerical address equality alone does not establish common provenance; distinct starting addresses alone do not establish non-overlapping regions.
+
+\provision
+Sequential use of multiple valid designations, including mutable designations, is not prohibited solely because they designate the same object. When an operation requires objects or regions to be distinct or non-overlapping, that relationship shall be established for the accessed objects or regions. A call that may end, relocate, or replace a designated object's lifetime shall invalidate the affected facts on the applicable paths. A surviving reference may be used where the state establishes that its designated lifetime was preserved.
+
+\subsubsection{Outstanding Destruction}
+
+\provision
+Every successfully constructed object creates an obligation to end its occupancy. Ordinary destruction responsibility is assigned and discharged as specified in \S\ref{sec:destruction-responsibility}; a new-expression creates an outstanding obligation without scheduling automatic destruction. Verification shall account for specified automatic cleanup, explicit destruction, discard, abandonment, and relocation. Destruction or abandonment may end a lifetime only once. The operation shall satisfy the applicable destruction-responsibility and subobject rules.
+
+\provision
+An outstanding obligation may remain at a function exit when it is a preserved obligation of the caller or when it is transferred to state that survives the call, for example through a returned designation or storage in a surviving object's member. Such a transfer does not by itself schedule an automatic destructor, duplicate the obligation, or prolong the object's storage duration. Verification shall account for all reachable normal and raised-failure exits and their specified cleanup. No obligation may be lost by overwriting its designation or by abandoning an unrelated object.
+
+\provision
+An object shall not be destroyed or abandoned again through a different designation after its lifetime ends. Abandonment of an enclosing object ends the lifetimes of its remaining subobjects, but not the lifetimes of independently constructed objects designated by pointer-valued members (\S\ref{sec:abandon-statements}). Their outstanding obligations shall be discharged or retained in surviving state. At normal program completion, after specified cleanup, no outstanding object-destruction obligation established by the program shall remain. A non-returning normal termination operation shall account for the cleanup it actually performs; verification shall not assume destruction of automatic objects if that operation does not unwind their scopes. This is not a requirement to prove release of storage whose acquisition or release is outside the verified state.
+
+\subsubsection{External and Concurrent Effects}
+
+\provision
+When the definition of a called function is not available, its state requirements and effects may be established by a trusted interface contract. Such a contract describes conditions and effects of the external facility, and the execution shall satisfy that contract. A declaration's argument and result types alone do not establish object construction, initialization, lifetime preservation, or discharge of a destruction obligation. Where effects cannot be established, verification shall not assume that a potentially affected fact is preserved. An indirect call shall satisfy the requirements of every possible called definition and use only effects established for its possible outcomes. Representation of external contracts is implementation-defined; this clause does not specify portable attribute keys for them.
+
+\provision
+A separately compiled Cinnabar target may provide the inferred requirements and effects of its definitions through its interface. Verification of a consumer shall associate those facts with the corresponding compiled definition and resolved argument, result, and object types. A proof requirement is not discharged merely because the producing target was verified under that requirement. If no applicable verified transition is available, a consuming target shall not treat the call as proven. This does not require the producer to introduce an explicit annotation on an ordinary function.
+
+\provision
+Initialization of static storage establishes facts in its specified initialization order. Independent subsequent calls may rely on a fact established by initialization only if it is also preserved by the intervening operations and concurrent effects. Verification shall not assume that mutable state is restored to its initial value at each call.
+
+\provision
+Concurrent operations are subject to \S\ref{sec:concurrent-execution}. A fact required for access shall remain established throughout the relevant operation despite effects of other threads. Verification shall establish the necessary ordering or absence of conflict, including ordering with initialization, lifetime end, reuse, and transfer of destruction responsibility, using the specified synchronization effects of operations. A const designation does not by itself establish that another thread cannot modify the designated object. Shared reads and access to distinct memory locations are permitted subject to the ordinary concurrent execution rules. No implicit synchronization is introduced by state verification.
 
 
 \subsection{Types}\label{sec:types}
