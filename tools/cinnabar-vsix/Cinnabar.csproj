@@ -70,6 +70,7 @@
     <Compile Include="CommandFeedback.cs" />
     <Compile Include="CommandStatus.cs" />
     <Compile Include="LaunchMetadata.cs" />
+    <Compile Include="NativeDebugSymbols.cs" />
     <Compile Include="DebugStartRoute.cs" />
     <Compile Include="SemanticClassifier.cs" />
     <Compile Include="OutliningTagger.cs" />

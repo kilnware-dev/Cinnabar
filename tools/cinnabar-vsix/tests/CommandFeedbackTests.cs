@@ -33,6 +33,8 @@ internal static class CommandFeedbackTests
             "build", "triangle", "debug", "host");
         var run = new CommandFeedback(() => configurations.MatchesOperation(rpc, epoch) &&
             configurations.Matches(rpc, selection), "run", "triangle", "debug", "host");
+        var f5 = new CommandFeedback(() => configurations.MatchesOperation(rpc, epoch), "debug-current", "triangle", "debug", "host");
+        Require(f5.Preparing.Contains("building current revision"), "F5 explicitly builds selected current source");
         Require(run.Preparing.Contains("resolving existing or scheduled artifact"), "Run must not claim implicit build");
         Require(run.LaunchRequested(12, 31, true).Contains("artifact lookup 12.0 ms, waited for scheduled build"), "Scheduled build timing identified");
         Require(!run.LaunchRequested(12, 31, false).Contains("build RPC"), "Run timing is not build RPC");

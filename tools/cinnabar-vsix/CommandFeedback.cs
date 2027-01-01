@@ -8,14 +8,15 @@ namespace Cinnabar.Tools
     internal sealed class CommandFeedback
     {
         private readonly Func<bool> current;
-        private readonly bool build;
+        private readonly bool build, freshDebug;
         private readonly string action, context;
 
         internal CommandFeedback(Func<bool> current, string action, string target, string profile, string platform)
         {
             this.current = current ?? throw new ArgumentNullException(nameof(current));
             build = action == "build";
-            this.action = action == "run" ? "Run" : action == "debug" ? "Debug" : "Build";
+            freshDebug = action == "debug-current";
+            this.action = action == "run" ? "Run" : freshDebug ? "F5" : action == "debug" ? "Debug Last Built" : "Build";
             context = (string.IsNullOrEmpty(target) ? "selected target" : target) +
                 (string.IsNullOrEmpty(profile) ? "" : " / " + profile) +
                 (string.IsNullOrEmpty(platform) ? "" : " / " + platform);
@@ -23,10 +24,10 @@ namespace Cinnabar.Tools
 
         internal bool Current => current();
         private string Prefix => "Cinnabar " + action + " [" + context + "]: ";
-        private string Operation => build ? "build RPC" : "artifact lookup";
+        private string Operation => build ? "build RPC" : freshDebug ? "build or artifact lookup" : "artifact lookup";
         private static string Milliseconds(double value) => value.ToString("F1", CultureInfo.InvariantCulture) + " ms";
 
-        internal string Preparing => Prefix + (build ? "building current revision..." : "resolving existing or scheduled artifact...");
+        internal string Preparing => Prefix + (build || freshDebug ? "building current revision..." : "resolving existing or scheduled artifact...");
         internal string Ready(double milliseconds) => Prefix + "build succeeded (" + Operation + " " + Milliseconds(milliseconds) + ")";
         internal string LaunchRequested(double lookupMilliseconds, double commandMilliseconds, bool awaited) =>
             Prefix + "launch requested in " + Milliseconds(commandMilliseconds) +

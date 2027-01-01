@@ -51,6 +51,17 @@ internal static class LaunchMetadataTests
                 ["launchLease"]="1234", ["executable"]=image, ["workingDirectory"]=root };
             Require(LaunchResponse.TryResolve(selected, response, out var actual, out var working, out _) &&
                 actual==image && working==root, "exact idle leased generation");
+            var built = new JObject { ["target"]="triangle", ["success"]=true, ["runnable"]=true,
+                ["executable"]=canonical, ["workingDirectory"]=root };
+            Require(LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "current selected build receipt");
+            built["success"]=false;
+            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "failed build cannot authorize a stale generation");
+            built["success"]=true; built["target"]="other";
+            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build target");
+            built["target"]="triangle"; built["executable"]=foreign;
+            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build output directory");
+            built["executable"]=canonical; built["profile"]="release";
+            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build profile");
             var waited = (JObject)response.DeepClone(); waited["awaitedBuild"] = true;
             Require(LaunchResponse.TryResolve(selected, waited, out _, out _, out _), "waited leased generation");
             void Reject(string field, JToken value, string name)
@@ -75,6 +86,17 @@ internal static class LaunchMetadataTests
             Reject("workingDirectory", sibling, "wrong working directory");
             Reject("executable", ".crucible-exe-123456789.exe", "relative artifact");
             Reject("executable", Path.Combine(output, ".crucible-exe-999999.exe"), "missing generation");
+            var canonicalConfig = (JObject)modern.DeepClone();
+            canonicalConfig["launchArtifact"] = canonical;
+            var canonicalSelection = new ConfigurationSnapshot<object>(rpc, canonicalConfig);
+            var canonicalResponse = (JObject)response.DeepClone(); canonicalResponse["executable"] = canonical;
+            Require(LaunchResponse.TryResolve(canonicalSelection, canonicalResponse, out _, out _, out _),
+                "exact acknowledged canonical leased app.exe");
+            Require(!LaunchResponse.TryResolve(canonicalSelection, response, out _, out _, out _),
+                "canonical leased mode cannot silently substitute generation image");
+            canonicalResponse.Remove("launchLease");
+            Require(!LaunchResponse.TryResolve(canonicalSelection, canonicalResponse, out _, out _, out _),
+                "canonical leased mode must not downgrade to unleased fixed path");
             Require(LaunchResponse.LeaseToken(response)=="1234", "received lease remains identifiable for cancellation cleanup");
             var equivalent = (JObject)modern.DeepClone(); equivalent["configurationRevision"] = 2;
             Require(state.Update(rpc, equivalent) && state.Matches(rpc, selected), "same destination preserves waiting request");
@@ -97,7 +119,46 @@ internal static class LaunchMetadataTests
         }
     }
 
-    private static int Main()
+    private static void CheckDebugSymbols()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "CinnabarDebugSymbols-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var image = Path.Combine(root, ".crucible-exe-100.exe");
+        var symbols = Path.Combine(root, ".crucible-exe-99.exe.pdb");
+        var sameName = Path.ChangeExtension(image, ".pdb");
+        try
+        {
+            // A minimal synthetic PE64 CodeView directory demonstrates the
+            // actual PDB basename can differ from the leased executable.
+            var pe = new byte[1024];
+            using (var stream = new MemoryStream(pe))
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write((ushort)0x5a4d);
+                stream.Position=0x3c; writer.Write(0x80u);
+                stream.Position=0x80; writer.Write(0x00004550u); writer.Write((ushort)0x8664); writer.Write((ushort)1);
+                stream.Position=0x94; writer.Write((ushort)240);
+                stream.Position=0x98; writer.Write((ushort)0x20b);
+                stream.Position=0x98+108; writer.Write(16u);
+                stream.Position=0x98+112+6*8; writer.Write(0x1000u); writer.Write(28u);
+                stream.Position=0x98+240+12; writer.Write(0x1000u); writer.Write(0x200u); writer.Write(0x200u);
+                var name=System.Text.Encoding.UTF8.GetBytes(@"C:\private\.crucible-exe-99.exe.pdb"+ "\0");
+                stream.Position=0x200+12; writer.Write(2u); writer.Write((uint)(24+name.Length)); writer.Write(0x1040u); writer.Write(0x240u);
+                stream.Position=0x240; writer.Write(0x53445352u); writer.Write(new byte[20]); writer.Write(name);
+            }
+            File.WriteAllBytes(image, pe);
+            File.WriteAllBytes(sameName, new byte[] {1});
+            Require(!NativeDebugSymbols.TryFind(image, out _), "guessing PDB from EXE basename must not pass");
+            File.WriteAllBytes(symbols, new byte[] {1});
+            Require(NativeDebugSymbols.TryFind(image, out var actual) && actual==symbols, "actual distinct CodeView PDB basename");
+            pe[0]=0;
+            File.WriteAllBytes(image, pe);
+            Require(!NativeDebugSymbols.TryFind(image, out _), "invalid image fails closed");
+        }
+        finally { File.Delete(image); File.Delete(symbols); File.Delete(sameName); Directory.Delete(root); }
+    }
+
+    private static int Main(string[] args)
     {
         var state = new ConfigurationState<object>();
         var first = new object();
@@ -134,6 +195,10 @@ internal static class LaunchMetadataTests
             Require(state.Current.Launch.Present && !state.Current.Launch.CanLaunch, "partial metadata cannot launch or fallback");
             Require(state.Disconnect(second) && state.Current == null, "active disconnection clears configuration");
             CheckLeasedResponse();
+            CheckDebugSymbols();
+            if (args.Length != 0)
+                Require(NativeDebugSymbols.TryFind(args[0], out var realPdb) && File.Exists(realPdb), "actual compiler CodeView symbols");
+
             Console.WriteLine("Cinnabar cached Run/F5 fixed-path and leased launch metadata passed.");
             return 0;
         }

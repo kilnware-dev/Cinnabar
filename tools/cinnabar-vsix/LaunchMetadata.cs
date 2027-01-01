@@ -99,11 +99,61 @@ namespace Cinnabar.Tools
             if (!string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) ||
                 !name.StartsWith(GenerationPrefix, StringComparison.Ordinal) ||
                 !NumericToken(name.Substring(GenerationPrefix.Length))) return false;
-            // A generation is an ordinary copied image, never a reparse point
-            // redirecting a seemingly in-directory lease to foreign storage.
+            return OrdinaryImage(path);
+        }
+
+        private static bool OrdinaryImage(string path)
+        {
+            // Leased images are ordinary files, never a reparse point
+            // redirecting an acknowledged destination to foreign storage.
             try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0; }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
                 ex is System.Security.SecurityException) { return false; }
+        }
+
+        private static bool ExactLeasedImage(LaunchMetadata metadata, string path)
+        {
+            if (string.IsNullOrEmpty(metadata.Executable))
+                return ExactGeneration(path, metadata.OutputDirectory);
+            // A canonical lease producer explicitly acknowledges its one
+            // executable path. The producer owns exclusion against replacing
+            // that path while leased; never infer authority from its directory.
+            return LaunchMetadata.SamePath(metadata.Executable, path) &&
+                LaunchMetadata.SamePath(Path.GetDirectoryName(path), metadata.OutputDirectory) &&
+                string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) && OrdinaryImage(path);
+        }
+
+        internal static bool TryConfirmFreshBuild<T>(ConfigurationSnapshot<T> selection, JObject build, out string message) where T : class
+        {
+            message = LaunchMetadata.Text(build, "message") ?? "Crucible did not report a successful current build.";
+            if (selection == null || !selection.Launch.RequiresLease || !selection.Launch.Runnable)
+            {
+                message = "F5 requires a runnable target and a Crucible version with exact build leases.";
+                return false;
+            }
+            if (build?["success"]?.Type != JTokenType.Boolean || !build.Value<bool>("success") ||
+                build["runnable"]?.Type != JTokenType.Boolean || !build.Value<bool>("runnable")) return false;
+            if (LaunchMetadata.Text(build, "target") != LaunchMetadata.Text(selection.Values, "target") ||
+                !LaunchMetadata.SamePath(LaunchMetadata.Text(build, "workingDirectory"), selection.Launch.Directory))
+            {
+                message = "The selected configuration changed before the current build finished.";
+                return false;
+            }
+            // Some compilers also identify profile/platform on build replies.
+            // A present disagreement is never permission to resolve an old image.
+            foreach (var field in new[] { "profile", "platform" })
+                if (build.Property(field) != null && LaunchMetadata.Text(build, field) != LaunchMetadata.Text(selection.Values, field))
+                {
+                    message = "The selected configuration changed before the current build finished.";
+                    return false;
+                }
+            var output = LaunchMetadata.Canonical(LaunchMetadata.Text(build, "executable"));
+            if (output == null || !File.Exists(output) || !LaunchMetadata.SamePath(Path.GetDirectoryName(output), selection.Launch.OutputDirectory))
+            {
+                message = "Crucible did not publish the requested current build in the selected output directory.";
+                return false;
+            }
+            return true;
         }
 
         internal static bool TryResolve<T>(ConfigurationSnapshot<T> selection, JObject result,
@@ -143,7 +193,7 @@ namespace Cinnabar.Tools
             }
             bool matches = metadata.ModeValid && (!metadata.Present || (metadata.Runnable &&
                 LaunchMetadata.SamePath(metadata.Directory, working) && (metadata.RequiresLease
-                    ? lease != null && string.IsNullOrEmpty(metadata.Executable) && ExactGeneration(path, metadata.OutputDirectory)
+                    ? lease != null && ExactLeasedImage(metadata, path)
                     : LaunchMetadata.SamePath(metadata.Executable, path))));
             // Never authorize a leased artifact without the acknowledged
             // output directory. Likewise, a modern snapshot must not silently

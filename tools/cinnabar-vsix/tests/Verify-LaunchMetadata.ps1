@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Path $directory | Out-Null
 try {
     $exe = Join-Path $directory 'LaunchMetadataTests.exe'
     Copy-Item -LiteralPath $newtonsoft -Destination $directory
-    & $csc /nologo /target:exe "/out:$exe" "/reference:$newtonsoft" (Join-Path $PSScriptRoot '..\LaunchMetadata.cs') (Join-Path $PSScriptRoot 'LaunchMetadataTests.cs')
+    & $csc /nologo /target:exe "/out:$exe" "/reference:$newtonsoft" (Join-Path $PSScriptRoot '..\LaunchMetadata.cs') (Join-Path $PSScriptRoot '..\NativeDebugSymbols.cs') (Join-Path $PSScriptRoot 'LaunchMetadataTests.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Launch metadata test compilation failed.' }
     & $exe
     if ($LASTEXITCODE -ne 0) { throw 'Launch metadata tests failed.' }
