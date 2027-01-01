@@ -86,21 +86,21 @@ A constructor failure is a typed returned outcome of a constructor, produced by 
 \subsection{Conformance}
 
 \provision
-A well-formed program satisfies the syntactic and static semantic requirements of this document. An ill-formed program violates at least one such requirement.
+A well-formed program satisfies the syntactic and static semantic requirements of this document, including the state requirements that apply to its reachable operations. An ill-formed program violates at least one such requirement. These requirements concern the selected target and its permitted executions, subject to its established entry assumptions and trusted external interface contracts.
 
 \provision
-An execution requirement is a condition that shall hold when an operation is performed. A violation of an execution requirement has undefined behavior unless another consequence is expressly specified. A syntactic or static semantic violation makes the program ill-formed. When \S\ref{sec:static-state-verification} requires verification of an execution requirement, inability to establish that condition prevents successful target validation. An actual execution shall also satisfy its external interface contracts and any other applicable execution requirements. Static verification does not certify external implementations merely from their declarations.
+An execution requirement is a condition that shall hold when an operation is performed. Unless this document expressly specifies a runtime requirement or another consequence, an execution requirement on a Cinnabar operation is a static semantic requirement: the program shall establish that the condition holds on every reachable execution path on which that operation is performed (\S\ref{sec:static-state-verification}). A program permitting a violation is ill-formed, not a well-formed program with undefined behavior. A possible later runtime violation does not discharge a static requirement on an earlier operation. A condition may be established by a preceding test or by a caller discharging an inferred requirement. Failure to establish a required condition prevents successful target validation; it does not by itself establish that the program violates the condition. An actual execution shall satisfy the established entry assumptions and external interface contracts. A violation by an external implementation of its trusted contract is outside the assurance of this document; static verification does not certify external implementations merely from their declarations.
 
 \provision
 A diagnostic is a message issued by an implementation to identify a violation of a requirement or a required condition that the implementation could not establish.
 
 \provision
-A conforming implementation shall issue at least one diagnostic for an ill-formed program. For a well-formed program, the implementation shall provide the behavior specified for executions that satisfy their execution requirements.
+A conforming implementation shall issue at least one diagnostic for an ill-formed program. It shall also diagnose an unestablished required state condition rather than accept that target. Rejection of a program that in fact satisfies its required conditions is a limitation of verification completeness, not a violation of the language rules. For a well-formed program whose required conditions have been established, the implementation shall provide the specified behavior for executions satisfying the applicable runtime requirements and trusted external contracts.
 
 \subsection{Behavior Classifications}\label{sec:behavior-classifications}
 
 \provision
-Undefined behavior is behavior for which this document imposes no requirements, arising from an execution requirement violation or from circumstances expressly designated as undefined.
+Undefined behavior is behavior for which this document imposes no requirements, arising only from an expressly designated runtime violation. The runtime exceptions in this document are an actual data race (\S\ref{sec:concurrent-execution}) and recursive entry during initialization of a shared declaration (\S\ref{sec:program-storage}). Ordinary recursion is not itself undefined behavior. Failure outcomes, explicitly specified runtime checks and specified termination are defined behaviors, not undefined behavior.
 
 \provision
 Unspecified behavior is behavior for which this document permits two or more alternatives. An implementation may select any permitted alternative and need not document its selection.
