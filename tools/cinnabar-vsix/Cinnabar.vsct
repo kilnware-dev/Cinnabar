@@ -20,38 +20,26 @@
       </Group>
     </Groups>
     <Buttons>
-      <Button guid="guidCinnabarCommands" id="Build" priority="0x0028" type="Button">
-        <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
-        <Icon guid="ImageCatalogGuid" id="BuildSolution" />
-        <CommandFlag>IconIsMoniker</CommandFlag>
-        <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Build</ButtonText><ToolTipText>Build selected target</ToolTipText><CommandName>Cinnabar.Build</CommandName></Strings>
-      </Button>
       <Button guid="guidCinnabarCommands" id="Run" priority="0x002A" type="Button">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
         <Icon guid="ImageCatalogGuid" id="RunOutline" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Run</ButtonText><ToolTipText>Run the last built target without debugging</ToolTipText><CommandName>Cinnabar.Run</CommandName></Strings>
+        <Strings><ButtonText>Run Selected Target</ButtonText><ToolTipText>Run Selected Target (without debugging)</ToolTipText><CommandName>Cinnabar.Run</CommandName></Strings>
       </Button>
       <Button guid="guidCinnabarCommands" id="Debug" priority="0x0029" type="Button">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
         <Icon guid="ImageCatalogGuid" id="Run" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Debug Last Built Target</ButtonText><ToolTipText>Debug the last built target; F5 builds the current selected target first</ToolTipText><CommandName>Cinnabar.Debug</CommandName></Strings>
+        <Strings><ButtonText>Debug Selected Target (F5)</ButtonText><ToolTipText>Debug Selected Target (F5)</ToolTipText><CommandName>Cinnabar.Debug</CommandName></Strings>
       </Button>
       <Button guid="guidCinnabarCommands" id="Console" priority="0x0103" type="Button">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
         <Icon guid="ImageCatalogGuid" id="Console" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <CommandFlag>Pict</CommandFlag>
-        <Strings><ButtonText>Open Console</ButtonText><ToolTipText>Start Crucible workspace console</ToolTipText><CommandName>Cinnabar.Console</CommandName></Strings>
-      </Button>
-      <Button guid="guidCinnabarCommands" id="Reconnect" priority="0x0104" type="Button">
-        <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
-        <CommandFlag>TextOnly</CommandFlag>
-        <Strings><ButtonText>Reconnect to LSP</ButtonText><ToolTipText>Restart Crucible and reconnect language services</ToolTipText><CommandName>Cinnabar.Reconnect</CommandName></Strings>
+        <Strings><ButtonText>Console</ButtonText><ToolTipText>Open Crucible console and reconnect language services if needed</ToolTipText><CommandName>Cinnabar.Console</CommandName></Strings>
       </Button>
     </Buttons>
     <Combos>
@@ -61,25 +49,23 @@
       </Combo>
       <Combo guid="guidCinnabarCommands" id="Profile" priority="0x0020" type="DropDownCombo" defaultWidth="90" idCommandList="Profiles">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
-        <Strings><ButtonText>Profile</ButtonText><ToolTipText>Build profile</ToolTipText><CommandName>Cinnabar.Profile</CommandName></Strings>
+        <Strings><ButtonText>Profile</ButtonText><ToolTipText>Target profile</ToolTipText><CommandName>Cinnabar.Profile</CommandName></Strings>
       </Combo>
       <Combo guid="guidCinnabarCommands" id="Target" priority="0x0025" type="DropDownCombo" defaultWidth="135" idCommandList="Targets">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
-        <Strings><ButtonText>Target</ButtonText><ToolTipText>Startup target</ToolTipText><CommandName>Cinnabar.Target</CommandName></Strings>
+        <Strings><ButtonText>Target</ButtonText><ToolTipText>Selected target</ToolTipText><CommandName>Cinnabar.Target</CommandName></Strings>
       </Combo>
       <Combo guid="guidCinnabarCommands" id="Arguments" priority="0x0040" type="DynamicCombo" defaultWidth="110" idCommandList="ArgumentList">
         <Parent guid="guidCinnabarCommands" id="RunnerGroup" />
         <CommandFlag>NoAutoComplete</CommandFlag>
-        <Strings><ButtonText>CLI arguments</ButtonText><ToolTipText>Program arguments</ToolTipText><CommandName>Cinnabar.Arguments</CommandName></Strings>
+        <Strings><ButtonText>Arguments</ButtonText><ToolTipText>Arguments passed to the selected target</ToolTipText><CommandName>Cinnabar.Arguments</CommandName></Strings>
       </Combo>
     </Combos>
   </Commands>
   <CommandPlacements>
-    <CommandPlacement guid="guidCinnabarCommands" id="Build" priority="0x0100"><Parent guid="guidCinnabarCommands" id="CinnabarGroup" /></CommandPlacement>
     <CommandPlacement guid="guidCinnabarCommands" id="Run" priority="0x0101"><Parent guid="guidCinnabarCommands" id="CinnabarGroup" /></CommandPlacement>
     <CommandPlacement guid="guidCinnabarCommands" id="Debug" priority="0x0102"><Parent guid="guidCinnabarCommands" id="CinnabarGroup" /></CommandPlacement>
     <CommandPlacement guid="guidCinnabarCommands" id="Console" priority="0x0103"><Parent guid="guidCinnabarCommands" id="CinnabarGroup" /></CommandPlacement>
-    <CommandPlacement guid="guidCinnabarCommands" id="Reconnect" priority="0x0104"><Parent guid="guidCinnabarCommands" id="CinnabarGroup" /></CommandPlacement>
   </CommandPlacements>
   <Symbols>
     <GuidSymbol name="guidCinnabarPackage" value="{1B57D0D0-9BCC-4D14-911B-142A9E12E83B}" />
@@ -91,11 +77,9 @@
       <IDSymbol name="Profile" value="0x0112" /><IDSymbol name="Profiles" value="0x0113" />
       <IDSymbol name="Target" value="0x0114" /><IDSymbol name="Targets" value="0x0115" />
       <IDSymbol name="Arguments" value="0x0116" /><IDSymbol name="ArgumentList" value="0x0117" />
-      <IDSymbol name="Build" value="0x0100" />
       <IDSymbol name="Run" value="0x0101" />
       <IDSymbol name="Debug" value="0x0102" />
       <IDSymbol name="Console" value="0x0103" />
-      <IDSymbol name="Reconnect" value="0x0104" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

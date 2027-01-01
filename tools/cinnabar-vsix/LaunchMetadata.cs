@@ -10,6 +10,7 @@ namespace Cinnabar.Tools
         internal readonly bool Present;
         internal readonly bool Runnable;
         internal readonly bool RequiresLease;
+        internal readonly bool CurrentSource;
         internal readonly bool ModeValid;
         internal readonly string Executable;
         internal readonly string Directory;
@@ -23,11 +24,14 @@ namespace Cinnabar.Tools
                 values?.Property("launchWorkingDirectory") != null ||
                 values?.Property("launchOutputDirectory") != null ||
                 values?.Property("launchRequiresLease") != null ||
+                values?.Property("launchCurrentSource") != null ||
                 values?.Property("launchRunnable") != null;
             ModeValid = values?.Property("launchRequiresLease") == null ||
                 values["launchRequiresLease"].Type == JTokenType.Boolean;
             RequiresLease = ModeValid && values?["launchRequiresLease"]?.Type == JTokenType.Boolean &&
                 values.Value<bool>("launchRequiresLease");
+            CurrentSource = values?["launchCurrentSource"]?.Type == JTokenType.Boolean &&
+                values.Value<bool>("launchCurrentSource");
             Runnable = values?["launchRunnable"]?.Type == JTokenType.Boolean &&
                 values.Value<bool>("launchRunnable");
             Executable = Text(values, "launchArtifact");
@@ -71,7 +75,7 @@ namespace Cinnabar.Tools
 
         internal bool SameAs(LaunchMetadata other) => other != null &&
             Present == other.Present && Runnable == other.Runnable && RequiresLease == other.RequiresLease &&
-            ModeValid == other.ModeValid &&
+            ModeValid == other.ModeValid && CurrentSource == other.CurrentSource &&
             string.Equals(Executable, other.Executable, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(Directory, other.Directory, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(OutputDirectory, other.OutputDirectory, StringComparison.OrdinalIgnoreCase);
@@ -123,41 +127,8 @@ namespace Cinnabar.Tools
                 string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) && OrdinaryImage(path);
         }
 
-        internal static bool TryConfirmFreshBuild<T>(ConfigurationSnapshot<T> selection, JObject build, out string message) where T : class
-        {
-            message = LaunchMetadata.Text(build, "message") ?? "Crucible did not report a successful current build.";
-            if (selection == null || !selection.Launch.RequiresLease || !selection.Launch.Runnable)
-            {
-                message = "F5 requires a runnable target and a Crucible version with exact build leases.";
-                return false;
-            }
-            if (build?["success"]?.Type != JTokenType.Boolean || !build.Value<bool>("success") ||
-                build["runnable"]?.Type != JTokenType.Boolean || !build.Value<bool>("runnable")) return false;
-            if (LaunchMetadata.Text(build, "target") != LaunchMetadata.Text(selection.Values, "target") ||
-                !LaunchMetadata.SamePath(LaunchMetadata.Text(build, "workingDirectory"), selection.Launch.Directory))
-            {
-                message = "The selected configuration changed before the current build finished.";
-                return false;
-            }
-            // Some compilers also identify profile/platform on build replies.
-            // A present disagreement is never permission to resolve an old image.
-            foreach (var field in new[] { "profile", "platform" })
-                if (build.Property(field) != null && LaunchMetadata.Text(build, field) != LaunchMetadata.Text(selection.Values, field))
-                {
-                    message = "The selected configuration changed before the current build finished.";
-                    return false;
-                }
-            var output = LaunchMetadata.Canonical(LaunchMetadata.Text(build, "executable"));
-            if (output == null || !File.Exists(output) || !LaunchMetadata.SamePath(Path.GetDirectoryName(output), selection.Launch.OutputDirectory))
-            {
-                message = "Crucible did not publish the requested current build in the selected output directory.";
-                return false;
-            }
-            return true;
-        }
-
         internal static bool TryResolve<T>(ConfigurationSnapshot<T> selection, JObject result,
-            out string executable, out string directory, out string message) where T : class
+            out string executable, out string directory, out string message, bool requireCurrentSource = false) where T : class
         {
             executable = directory = null;
             message = LaunchMetadata.Text(result, "message") ?? "Crucible did not return launch information.";
@@ -176,6 +147,12 @@ namespace Cinnabar.Tools
                 }
             if (result["success"]?.Type != JTokenType.Boolean || !result.Value<bool>("success") ||
                 result["runnable"]?.Type != JTokenType.Boolean || !result.Value<bool>("runnable")) return false;
+            if (requireCurrentSource && (!selection.Launch.CurrentSource ||
+                result["currentSource"]?.Type != JTokenType.Boolean || !result.Value<bool>("currentSource")))
+            {
+                message = "Crucible did not authorize a current-source launch. Update or reconnect Crucible using Console.";
+                return false;
+            }
             var lease = LeaseToken(result);
             var metadata = selection.Launch;
             if ((metadata.RequiresLease || result.Value<bool>("awaitedBuild")) &&

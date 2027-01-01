@@ -35,11 +35,20 @@ namespace Cinnabar.Tools
         internal static FileExtensionToContentTypeDefinition IncludeExtension;
     }
 
-    [Export(typeof(ILanguageClient))]
-    [ContentType("Cinnabar")]
+    // The workspace package registers exactly one client with the supported
+    // VS broker. Do not also export an automatic MEF client: the command-only
+    // RPC must yield to the broker-owned document connection, never a duplicate.
     public sealed class LanguageClient : ILanguageClient, ILanguageClientCustomMessage2, IDisposable
     {
         private static LanguageClient loadedClient;
+        private static readonly SemaphoreSlim BrokerGate = new SemaphoreSlim(1, 1);
+        private static Task registration;
+        private sealed class ClientMetadata : ILanguageClientMetadata
+        {
+            public System.Collections.Generic.IEnumerable<string> ContentTypes => new[] { "Cinnabar" };
+            public string ClientName => null;
+        }
+        private string activeManifest;
         private readonly object activationLock = new object();
         private CancellationTokenSource activation;
         private NamedPipeClientStream pipe;
@@ -134,7 +143,7 @@ namespace Cinnabar.Tools
 
         public Task OnServerInitializeFailedAsync(Exception exception)
         {
-            Log("LSP initialization failed: " + exception?.Message + ". Use Cinnabar.Reconnect to retry.");
+            Log("LSP initialization failed: " + exception?.Message + ". Use Console to reconnect.");
             Dispose();
             return Task.CompletedTask;
         }
@@ -143,7 +152,7 @@ namespace Cinnabar.Tools
             ILanguageClientInitializationInfo initializationState)
         {
             var exception = initializationState?.InitializationException;
-            Log("LSP initialization failed: " + exception?.Message + ". Use Cinnabar.Reconnect to retry.");
+            Log("LSP initialization failed: " + exception?.Message + ". Use Console to reconnect.");
             Dispose();
             return Task.FromResult(new InitializationFailureContext
             {
@@ -228,6 +237,7 @@ namespace Cinnabar.Tools
             var manifest = await WorkspaceManifestAsync(cancellationToken) ?? WorkspaceSession.CurrentManifest ??
                 await WorkspaceManifestAsync(cancellationToken, includeActiveDocument: true);
             if (manifest == null) return null;
+            activeManifest = manifest;
             Log("Workspace manifest: " + manifest);
             Log("Connecting Visual Studio editor to Crucible.");
             NamedPipeClientStream connection;
@@ -241,39 +251,118 @@ namespace Cinnabar.Tools
             }
             var previous = Interlocked.Exchange(ref notifications, new SemanticNotifications());
             previous.Retire();
+            activeManifest = manifest;
             pipe = connection;
             return new Connection(connection, connection);
         }
 
-        internal static async Task ReconnectAsync(string manifest, CancellationToken token)
+        // A single, awaited broker registration makes document LSP startup
+        // deterministic in folder/solution workspaces, including a document
+        // already open when the package was activated. The broker owns all
+        // document synchronization and calls OnLoadedAsync/ActivateAsync.
+        internal static async Task<bool> EnsureRegisteredAsync(CancellationToken token)
         {
-            Log("Reconnecting Crucible: " + manifest);
-            var client = Volatile.Read(ref loadedClient);
-            if (client != null)
+            await BrokerGate.WaitAsync(token);
+            try
             {
-                lock (client.activationLock) client.activation?.Cancel();
-                // Close the failed transport before asking VS to stop, so a
-                // dead server cannot hold up its shutdown handshake.
-                var oldRpc = client.rpc;
-                var oldPipe = client.pipe;
-                client.Dispose();
-                oldRpc?.Dispose();
-                oldPipe?.Dispose();
-                // VS owns the editor RPC and document synchronization. Restart
-                // through its lifecycle events so open buffers are sent again.
+                if (registration != null)
+                {
+                    try { await registration; }
+                    catch (Exception ex) when (Volatile.Read(ref loadedClient) != null)
+                    { Log("Recovering the registered Cinnabar language client: " + ex.Message); }
+                    return false;
+                }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+                var components = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel;
+                var broker = components?.GetService<ILanguageClientBroker>();
+                if (broker == null) throw new InvalidOperationException("Visual Studio's language client broker is unavailable.");
+                registration = broker.LoadAsync(new ClientMetadata(), new LanguageClient());
+                await registration;
+                return true;
+            }
+            finally { BrokerGate.Release(); }
+        }
+
+        private static async Task StopEditorAsync(LanguageClient client)
+        {
+            if (client == null) return;
+            lock (client.activationLock) client.activation?.Cancel();
+            var oldRpc = client.rpc;
+            var oldPipe = client.pipe;
+            client.Dispose();
+            oldRpc?.Dispose();
+            oldPipe?.Dispose();
+            if (oldPipe != null) await WorkspaceSession.ReleaseEditorAsync(oldPipe);
+            try
+            {
+                if (client.StopAsync != null) await client.StopAsync.InvokeAsync(client, EventArgs.Empty);
+            }
+            catch (Exception ex) { Log("Stopping the previous LSP connection: " + ex.Message); }
+        }
+
+        private static bool EditorMatches(LanguageClient client, string manifest) =>
+            client != null && EditorRpc != null && string.Equals(client.activeManifest, manifest, StringComparison.OrdinalIgnoreCase);
+
+        private static async Task<bool> RefreshEditorAsync(CancellationToken token)
+        {
+            var connection = EditorRpc;
+            if (connection == null) return false;
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(3));
                 try
                 {
-                    if (client.StopAsync != null) await client.StopAsync.InvokeAsync(client, EventArgs.Empty);
+                    var configuration = await connection.InvokeWithParameterObjectAsync<Newtonsoft.Json.Linq.JObject>(
+                        "cinnabar/configurations", new { }, timeout.Token);
+                    if (!ReferenceEquals(EditorRpc, connection)) return false;
+                    BuildCommands.SetConfigurations(connection, configuration);
+                    return true;
                 }
-                catch (Exception ex) { Log("Stopping the previous LSP connection: " + ex.Message); }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                { Log("Crucible editor connection needs recovery: " + ex.Message); return false; }
             }
+        }
+
+        internal static async Task EnsureWorkspaceEditorAsync(string manifest, CancellationToken token, bool focusConsole)
+        {
+            if (manifest == null) return;
+            var client = Volatile.Read(ref loadedClient);
+            var healthy = WorkspaceSession.IsHealthy(manifest);
+            if (focusConsole && !healthy)
+            {
+                await StopEditorAsync(client);
+                token.ThrowIfCancellationRequested();
+                await WorkspaceSession.RestartAsync(manifest, token);
+            }
+            else await WorkspaceSession.SelectAsync(manifest, token);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            CinnabarEditorActivation.EnsureActiveDocumentType();
+            if (focusConsole) WorkspaceSession.FocusConsole();
+            if (await EnsureRegisteredAsync(token)) return; // broker starts its one client
+
+            client = Volatile.Read(ref loadedClient);
+            if (EditorMatches(client, manifest) && (!focusConsole || await RefreshEditorAsync(token)))
+            {
+                if (focusConsole) Log("Crucible console and editor connection are ready.");
+                return;
+            }
+            if (client == null || client.StartAsync == null)
+                throw new InvalidOperationException("Visual Studio has not established the Cinnabar editor lifecycle.");
+            // An automatic duplicate workspace-open event must not cancel the
+            // already-starting broker connection for this same workspace.
+            if (!focusConsole && string.Equals(client.activeManifest, manifest, StringComparison.OrdinalIgnoreCase))
+            {
+                lock (client.activationLock)
+                    if (client.activation != null || client.pipe != null || client.rpc != null) return;
+            }
+            // A healthy daemon already has its workspace and builds. Recover
+            // only the editor transport through the VS-owned lifecycle, so
+            // open buffers are synchronized again without restarting Crucible.
+            await StopEditorAsync(client);
             token.ThrowIfCancellationRequested();
-            await WorkspaceSession.RestartAsync(manifest, token);
-            token.ThrowIfCancellationRequested();
-            if (client?.StartAsync != null)
-                await client.StartAsync.InvokeAsync(client, EventArgs.Empty);
-            else
-                Log("Crucible console restarted; editor services will start when Visual Studio activates the language client.");
+            await client.StartAsync.InvokeAsync(client, EventArgs.Empty);
+            Log("Reconnecting Cinnabar editor to the selected Crucible console.");
         }
 
         public void Dispose()

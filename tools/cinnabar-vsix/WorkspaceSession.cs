@@ -65,6 +65,12 @@ namespace Cinnabar.Tools
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
 
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindowAsync(IntPtr window, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
+
         [DllImport("kernel32.dll")]
         private static extern bool TerminateProcess(IntPtr processHandle, uint exitCode);
 
@@ -103,7 +109,7 @@ namespace Cinnabar.Tools
         }
 
         private const string StartupFailureMessage =
-            "Crucible workspace startup failed. Check its console, ensure the compiler is current, and use Cinnabar.Reconnect to retry.";
+            "Crucible workspace startup failed. Check its console, ensure the compiler is current, and use Console to reconnect.";
 
         private static async Task ObserveStartupFailureAsync(WorkspaceProcess owner)
         {
@@ -174,7 +180,7 @@ namespace Cinnabar.Tools
                     {
                         var code = child.ExitCode;
                         LanguageClient.Log("Crucible console exited with code " + code +
-                            " (0x" + code.ToString("X8") + "). Use Reconnect to LSP to start a new session.");
+                            " (0x" + code.ToString("X8") + "). Use Console to reconnect.");
                     }
                     catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception)
                     {
@@ -334,7 +340,7 @@ namespace Cinnabar.Tools
                             await StartCommandsLockedAsync(startup.Token);
                     }
                     catch (OperationCanceledException) { }
-                    catch (Exception ex) { LanguageClient.Log("Crucible command connection: " + ex.Message + ". Use Cinnabar.Reconnect to retry."); }
+                    catch (Exception ex) { LanguageClient.Log("Crucible command connection: " + ex.Message + ". Use Console to reconnect."); }
                     finally
                     {
                         lock (StartupLock)
@@ -346,6 +352,32 @@ namespace Cinnabar.Tools
                     }
                 });
             }
+        }
+
+        internal static bool IsHealthy(string path)
+        {
+            var owner = Volatile.Read(ref process);
+            if (owner?.Child == null || !string.Equals(CurrentManifest, path, StringComparison.OrdinalIgnoreCase)) return false;
+            try { return !owner.Child.HasExited && !owner.Startup.HasFailed() && ReferenceEquals(owner, Volatile.Read(ref process)); }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception) { return false; }
+        }
+
+        internal static void FocusConsole()
+        {
+            var owner = Volatile.Read(ref process);
+            if (owner?.Child == null) return;
+            try
+            {
+                owner.Child.Refresh();
+                var window = owner.Child.HasExited ? IntPtr.Zero : owner.Child.MainWindowHandle;
+                if (window != IntPtr.Zero && ReferenceEquals(owner, Volatile.Read(ref process)))
+                {
+                    ShowWindowAsync(window, 9); // SW_RESTORE
+                    SetForegroundWindow(window); // Best effort under Windows focus rules.
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception)
+            { LanguageClient.Log("Crucible console focus: " + ex.Message); }
         }
 
         internal static async Task SelectAsync(string path, CancellationToken token)

@@ -41,6 +41,7 @@ internal static class LaunchMetadataTests
             state.Connect(rpc);
             var modern = Config(1, "triangle", "", root, true);
             modern["launchRequiresLease"] = true;
+            modern["launchCurrentSource"] = true;
             modern["launchOutputDirectory"] = output;
             Require(state.Update(rpc, modern), "modern configuration acknowledged");
             var selected = state.Current;
@@ -48,20 +49,21 @@ internal static class LaunchMetadataTests
                 "lease metadata is a destination, not a fixed artifact");
             var response = new JObject { ["target"]="triangle", ["profile"]="debug", ["platform"]="host",
                 ["success"]=true, ["runnable"]=true, ["awaitedBuild"]=false, ["buildRevision"]="77",
-                ["launchLease"]="1234", ["executable"]=image, ["workingDirectory"]=root };
+                ["launchLease"]="1234", ["executable"]=image, ["workingDirectory"]=root, ["currentSource"]=true };
             Require(LaunchResponse.TryResolve(selected, response, out var actual, out var working, out _) &&
                 actual==image && working==root, "exact idle leased generation");
-            var built = new JObject { ["target"]="triangle", ["success"]=true, ["runnable"]=true,
-                ["executable"]=canonical, ["workingDirectory"]=root };
-            Require(LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "current selected build receipt");
-            built["success"]=false;
-            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "failed build cannot authorize a stale generation");
-            built["success"]=true; built["target"]="other";
-            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build target");
-            built["target"]="triangle"; built["executable"]=foreign;
-            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build output directory");
-            built["executable"]=canonical; built["profile"]="release";
-            Require(!LaunchResponse.TryConfirmFreshBuild(selected, built, out _), "wrong build profile");
+            Require(LaunchResponse.TryResolve(selected, response, out _, out _, out _, requireCurrentSource: true),
+                "daemon authorizes exact current-source launch");
+            var busy = (JObject)response.DeepClone(); busy["success"]=false; busy["currentSource"]=false;
+            busy["message"]="The selected target is running; close it before rebuilding.";
+            Require(!LaunchResponse.TryResolve(selected, busy, out _, out _, out var busyMessage, requireCurrentSource: true)
+                && busyMessage==busy.Value<string>("message"), "busy daemon diagnostic preserved; no stale launch");
+            var passive = (JObject)response.DeepClone(); passive.Remove("currentSource");
+            Require(!LaunchResponse.TryResolve(selected, passive, out _, out _, out _, requireCurrentSource: true),
+                "passive old artifact cannot authorize current-source launch");
+            var oldCapability = (JObject)modern.DeepClone(); oldCapability.Remove("launchCurrentSource");
+            Require(!LaunchResponse.TryResolve(new ConfigurationSnapshot<object>(rpc, oldCapability), response,
+                out _, out _, out _, requireCurrentSource: true), "old daemon capability cannot silently downgrade");
             var waited = (JObject)response.DeepClone(); waited["awaitedBuild"] = true;
             Require(LaunchResponse.TryResolve(selected, waited, out _, out _, out _), "waited leased generation");
             void Reject(string field, JToken value, string name)

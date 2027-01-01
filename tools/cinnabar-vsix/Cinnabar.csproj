@@ -63,6 +63,8 @@
     <Reference Include="WindowsBase" />
     <Reference Include="System.Drawing" />
     <Compile Include="LanguageClient.cs" />
+    <Compile Include="CinnabarEditorActivation.cs" />
+    <Compile Include="CinnabarEditorActivationPolicy.cs" />
     <Compile Include="WorkspaceSession.cs" />
     <Compile Include="StartupFailureSignal.cs" />
     <Compile Include="CrucibleOutput.cs" />

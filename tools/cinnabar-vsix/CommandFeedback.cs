@@ -8,15 +8,12 @@ namespace Cinnabar.Tools
     internal sealed class CommandFeedback
     {
         private readonly Func<bool> current;
-        private readonly bool build, freshDebug;
         private readonly string action, context;
 
         internal CommandFeedback(Func<bool> current, string action, string target, string profile, string platform)
         {
             this.current = current ?? throw new ArgumentNullException(nameof(current));
-            build = action == "build";
-            freshDebug = action == "debug-current";
-            this.action = action == "run" ? "Run" : freshDebug ? "F5" : action == "debug" ? "Debug Last Built" : "Build";
+            this.action = action == "run" ? "Run Selected Target" : "Debug Selected Target";
             context = (string.IsNullOrEmpty(target) ? "selected target" : target) +
                 (string.IsNullOrEmpty(profile) ? "" : " / " + profile) +
                 (string.IsNullOrEmpty(platform) ? "" : " / " + platform);
@@ -24,16 +21,14 @@ namespace Cinnabar.Tools
 
         internal bool Current => current();
         private string Prefix => "Cinnabar " + action + " [" + context + "]: ";
-        private string Operation => build ? "build RPC" : freshDebug ? "build or artifact lookup" : "artifact lookup";
         private static string Milliseconds(double value) => value.ToString("F1", CultureInfo.InvariantCulture) + " ms";
 
-        internal string Preparing => Prefix + (build || freshDebug ? "building current revision..." : "resolving existing or scheduled artifact...");
-        internal string Ready(double milliseconds) => Prefix + "build succeeded (" + Operation + " " + Milliseconds(milliseconds) + ")";
+        internal string Preparing => Prefix + "waiting for current target from Crucible...";
         internal string LaunchRequested(double lookupMilliseconds, double commandMilliseconds, bool awaited) =>
             Prefix + "launch requested in " + Milliseconds(commandMilliseconds) +
-                " (artifact lookup " + Milliseconds(lookupMilliseconds) + (awaited ? ", waited for scheduled build" : "") + ")";
+                " (artifact lookup " + Milliseconds(lookupMilliseconds) + (awaited ? ", waited for Crucible" : "") + ")";
         internal string Failed(double? milliseconds) =>
-            Prefix + "failed" + (milliseconds.HasValue ? " (" + Operation + " " + Milliseconds(milliseconds.Value) + ")" : "") +
+            Prefix + "failed" + (milliseconds.HasValue ? " (target request " + Milliseconds(milliseconds.Value) + ")" : "") +
                 "; see Crucible output";
         internal string Cancelled => Prefix + "cancelled";
         internal string Changed => Prefix + "workspace or selection changed";
