@@ -71,7 +71,7 @@ namespace Cinnabar.Tools
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint pid);
 
-        internal static Process StartConsole(string executable, string arguments, string directory, bool workspace = false)
+        internal static Process StartConsole(string executable, string arguments, string directory, bool workspace = false, Action onStarted = null)
         {
             const uint createNewConsole = 0x00000010;
             var startup = new StartupInfo { cb = (uint)Marshal.SizeOf(typeof(StartupInfo)) };
@@ -81,12 +81,13 @@ namespace Cinnabar.Tools
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             try
             {
+                onStarted?.Invoke();
                 var child = Process.GetProcessById((int)information.dwProcessId);
                 try
                 {
                     // Hold a real process handle before releasing CreateProcess's
                     // handle, so a quickly exiting child cannot become a stale PID.
-                    if (workspace) _ = child.Handle;
+                    if (workspace || onStarted != null) _ = child.Handle;
                     return child;
                 }
                 catch { child.Dispose(); throw; }

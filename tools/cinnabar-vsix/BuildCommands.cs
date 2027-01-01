@@ -325,6 +325,40 @@ namespace Cinnabar.Tools
             finally { ReleaseIdle(); }
         }
 
+        private static async Task ReleaseLeaseAsync(JsonRpc rpc, string lease)
+        {
+            if (rpc == null || lease == null) return;
+            try
+            {
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+                    await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/releaseLaunch", new { lease }, timeout.Token);
+            }
+            catch (Exception ex) { LanguageClient.Log("Crucible launch lease release failed: " + ex.Message); }
+        }
+
+        private static async Task ReleaseWhenExitedAsync(JsonRpc rpc, string lease, Process process)
+        {
+            using (process)
+            {
+                try
+                {
+                    var exited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    process.Exited += (_, __) => exited.TrySetResult(true);
+                    process.EnableRaisingEvents = true;
+                    if (process.HasExited) exited.TrySetResult(true);
+                    await exited.Task.ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    // The launcher already created a process. Do not release
+                    // an image whose delayed load or symbols could be in use.
+                    LanguageClient.Log("Could not observe the launched process; preserving its Crucible lease: " + ex.Message);
+                    return;
+                }
+            }
+            await ReleaseLeaseAsync(rpc, lease).ConfigureAwait(false);
+        }
+
         internal static async Task ExecuteAsync(string action, long routeTimestamp = 0)
         {
             if (routeTimestamp == 0) routeTimestamp = Stopwatch.GetTimestamp();
@@ -334,6 +368,8 @@ namespace Cinnabar.Tools
             CancellationTokenSource launchCancellation = null;
             CommandFeedback feedback = null;
             double? operationMilliseconds = null;
+            string launchLease = null;
+            bool launchStarted = false;
             try
             {
                 CommandStatus.RefreshCommands();
@@ -407,6 +443,7 @@ namespace Cinnabar.Tools
                     }, launchCancellation.Token);
                 }
                 finally { operationMilliseconds = lookup.Elapsed.TotalMilliseconds; lookup.Stop(); }
+                launchLease = LaunchResponse.LeaseToken(result);
                 launchCancellation.Token.ThrowIfCancellationRequested();
                 if (!feedback.Current) return;
                 CrucibleOutput.Write("Artifact resolution (" + (result?.Value<bool?>("awaitedBuild") == true ?
@@ -425,8 +462,18 @@ namespace Cinnabar.Tools
                 {
                     // Reuse Crucible's existing console wrapper (keeps the window open on exit).
                     var launch = Stopwatch.StartNew();
-                    WorkspaceSession.StartConsole(LanguageClient.TrustedExecutable,
-                        "--console-child \"" + executable + "\" " + arguments, directory)?.Dispose();
+                    var process = WorkspaceSession.StartConsole(LanguageClient.TrustedExecutable,
+                        "--console-child \"" + executable + "\" " + arguments, directory,
+                        onStarted: () => launchStarted = true);
+                    if (launchLease == null) process.Dispose();
+                    else
+                    {
+                        // The wrapper waits for the application (and keeps its
+                        // window open on exit). Holding until wrapper exit is
+                        // conservative and never races the initial child load.
+                        _ = ReleaseWhenExitedAsync(rpc, launchLease, process);
+                        launchLease = null;
+                    }
                     CrucibleOutput.Write("Console process creation returned: " + launch.Elapsed.TotalMilliseconds.ToString("F1") +
                         " ms; command total: " + elapsed().ToString("F1") + " ms (not application startup).");
                     CommandStatus.Finish(feedback, feedback.LaunchRequested(operationMilliseconds.Value, elapsed(),
@@ -449,7 +496,35 @@ namespace Cinnabar.Tools
                 // The SDK projects LaunchDebugTargets4 as void; COM failures throw.
                 var debuggerLaunch = Stopwatch.StartNew();
                 var processInfo = new VsDebugTargetProcessInfo[1];
-                debugger.LaunchDebugTargets4(1, new[] { target }, processInfo);
+                try
+                {
+                    debugger.LaunchDebugTargets4(1, new[] { target }, processInfo);
+                    launchStarted = true;
+                }
+                finally
+                {
+                    // A partially successful COM launch can supply a PID
+                    // even when a later debugger operation fails.
+                    if (processInfo[0].dwProcessId != 0) launchStarted = true;
+                }
+                if (launchLease != null && processInfo[0].dwProcessId != 0)
+                {
+                    try
+                    {
+                        var process = Process.GetProcessById((int)processInfo[0].dwProcessId);
+                        _ = ReleaseWhenExitedAsync(rpc, launchLease, process);
+                        launchLease = null;
+                    }
+                    catch (ArgumentException)
+                    {
+                        // A supplied debugger PID no longer exists: the process
+                        // has already exited, including its initial image load.
+                        await ReleaseLeaseAsync(rpc, launchLease);
+                        launchLease = null;
+                    }
+                }
+                else if (launchLease != null)
+                    LanguageClient.Log("Native debugger did not return a process ID; preserving its Crucible lease.");
                 CrucibleOutput.Write("Native debugger LaunchDebugTargets4 returned: " + debuggerLaunch.Elapsed.TotalMilliseconds.ToString("F1") +
                     " ms; F5/Debug command total: " + elapsed().ToString("F1") + " ms (not first application frame).");
                 CommandStatus.Finish(feedback, feedback.LaunchRequested(operationMilliseconds.Value, elapsed(),
@@ -476,6 +551,9 @@ namespace Cinnabar.Tools
             }
             finally
             {
+                // A received but unused authorization belongs to this RPC,
+                // even if the configuration or active connection changed.
+                if (launchLease != null && !launchStarted) await ReleaseLeaseAsync(rpc, launchLease);
                 if (launchCancellation != null)
                 {
                     Interlocked.CompareExchange(ref pendingLaunch, null, launchCancellation);

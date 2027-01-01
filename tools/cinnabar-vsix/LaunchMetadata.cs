@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using Newtonsoft.Json.Linq;
 
 namespace Cinnabar.Tools
@@ -8,50 +9,108 @@ namespace Cinnabar.Tools
     {
         internal readonly bool Present;
         internal readonly bool Runnable;
+        internal readonly bool RequiresLease;
+        internal readonly bool ModeValid;
         internal readonly string Executable;
         internal readonly string Directory;
+        internal readonly string OutputDirectory;
 
         internal LaunchMetadata(JObject values)
         {
-            // The snapshot records the acknowledged configuration destination.
-            // It is not a replacement for the authoritative active-build wait.
+            // A lease-capable compiler intentionally leaves launchArtifact
+            // empty. The snapshot acknowledges destinations, not an image.
             Present = values?.Property("launchArtifact") != null ||
                 values?.Property("launchWorkingDirectory") != null ||
+                values?.Property("launchOutputDirectory") != null ||
+                values?.Property("launchRequiresLease") != null ||
                 values?.Property("launchRunnable") != null;
+            ModeValid = values?.Property("launchRequiresLease") == null ||
+                values["launchRequiresLease"].Type == JTokenType.Boolean;
+            RequiresLease = ModeValid && values?["launchRequiresLease"]?.Type == JTokenType.Boolean &&
+                values.Value<bool>("launchRequiresLease");
             Runnable = values?["launchRunnable"]?.Type == JTokenType.Boolean &&
                 values.Value<bool>("launchRunnable");
-            Executable = values?["launchArtifact"]?.Type == JTokenType.String
-                ? values.Value<string>("launchArtifact") : null;
-            Directory = values?["launchWorkingDirectory"]?.Type == JTokenType.String
-                ? values.Value<string>("launchWorkingDirectory") : null;
+            Executable = Text(values, "launchArtifact");
+            Directory = Text(values, "launchWorkingDirectory");
+            OutputDirectory = Text(values, "launchOutputDirectory");
         }
+
+        internal static string Text(JObject values, string field) => values?[field]?.Type == JTokenType.String
+            ? values.Value<string>(field) : null;
 
         internal static bool IsAbsolute(string path) =>
             !string.IsNullOrEmpty(path) && path.Length >= 3 &&
+            !path.StartsWith(@"\\?\", StringComparison.Ordinal) && !path.StartsWith(@"\\.\", StringComparison.Ordinal) &&
             (path[1] == ':' && (path[2] == '\\' || path[2] == '/') ||
              path.StartsWith(@"\\", StringComparison.Ordinal));
 
-        internal bool CanLaunch =>
-            Present && Runnable && IsAbsolute(Executable) && IsAbsolute(Directory) &&
-            File.Exists(Executable) && System.IO.Directory.Exists(Directory);
+        internal static string Canonical(string path)
+        {
+            if (!IsAbsolute(path)) return null;
+            try
+            {
+                var full = Path.GetFullPath(path);
+                var root = Path.GetPathRoot(full);
+                return full.Length > root.Length ? full.TrimEnd('\\', '/') : full;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException ||
+                ex is IOException || ex is System.Security.SecurityException) { return null; }
+        }
+
+        internal static bool SamePath(string first, string second)
+        {
+            var a = Canonical(first);
+            var b = Canonical(second);
+            return a != null && b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal bool CanLaunch => Present && ModeValid && Runnable && Canonical(Directory) != null &&
+            System.IO.Directory.Exists(Directory) && (RequiresLease
+                ? Canonical(OutputDirectory) != null && System.IO.Directory.Exists(OutputDirectory)
+                : Canonical(Executable) != null && File.Exists(Executable));
 
         internal bool SameAs(LaunchMetadata other) => other != null &&
-            Present == other.Present && Runnable == other.Runnable &&
+            Present == other.Present && Runnable == other.Runnable && RequiresLease == other.RequiresLease &&
+            ModeValid == other.ModeValid &&
             string.Equals(Executable, other.Executable, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(Directory, other.Directory, StringComparison.OrdinalIgnoreCase);
+            string.Equals(Directory, other.Directory, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(OutputDirectory, other.OutputDirectory, StringComparison.OrdinalIgnoreCase);
     }
 
-    // A cached configuration identifies the intended artifact, but only the
-    // compiler can know whether its automatic build is still in flight. Validate
-    // the authoritative launch response; a failed/obsolete build is never a
-    // license to launch the file that happened to exist before that build.
+    // The authoritative response carries the exact selected build's image.
+    // Older supported compilers acknowledge a fixed path; modern compilers
+    // acknowledge the output directory and lease a private generation file.
     internal static class LaunchResponse
     {
+        private const string GenerationPrefix = ".crucible-exe-";
+        private static bool NumericToken(string value) => !string.IsNullOrEmpty(value) &&
+            ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+        internal static string LeaseToken(JObject result)
+        {
+            var lease = LaunchMetadata.Text(result, "launchLease");
+            return NumericToken(lease) ? lease : null;
+        }
+
+        private static bool ExactGeneration(string path, string outputDirectory)
+        {
+            if (!LaunchMetadata.SamePath(Path.GetDirectoryName(path), outputDirectory)) return false;
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (!string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) ||
+                !name.StartsWith(GenerationPrefix, StringComparison.Ordinal) ||
+                !NumericToken(name.Substring(GenerationPrefix.Length))) return false;
+            // A generation is an ordinary copied image, never a reparse point
+            // redirecting a seemingly in-directory lease to foreign storage.
+            try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                ex is System.Security.SecurityException) { return false; }
+        }
+
         internal static bool TryResolve<T>(ConfigurationSnapshot<T> selection, JObject result,
             out string executable, out string directory, out string message) where T : class
         {
             executable = directory = null;
-            message = result?.Value<string>("message") ?? "Crucible did not return launch information.";
+            message = LaunchMetadata.Text(result, "message") ?? "Crucible did not return launch information.";
             if (result == null || selection == null) return false;
             if (result["awaitedBuild"]?.Type != JTokenType.Boolean)
             {
@@ -59,28 +118,37 @@ namespace Cinnabar.Tools
                 return false;
             }
             foreach (var field in new[] { "target", "profile", "platform" })
-                if (result.Value<string>(field) != selection.Values.Value<string>(field))
+                if (string.IsNullOrEmpty(LaunchMetadata.Text(selection.Values, field)) ||
+                    LaunchMetadata.Text(result, field) != LaunchMetadata.Text(selection.Values, field))
                 {
                     message = "The selected configuration changed before the target could launch.";
                     return false;
                 }
-            if (result.Value<bool?>("success") != true || result.Value<bool?>("runnable") != true) return false;
-            if (result.Value<bool>("awaitedBuild") && string.IsNullOrEmpty(result.Value<string>("buildRevision")))
+            if (result["success"]?.Type != JTokenType.Boolean || !result.Value<bool>("success") ||
+                result["runnable"]?.Type != JTokenType.Boolean || !result.Value<bool>("runnable")) return false;
+            var lease = LeaseToken(result);
+            var metadata = selection.Launch;
+            if ((metadata.RequiresLease || result.Value<bool>("awaitedBuild")) &&
+                string.IsNullOrWhiteSpace(LaunchMetadata.Text(result, "buildRevision")))
             {
                 message = "Crucible did not identify the completed build revision.";
                 return false;
             }
-            var path = result.Value<string>("executable");
-            var working = result.Value<string>("workingDirectory");
-            if (!LaunchMetadata.IsAbsolute(path) || !LaunchMetadata.IsAbsolute(working) ||
-                !File.Exists(path) || !System.IO.Directory.Exists(working))
+            var path = LaunchMetadata.Canonical(LaunchMetadata.Text(result, "executable"));
+            var working = LaunchMetadata.Canonical(LaunchMetadata.Text(result, "workingDirectory"));
+            if (path == null || working == null || !File.Exists(path) || !System.IO.Directory.Exists(working))
             {
                 message = "The selected executable or working directory is unavailable. Save or build first.";
                 return false;
             }
-            if (selection.Launch.Present && (!selection.Launch.Runnable ||
-                !string.Equals(selection.Launch.Executable, path, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(selection.Launch.Directory, working, StringComparison.OrdinalIgnoreCase)))
+            bool matches = metadata.ModeValid && (!metadata.Present || (metadata.Runnable &&
+                LaunchMetadata.SamePath(metadata.Directory, working) && (metadata.RequiresLease
+                    ? lease != null && string.IsNullOrEmpty(metadata.Executable) && ExactGeneration(path, metadata.OutputDirectory)
+                    : LaunchMetadata.SamePath(metadata.Executable, path))));
+            // Never authorize a leased artifact without the acknowledged
+            // output directory. Likewise, a modern snapshot must not silently
+            // downgrade to the old canonical path if the lease is absent.
+            if (!matches || (!metadata.RequiresLease && result.Property("launchLease") != null))
             {
                 message = "Crucible returned an artifact outside the acknowledged selected configuration.";
                 return false;
