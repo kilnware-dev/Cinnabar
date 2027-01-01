@@ -2,11 +2,9 @@
 """Kate stdio adapter for Crucible's existing private Linux workspace LSP socket."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import signal
-import select
 import socket
 import stat
 import struct
@@ -17,42 +15,24 @@ import threading
 import time
 from urllib.parse import unquote, urlsplit
 
+from kate_launch import LspMux, WorkspaceControl, read_frame
+
 STARTUP_SECONDS = 30
 CLOSE_SECONDS = 5
 
 
 def read_initialize(stream):
     """Read exactly the first LSP message, retaining its original wire bytes."""
-    headers = bytearray()
-    lengths = []
-    while True:
-        line = stream.readline(8193)
-        if not line or len(line) > 8192 or len(headers) + len(line) > 8192:
-            raise ValueError("Invalid or missing LSP initialize headers")
-        headers.extend(line)
-        if line in (b"\r\n", b"\n"):
-            break
-        name, sep, value = line.partition(b":")
-        if not sep:
-            raise ValueError("Invalid LSP header")
-        if name.lower() == b"content-length":
-            lengths.append(int(value.strip()))
-    if len(lengths) != 1 or not 0 < lengths[0] <= 16 * 1024 * 1024:
-        raise ValueError("Invalid LSP initialize content length")
-    body = bytearray()
-    while len(body) < lengths[0]:
-        chunk = stream.read(lengths[0] - len(body))
-        if not chunk:
-            raise ValueError("Truncated LSP initialize")
-        body.extend(chunk)
-    message = json.loads(body)
-    if not isinstance(message, dict) or message.get("method") != "initialize":
+    item = read_frame(stream)
+    if item is None:
+        raise ValueError("Missing LSP initialize")
+    data, message = item
+    if message.get("method") != "initialize":
         raise ValueError("Expected LSP initialize as the first message")
     params = message.get("params")
     if not isinstance(params, dict):
         raise ValueError("Missing initialize parameters")
-    return bytes(headers) + bytes(body), params
-
+    return data, params
 
 def uri_path(uri):
     if not isinstance(uri, str):
@@ -127,44 +107,37 @@ def connect_child(process):
     raise TimeoutError("Crucible workspace LSP socket did not become ready")
 
 
-def relay(connection, incoming, outgoing, initialize):
-    """Transparent byte relay: stdout contains only original daemon LSP frames."""
-    connection.sendall(initialize)
-    input_done = threading.Event()
+def relay(connection, incoming, outgoing, initialize, mux=None):
+    """Preserve editor frames; consume only replies to our private launch requests."""
+    mux = mux or LspMux(connection)
+    mux.send(initialize)
     errors = []
 
     def upload():
         try:
-            read = getattr(incoming, "read1", incoming.read)
-            while chunk := read(65536):
-                connection.sendall(chunk)
+            while item := read_frame(incoming):
+                data, message = item
+                mux.send_editor(data, message)
         except (OSError, ValueError) as error:
             errors.append(error)
         finally:
-            input_done.set()
             try:
                 connection.shutdown(socket.SHUT_WR)
             except OSError:
                 pass
 
     threading.Thread(target=upload, daemon=True).start()
-    # Do not impose a timeout on live editor requests; only bound shutdown.
-    closing = None
-    while True:
-        if input_done.is_set() and closing is None:
-            closing = time.monotonic() + CLOSE_SECONDS
-        if closing is not None and time.monotonic() >= closing:
-            break
-        if not select.select([connection], [], [], 0.25)[0]:
-            continue
-        chunk = connection.recv(65536)
-        if not chunk:
-            break
-        outgoing.write(chunk)
-        outgoing.flush()
+    try:
+        with connection.makefile("rb") as stream:
+            while item := read_frame(stream):
+                data, message = item
+                if not mux.receive(message):
+                    outgoing.write(data)
+                    outgoing.flush()
+    finally:
+        mux.close()
     if errors:
         raise errors[0]
-
 
 def close_child(process):
     # EOF closes the normal workspace console. Never touch another process.
@@ -195,18 +168,23 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, terminate)
     process = None
+    control = None
     try:
         # Unbuffered stdin prevents read-ahead and a blocked daemon reader
         # from holding a Python buffered-I/O lock during interpreter shutdown.
         incoming = sys.stdin.buffer.raw
         first, params = read_initialize(incoming)
         manifest = manifest_path(params)
+        # Reserve one Kate workspace before spawning the compiler.
+        control = WorkspaceControl(manifest)
         # Normal workspace mode keeps the daemon's own automatic build workflow.
         # Console messages must never reach the LSP stdout stream.
         process = subprocess.Popen([args.compiler, str(manifest)], cwd=manifest.parent,
                                    stdin=subprocess.PIPE, stdout=sys.stderr, stderr=sys.stderr)
         with connect_child(process) as connection:
-            relay(connection, incoming, sys.stdout.buffer, first)
+            mux = LspMux(connection)
+            control.start(mux)
+            relay(connection, incoming, sys.stdout.buffer, first, mux)
         return 0
     except KeyboardInterrupt:
         return 0
@@ -214,8 +192,12 @@ def main():
         print(f"Cinnabar Kate LSP: {error}", file=sys.stderr, flush=True)
         return 1
     finally:
-        if process is not None:
-            close_child(process)
+        try:
+            if process is not None:
+                close_child(process)
+        finally:
+            if control is not None:
+                control.close()
 
 
 if __name__ == "__main__":

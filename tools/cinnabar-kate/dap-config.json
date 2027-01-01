@@ -1,0 +1,26 @@
+{
+  "dap": {
+    "cinnabar-gdb": {
+      "url": "https://sourceware.org/gdb/",
+      "run": {
+        "command": [
+          "cinnabar-kate-dap"
+        ],
+        "redirectStderr": true,
+        "redirectStdout": true,
+        "supportsSourceRequest": true
+      },
+      "configurations": {
+        "Debug Selected Target": {
+          "request": {
+            "command": "launch",
+            "mode": "debug",
+            "program": "${file}",
+            "args": "${args|list}",
+            "cwd": "${workdir}"
+          }
+        }
+      }
+    }
+  }
+}
