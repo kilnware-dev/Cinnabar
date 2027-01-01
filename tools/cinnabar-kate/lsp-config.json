@@ -1,0 +1,18 @@
+{
+  "servers": {
+    "cinnabar": {
+      "highlightingModeRegex": "^Cinnabar$",
+      "servers": {
+        "crucible": {
+          "command": [
+            "python3",
+            "%{ENV:HOME}/.local/share/cinnabar-kate/crucible_lsp.py"
+          ],
+          "rootIndicationFileNames": [
+            "cinnabar.yaml"
+          ]
+        }
+      }
+    }
+  }
+}

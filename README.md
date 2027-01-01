@@ -35,5 +35,6 @@ The verifier is under active development. General memory safety is not yet guara
 - [Language specification](https://github.com/kilnware-dev/Cinnabar/tree/main/docs/spec) — the working language specification.
 - [Programming guide](https://github.com/kilnware-dev/Cinnabar/tree/main/docs/guide) — an introduction to the language, currently under development.
 - [Visual Studio extension](https://github.com/kilnware-dev/Cinnabar/tree/main/tools/cinnabar-vsix) — language services for Cinnabar.
+- [Kate integration](tools/cinnabar-kate) - syntax highlighting and Crucible language services for Linux.
 
 Cinnabar and its toolchain are in active development.

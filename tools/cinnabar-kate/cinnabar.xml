@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language SYSTEM "language.dtd">
+<language name="Cinnabar" version="1" kateversion="5.79" section="Sources"
+          extensions="*.cb;*.cbi" priority="10">
+  <highlighting>
+    <list name="keywords">
+      <item>abandon</item>
+      <item>abstract</item>
+      <item>alignas</item>
+      <item>auto</item>
+      <item>break</item>
+      <item>case</item>
+      <item>catch</item>
+      <item>class</item>
+      <item>const</item>
+      <item>concept</item>
+      <item>continue</item>
+      <item>decltype</item>
+      <item>default</item>
+      <item>delete</item>
+      <item>discard</item>
+      <item>do</item>
+      <item>dynamic</item>
+      <item>else</item>
+      <item>enum</item>
+      <item>export</item>
+      <item>extern</item>
+      <item>fallthrough</item>
+      <item>fn</item>
+      <item>for</item>
+      <item>friend</item>
+      <item>goto</item>
+      <item>if</item>
+      <item>implicit</item>
+      <item>include</item>
+      <item>import</item>
+      <item>mut</item>
+      <item>meta</item>
+      <item>exec</item>
+      <item>module</item>
+      <item>namespace</item>
+      <item>new</item>
+      <item>noexcept</item>
+      <item>operator</item>
+      <item>private</item>
+      <item>protected</item>
+      <item>public</item>
+      <item>requires</item>
+      <item>return</item>
+      <item>raise</item>
+      <item>yield</item>
+      <item>inline</item>
+      <item>shared</item>
+      <item>switch</item>
+      <item>template</item>
+      <item>this</item>
+      <item>thread_local</item>
+      <item>throw</item>
+      <item>try</item>
+      <item>typeid</item>
+      <item>typename</item>
+      <item>union</item>
+      <item>virtual</item>
+      <item>using</item>
+      <item>volatile</item>
+      <item>var</item>
+      <item>while</item>
+    </list>
+    <list name="types">
+      <item>bool</item>
+      <item>char</item>
+      <item>dchar</item>
+      <item>wchar</item>
+      <item>float</item>
+      <item>f32</item>
+      <item>f64</item>
+      <item>i08</item>
+      <item>i16</item>
+      <item>i32</item>
+      <item>i64</item>
+      <item>i128</item>
+      <item>u08</item>
+      <item>u16</item>
+      <item>u32</item>
+      <item>u64</item>
+      <item>u128</item>
+      <item>usize</item>
+      <item>ptrdiff</item>
+      <item>void</item>
+      <item>initializer_list</item>
+    </list>
+    <list name="literals">
+      <item>true</item>
+      <item>false</item>
+      <item>nullptr</item>
+    </list>
+    <contexts>
+      <context name="Normal" attribute="Normal" lineEndContext="#stay">
+        <DetectSpaces/>
+        <StringDetect String="//" attribute="Comment" context="Line Comment"/>
+        <StringDetect String="/*" attribute="Comment" context="Block Comment" beginRegion="Comment"/>
+        <RegExpr String="(?:u8|u|U|L)?R&quot;([^\s()\\\x00-\x1f]{0,16})\(" attribute="String" context="Raw String"/>
+        <StringDetect String="&quot;&quot;&quot;" attribute="String" context="Multiline String"/>
+        <RegExpr String="(?:u8|u|U|L)?&quot;" attribute="String" context="String"/>
+        <RegExpr String="(?:u8|u|U|L)?'" attribute="Character" context="Character"/>
+        <RegExpr String="#(?:memory|countof|alignof|sizeof|identifier|length|slice|literal|caller_scope|lookup|call|error|ignore)\b" attribute="Intrinsic" context="#stay"/>
+        <keyword String="keywords" attribute="Keyword" context="#stay"/>
+        <keyword String="types" attribute="Type" context="#stay"/>
+        <keyword String="literals" attribute="Literal" context="#stay"/>
+        <RegExpr String="0x(?:[0-9a-fA-F]+(?:'[0-9a-fA-F]+)*(?:\.(?:[0-9a-fA-F]+(?:'[0-9a-fA-F]+)*)?)?|\.[0-9a-fA-F]+(?:'[0-9a-fA-F]+)*)[pP][+-]?[0-9]+(?:'[0-9]+)*" attribute="Number" context="#stay"/>
+        <RegExpr String="0x[0-9a-fA-F]+(?:'[0-9a-fA-F]+)*" attribute="Number" context="#stay"/>
+        <RegExpr String="0b[01]+(?:'[01]+)*" attribute="Number" context="#stay"/>
+        <RegExpr String="0o[0-7]+(?:'[0-7]+)*" attribute="Number" context="#stay"/>
+        <RegExpr String="(?:[0-9]+(?:'[0-9]+)*\.(?:[0-9]+(?:'[0-9]+)*)?|\.[0-9]+(?:'[0-9]+)*)(?:[eE][+-]?[0-9]+(?:'[0-9]+)*)?|[0-9]+(?:'[0-9]+)*[eE][+-]?[0-9]+(?:'[0-9]+)*" attribute="Number" context="#stay"/>
+        <RegExpr String="\b[0-9]+(?:'[0-9]+)*" attribute="Number" context="#stay"/>
+        <DetectChar char="{" attribute="Operator" context="#stay" beginRegion="Brace"/>
+        <DetectChar char="}" attribute="Operator" context="#stay" endRegion="Brace"/>
+        <AnyChar String="@#$+-*/%&amp;|^~!=&lt;&gt;:;?.,()[]" attribute="Operator" context="#stay"/>
+        <DetectIdentifier/>
+      </context>
+      <context name="Line Comment" attribute="Comment" lineEndContext="#pop"/>
+      <context name="Block Comment" attribute="Comment" lineEndContext="#stay">
+        <StringDetect String="*/" attribute="Comment" context="#pop" endRegion="Comment"/>
+      </context>
+      <context name="String" attribute="String" lineEndContext="#pop">
+        <RegExpr String="\\." attribute="Escape" context="#stay"/>
+        <DetectChar char="&quot;" attribute="String" context="#pop"/>
+      </context>
+      <context name="Character" attribute="Character" lineEndContext="#pop">
+        <RegExpr String="\\." attribute="Escape" context="#stay"/>
+        <DetectChar char="'" attribute="Character" context="#pop"/>
+      </context>
+      <context name="Raw String" attribute="String" lineEndContext="#stay">
+        <StringDetect String=")%1&quot;" dynamic="true" attribute="String" context="#pop"/>
+      </context>
+      <context name="Multiline String" attribute="String" lineEndContext="#stay">
+        <StringDetect String="&quot;&quot;&quot;" attribute="String" context="#pop"/>
+      </context>
+    </contexts>
+    <itemDatas>
+      <itemData name="Normal" defStyleNum="dsNormal"/>
+      <itemData name="Keyword" defStyleNum="dsKeyword"/>
+      <itemData name="Type" defStyleNum="dsDataType"/>
+      <itemData name="Literal" defStyleNum="dsConstant"/>
+      <itemData name="Intrinsic" defStyleNum="dsBuiltIn"/>
+      <itemData name="Number" defStyleNum="dsDecVal"/>
+      <itemData name="String" defStyleNum="dsString"/>
+      <itemData name="Character" defStyleNum="dsChar"/>
+      <itemData name="Escape" defStyleNum="dsSpecialChar"/>
+      <itemData name="Comment" defStyleNum="dsComment"/>
+      <itemData name="Operator" defStyleNum="dsOperator"/>
+    </itemDatas>
+  </highlighting>
+  <general>
+    <comments>
+      <comment name="singleLine" start="//"/>
+      <comment name="multiLine" start="/*" end="*/" region="Comment"/>
+    </comments>
+    <keywords casesensitive="1"/>
+  </general>
+</language>
