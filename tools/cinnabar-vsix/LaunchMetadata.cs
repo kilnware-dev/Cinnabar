@@ -107,12 +107,14 @@ namespace Cinnabar.Tools
                 ? Values.Value<long?>("configurationRevision") : null;
         }
 
-        internal bool SameSelection(ConfigurationSnapshot<T> other) => other != null &&
+        internal bool SameBuildSelection(ConfigurationSnapshot<T> other) => other != null &&
             ReferenceEquals(Connection, other.Connection) &&
             Values.Value<string>("target") == other.Values.Value<string>("target") &&
             Values.Value<string>("profile") == other.Values.Value<string>("profile") &&
-            Values.Value<string>("platform") == other.Values.Value<string>("platform") &&
-            Launch.SameAs(other.Launch);
+            Values.Value<string>("platform") == other.Values.Value<string>("platform");
+
+        internal bool SameSelection(ConfigurationSnapshot<T> other) =>
+            SameBuildSelection(other) && Launch.SameAs(other.Launch);
     }
 
     // One lock owns both connection and selection, so delayed RPC responses
@@ -122,6 +124,9 @@ namespace Cinnabar.Tools
         private readonly object gate = new object();
         private T connection;
         private ConfigurationSnapshot<T> snapshot;
+        // Publication can update launch metadata for the same configuration.
+        // Explicit Build guards use this generation, not the artifact path.
+        private long operationGeneration;
         internal T Connection { get { lock (gate) return connection; } }
         internal ConfigurationSnapshot<T> Current { get { lock (gate) return snapshot; } }
 
@@ -132,6 +137,7 @@ namespace Cinnabar.Tools
                 if (ReferenceEquals(connection, value)) return;
                 connection = value;
                 snapshot = null;
+                ++operationGeneration;
             }
         }
 
@@ -142,6 +148,7 @@ namespace Cinnabar.Tools
                 if (!ReferenceEquals(connection, value)) return false;
                 connection = null;
                 snapshot = null;
+                ++operationGeneration;
                 return true;
             }
         }
@@ -155,9 +162,26 @@ namespace Cinnabar.Tools
                 if (!ReferenceEquals(connection, value)) return false;
                 if (snapshot?.Revision.HasValue == true &&
                     (!next.Revision.HasValue || next.Revision.Value <= snapshot.Revision.Value)) return false;
+                if (snapshot == null || !snapshot.SameBuildSelection(next)) ++operationGeneration;
                 snapshot = next;
                 return true;
             }
+        }
+
+        internal bool CaptureOperation(T value, out ConfigurationSnapshot<T> selection, out long generation)
+        {
+            lock (gate)
+            {
+                selection = snapshot;
+                generation = operationGeneration;
+                return value != null && ReferenceEquals(connection, value);
+            }
+        }
+
+        internal bool MatchesOperation(T value, long generation)
+        {
+            lock (gate)
+                return value != null && ReferenceEquals(connection, value) && operationGeneration == generation;
         }
 
         internal bool Matches(T value, ConfigurationSnapshot<T> selection)

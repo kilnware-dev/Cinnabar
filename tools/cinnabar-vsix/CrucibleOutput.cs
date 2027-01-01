@@ -148,17 +148,18 @@ namespace Cinnabar.Tools
         // A separate provider for editor analysis also covers unopened
         // dependencies and project-level errors, which VS may not surface
         // from textDocument/publishDiagnostics.
-        internal static Task ReplaceBuildErrorsAsync(string json, string fallback = null) =>
-            ReplaceErrorsAsync(false, json, fallback);
+        internal static Task ReplaceBuildErrorsAsync(string json, string fallback = null, Func<bool> current = null) =>
+            ReplaceErrorsAsync(false, json, fallback, current);
 
         internal static Task ReplaceLiveErrorsAsync(string json, string fallback = null) =>
             ReplaceErrorsAsync(true, json, fallback);
 
-        private static async Task ReplaceErrorsAsync(bool live, string json, string fallback)
+        private static async Task ReplaceErrorsAsync(bool live, string json, string fallback, Func<bool> current = null)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             try
             {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (current != null && !current()) return;
                 var entries = new List<ITableEntry>();
                 var items = string.IsNullOrWhiteSpace(json) ? null : JObject.Parse(json)["diagnostics"] as JArray;
                 if (items != null)
@@ -189,15 +190,24 @@ namespace Cinnabar.Tools
                 }
                 if (entries.Count == 0 && !string.IsNullOrWhiteSpace(fallback))
                     entries.Add(new DiagnosticEntry { Live = live, Text = fallback });
-                GetSource(live).Replace(entries.ToArray());
+                if (current != null && !current()) return;
+                var source = GetSource(live);
+                if (current == null || current()) source.Replace(entries.ToArray());
             }
-            catch (Exception ex) { Write("Could not display diagnostics: " + ex.Message); }
+            catch (Exception ex)
+            {
+                if (current == null || current()) Write("Could not display diagnostics: " + ex.Message);
+            }
         }
 
-        internal static async Task ClearBuildErrorsAsync()
+        internal static async Task ClearBuildErrorsAsync(Func<bool> current = null)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            buildErrors?.Replace(Array.Empty<ITableEntry>());
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (current == null || current()) buildErrors?.Replace(Array.Empty<ITableEntry>());
+            }
+            catch (Exception ex) { Trace.WriteLine(ex, "Cinnabar"); }
         }
 
         internal static async Task ClearLiveErrorsAsync()

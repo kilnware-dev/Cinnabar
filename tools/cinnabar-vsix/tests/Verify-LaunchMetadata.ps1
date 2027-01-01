@@ -14,9 +14,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Launch metadata test compilation failed.' }
     & $exe
     if ($LASTEXITCODE -ne 0) { throw 'Launch metadata tests failed.' }
+    $feedback = Join-Path $directory 'CommandFeedbackTests.exe'
+    & $csc /nologo /target:exe "/out:$feedback" "/reference:$newtonsoft" (Join-Path $PSScriptRoot '..\LaunchMetadata.cs') (Join-Path $PSScriptRoot '..\CommandFeedback.cs') (Join-Path $PSScriptRoot 'CommandFeedbackTests.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'Command feedback test compilation failed.' }
+    & $feedback
+    if ($LASTEXITCODE -ne 0) { throw 'Command feedback tests failed.' }
 }
 finally {
     Remove-Item -LiteralPath (Join-Path $directory 'LaunchMetadataTests.exe') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $directory 'CommandFeedbackTests.exe') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $directory 'Newtonsoft.Json.dll') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $directory -Force
 }

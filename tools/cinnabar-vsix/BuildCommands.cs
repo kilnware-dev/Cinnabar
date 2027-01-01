@@ -255,12 +255,21 @@ namespace Cinnabar.Tools
         private static bool HasAutomaticDiagnostics => Volatile.Read(ref automaticDiagnostics) != 0;
         internal static string Arguments { get; set; } = "";
         internal static bool IsReady => configurationState.Connection != null && busy.CurrentCount != 0;
-        internal static Task WaitForIdleAsync(CancellationToken token) => busy.WaitAsync(token);
-        internal static void ReleaseIdle() => busy.Release();
+        internal static async Task WaitForIdleAsync(CancellationToken token)
+        {
+            await busy.WaitAsync(token);
+            CommandStatus.RefreshCommands();
+        }
+        internal static void ReleaseIdle()
+        {
+            busy.Release();
+            CommandStatus.RefreshCommands();
+        }
         internal static void Connect(JsonRpc rpc)
         {
             if (!ReferenceEquals(configurationState.Connection, rpc)) CancelPendingLaunch();
             configurationState.Connect(rpc);
+            CommandStatus.RefreshCommands();
         }
         internal static void Disconnect(JsonRpc rpc)
         {
@@ -268,12 +277,9 @@ namespace Cinnabar.Tools
             {
                 CancelPendingLaunch();
                 Volatile.Write(ref automaticDiagnostics, 0);
-                _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
-                {
-                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                    if (configurationState.Connection == null && !HasAutomaticDiagnostics)
-                        await CrucibleOutput.ClearBuildErrorsAsync();
-                });
+                CommandStatus.RefreshCommands();
+                _ = CrucibleOutput.ClearBuildErrorsAsync(() =>
+                    configurationState.Connection == null && !HasAutomaticDiagnostics);
             }
         }
         internal static void SetConfigurations(JsonRpc rpc, JObject values)
@@ -283,12 +289,7 @@ namespace Cinnabar.Tools
             if (previous != null && !configurationState.Matches(rpc, previous)) CancelPendingLaunch();
             var error = values.Value<string>("error");
             if (!string.IsNullOrEmpty(error)) CrucibleOutput.Write("Manifest configuration: " + error);
-            _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                var shell = ServiceProvider.GlobalProvider.GetService(typeof(SVsUIShell)) as IVsUIShell;
-                shell?.UpdateCommandUI(0);
-            });
+            CommandStatus.RefreshCommands();
         }
         internal static string Selection(string field) => configurationState.Current?.Values?.Value<string>(field) ?? "";
         internal static string[] Choices(string field) =>
@@ -314,13 +315,14 @@ namespace Cinnabar.Tools
             await busy.WaitAsync();
             try
             {
+                CommandStatus.RefreshCommands();
                 var rpc = configurationState.Connection;
                 if (rpc == null || !Choices(field).Contains(value)) return;
                 var values = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/configure", new JObject { [field] = value });
                 SetConfigurations(rpc, values);
             }
             catch (Exception ex) { CrucibleOutput.Write("Configuration failed: " + ex.Message); }
-            finally { busy.Release(); }
+            finally { ReleaseIdle(); }
         }
 
         internal static async Task ExecuteAsync(string action, long routeTimestamp = 0)
@@ -330,32 +332,50 @@ namespace Cinnabar.Tools
             if (!await busy.WaitAsync(0)) { CrucibleOutput.Write("Another Cinnabar command is running."); return; }
             JsonRpc rpc = null;
             CancellationTokenSource launchCancellation = null;
+            CommandFeedback feedback = null;
+            double? operationMilliseconds = null;
             try
             {
+                CommandStatus.RefreshCommands();
                 await CrucibleOutput.InitializeAsync();
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                if (action == "build") CrucibleOutput.Activate();
                 rpc = configurationState.Connection;
                 if (rpc == null)
                 {
                     CrucibleOutput.Write("Open a folder or solution containing cinnabar.yaml and wait for Crucible to initialize. Check the Crucible output pane if startup failed.");
+                    CrucibleOutput.Activate();
                     return;
                 }
-                if (action == "build")
+                if (!configurationState.CaptureOperation(rpc, out var selection, out var generation)) return;
+                bool isBuild = action == "build";
+                feedback = new CommandFeedback(() => configurationState.MatchesOperation(rpc, generation) &&
+                    (isBuild || configurationState.Matches(rpc, selection)),
+                    action, selection?.Values?.Value<string>("target"), selection?.Values?.Value<string>("profile"),
+                    selection?.Values?.Value<string>("platform"));
+                CommandStatus.Begin(feedback);
+                CrucibleOutput.Write(feedback.Preparing);
+                if (isBuild)
                 {
-                    CrucibleOutput.Write("Building the active Crucible target...");
+                    if (!feedback.Current) return;
                     var preparation = Stopwatch.StartNew();
-                    var build = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { });
-                    preparation.Stop();
-                    if (rpc != configurationState.Connection) return;
+                    JObject build;
+                    try { build = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/build", new { }); }
+                    finally { operationMilliseconds = preparation.Elapsed.TotalMilliseconds; preparation.Stop(); }
+                    if (!feedback.Current) return;
                     CrucibleOutput.Write(build.Value<string>("message"));
                     CrucibleOutput.Write("Target preparation: " + preparation.ElapsedMilliseconds + " ms.");
                     CrucibleOutput.WriteDiagnostics(build.Value<string>("diagnostics"));
                     if (!HasAutomaticDiagnostics)
                         await CrucibleOutput.ReplaceBuildErrorsAsync(build.Value<string>("diagnostics"),
-                            build.Value<bool>("success") ? null : build.Value<string>("message") ?? "Build failed.");
+                            build.Value<bool>("success") ? null : build.Value<string>("message") ?? "Build failed.",
+                            () => feedback.Current && !HasAutomaticDiagnostics);
+                    if (!feedback.Current) return;
                     if (build.Value<bool>("success"))
+                    {
                         CrucibleOutput.Write("Build succeeded: " + build.Value<string>("executable"));
+                        CommandStatus.Finish(feedback, feedback.Ready(operationMilliseconds.Value));
+                    }
+                    else CommandStatus.Finish(feedback, feedback.Failed(operationMilliseconds), failed: true);
                     return;
                 }
 
@@ -363,41 +383,44 @@ namespace Cinnabar.Tools
                 // launch the existing product, without a build or diagnostic
                 // reset, even when the editor contains newer unsaved text.
                 var arguments = Arguments;
-                var selection = configurationState.Current;
-                if (selection == null || !configurationState.Matches(rpc, selection))
+                if (selection == null || !feedback.Current)
                 {
-                    CrucibleOutput.Activate();
                     CrucibleOutput.Write("Wait for the selected Crucible configuration to initialize.");
+                    CommandStatus.Finish(feedback, feedback.Failed(null), failed: true);
                     return;
                 }
                 var lookup = Stopwatch.StartNew();
                 launchCancellation = new CancellationTokenSource();
                 Volatile.Write(ref pendingLaunch, launchCancellation);
-                if (!configurationState.Matches(rpc, selection)) return;
+                if (!feedback.Current) return;
                 // The coordinator owns publication. This query NEVER requests a
                 // build. An idle target resolves immediately; a queued or running
                 // automatic build returns only after its captured revision settles.
-                var result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new JObject
+                JObject result;
+                try
                 {
-                    ["target"] = selection.Values.Value<string>("target"),
-                    ["profile"] = selection.Values.Value<string>("profile"),
-                    ["platform"] = selection.Values.Value<string>("platform")
-                }, launchCancellation.Token);
+                    result = await rpc.InvokeWithParameterObjectAsync<JObject>("cinnabar/launchArtifact", new JObject
+                    {
+                        ["target"] = selection.Values.Value<string>("target"),
+                        ["profile"] = selection.Values.Value<string>("profile"),
+                        ["platform"] = selection.Values.Value<string>("platform")
+                    }, launchCancellation.Token);
+                }
+                finally { operationMilliseconds = lookup.Elapsed.TotalMilliseconds; lookup.Stop(); }
                 launchCancellation.Token.ThrowIfCancellationRequested();
-                if (!configurationState.Matches(rpc, selection)) return;
-                lookup.Stop();
+                if (!feedback.Current) return;
                 CrucibleOutput.Write("Artifact resolution (" + (result?.Value<bool?>("awaitedBuild") == true ?
                     "waited for scheduled build" : "idle lookup") + "): " + lookup.Elapsed.TotalMilliseconds.ToString("F1") +
                     " ms; command to resolved path: " + elapsed().ToString("F1") + " ms.");
                 if (!LaunchResponse.TryResolve(selection, result, out string executable, out string directory, out string message))
                 {
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                    if (!configurationState.Matches(rpc, selection) || launchCancellation.IsCancellationRequested) return;
-                    CrucibleOutput.Activate();
+                    if (!feedback.Current || launchCancellation.IsCancellationRequested) return;
                     CrucibleOutput.Write(message);
+                    CommandStatus.Finish(feedback, feedback.Failed(operationMilliseconds), failed: true);
                     return;
                 }
-                if (!configurationState.Matches(rpc, selection) || launchCancellation.IsCancellationRequested) return;
+                if (!feedback.Current || launchCancellation.IsCancellationRequested) return;
                 if (action == "run")
                 {
                     // Reuse Crucible's existing console wrapper (keeps the window open on exit).
@@ -406,11 +429,13 @@ namespace Cinnabar.Tools
                         "--console-child \"" + executable + "\" " + arguments, directory)?.Dispose();
                     CrucibleOutput.Write("Console process creation returned: " + launch.Elapsed.TotalMilliseconds.ToString("F1") +
                         " ms; command total: " + elapsed().ToString("F1") + " ms (not application startup).");
+                    CommandStatus.Finish(feedback, feedback.LaunchRequested(operationMilliseconds.Value, elapsed(),
+                        result.Value<bool>("awaitedBuild")));
                     return;
                 }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 launchCancellation.Token.ThrowIfCancellationRequested();
-                if (!configurationState.Matches(rpc, selection)) return;
+                if (!feedback.Current) return;
                 var debugger = ServiceProvider.GlobalProvider.GetService(typeof(SVsShellDebugger)) as IVsDebugger4;
                 if (debugger == null) throw new InvalidOperationException("The Visual Studio native debugger is unavailable.");
                 var target = new VsDebugTargetInfo4
@@ -427,19 +452,26 @@ namespace Cinnabar.Tools
                 debugger.LaunchDebugTargets4(1, new[] { target }, processInfo);
                 CrucibleOutput.Write("Native debugger LaunchDebugTargets4 returned: " + debuggerLaunch.Elapsed.TotalMilliseconds.ToString("F1") +
                     " ms; F5/Debug command total: " + elapsed().ToString("F1") + " ms (not first application frame).");
+                CommandStatus.Finish(feedback, feedback.LaunchRequested(operationMilliseconds.Value, elapsed(),
+                    result.Value<bool>("awaitedBuild")));
             }
-            catch (OperationCanceledException) when (launchCancellation?.IsCancellationRequested == true) { }
+            catch (OperationCanceledException) when (launchCancellation?.IsCancellationRequested == true)
+            {
+                if (feedback != null) CommandStatus.Finish(feedback, feedback.Cancelled);
+            }
             catch (Exception ex)
             {
-                if (launchCancellation?.IsCancellationRequested == true || (rpc != null && rpc != configurationState.Connection)) return;
+                if (launchCancellation?.IsCancellationRequested == true || (rpc != null && rpc != configurationState.Connection) ||
+                    (feedback != null && !feedback.Current)) return;
                 CrucibleOutput.Write("Crucible command failed: " + ex.Message);
                 // Launch failures must not erase diagnostics from the last save.
-                if (action == "build" && !HasAutomaticDiagnostics)
-                    await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message);
+                if (action == "build" && feedback != null && !HasAutomaticDiagnostics)
+                    await CrucibleOutput.ReplaceBuildErrorsAsync(null, ex.Message, () => feedback.Current && !HasAutomaticDiagnostics);
+                if (feedback != null) CommandStatus.Finish(feedback, feedback.Failed(operationMilliseconds), failed: true);
                 else
                 {
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                    CrucibleOutput.Activate();
+                    if (rpc == configurationState.Connection) CrucibleOutput.Activate();
                 }
             }
             finally
@@ -449,7 +481,7 @@ namespace Cinnabar.Tools
                     Interlocked.CompareExchange(ref pendingLaunch, null, launchCancellation);
                     launchCancellation.Dispose();
                 }
-                busy.Release();
+                ReleaseIdle();
             }
         }
     }
