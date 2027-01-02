@@ -8,5 +8,5 @@ if not exist "%CSC%" (
 )
 set "OUT=%~dp0..\..\.build\cinnabar-kate-windows"
 if not exist "%OUT%" mkdir "%OUT%"
-"%CSC%" /nologo /target:exe /platform:anycpu /optimize+ /r:System.Web.Extensions.dll "/out:%OUT%\CinnabarKateLsp.exe" "%~dp0CinnabarKateWindows.cs" "%~dp0KateWindowsRun.cs" "%~dp0KateWindowsDocuments.cs"
+"%CSC%" /nologo /target:exe /platform:anycpu /optimize+ /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:%OUT%\CinnabarKateLsp.exe" "%~dp0CinnabarKateWindows.cs" "%~dp0KateWindowsRun.cs" "%~dp0KateWindowsDocuments.cs" "%~dp0KateWindowsDap.cs" "%~dp0KateWindowsWorkspace.cs"
 exit /b %errorlevel%

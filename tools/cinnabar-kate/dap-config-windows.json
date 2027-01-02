@@ -1,0 +1,28 @@
+{
+  "dap": {
+    "cinnabar-lldb": {
+      "url": "https://lldb.llvm.org/use/lldbdap.html",
+      "run": {
+        "command": [
+          "@BRIDGE@",
+          "--dap",
+          "@LLDB_DAP@",
+          "@PYTHON_RUNTIME@"
+        ],
+        "redirectStderr": true,
+        "redirectStdout": true,
+        "supportsSourceRequest": true
+      },
+      "configurations": {
+        "Debug Selected Target": {
+          "request": {
+            "command": "launch",
+            "program": "${file}",
+            "args": "${args|list}",
+            "cwd": "${workdir}"
+          }
+        }
+      }
+    }
+  }
+}

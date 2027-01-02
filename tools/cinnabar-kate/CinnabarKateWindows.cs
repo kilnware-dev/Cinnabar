@@ -195,10 +195,22 @@ internal static class CinnabarKateWindows
         finally { CloseChild(child); }
     }
 
+    [STAThread]
     private static int Main(string[] args)
     {
         try {
             if(args.Length==2 && args[0]=="--run") return KateWindowsRunControl.RunTool(args[1]);
+            if(args.Length==3 && args[0]=="--dap") return KateWindowsDap.Run(args[1],args[2]);
+            if(args.Length==2 && args[0]=="--workspace") return KateWindowsWorkspace.Show(args[1]);
+            if(args.Length==2 && args[0]=="--workspace-status")
+            {
+                Console.WriteLine(WindowsLspMux.Json().Serialize(KateWindowsRunControl.WorkspaceConfiguration(args[1])));return 0;
+            }
+            if(args.Length==5 && args[0]=="--workspace-select")
+            {
+                Console.WriteLine(WindowsLspMux.Json().Serialize(KateWindowsRunControl.WorkspaceConfiguration(args[1],
+                    WindowsLspMux.Object("target",args[2],"profile",args[3],"platform",args[4]))));return 0;
+            }
             return Run(args).GetAwaiter().GetResult();
         }
         catch(Exception ex) { Log("Cinnabar Kate LSP: "+ex.Message); return 1; }

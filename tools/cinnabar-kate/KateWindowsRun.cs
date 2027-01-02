@@ -300,14 +300,53 @@ internal sealed class KateWindowsRunControl : IDisposable
     }
     private void Service()
     {
-        string lease=null;NativeConsoleProcess process=null;bool exited=false,releaseAttempted=false;
+        string lease=null;NativeConsoleProcess process=null;bool exited=false,releaseAttempted=false,debugStarted=false;
         try
         {
-            if(ReadLine(server,128)!="run")throw new InvalidDataException("Unknown Kate Run control action");
+            var action=ReadLine(server,128);
+            if(action=="status" || action=="configure")
+            {
+                var current=mux.Request("cinnabar/configurations");
+                if(action=="configure")
+                {
+                    var requested=WindowsLspMux.Json().DeserializeObject(ReadLine(server,65536)) as Dictionary<string,object>;
+                    if(requested==null || requested.Count!=3)throw new IOException("Expected target, profile and platform selection");
+                    foreach(var field in new[]{"target","profile","platform"})
+                    {
+                        object choices;var selected=Text(requested,field);
+                        if(selected==null || !current.TryGetValue(field+"s",out choices) || !(choices is object[]) ||
+                            Array.IndexOf((object[])choices,selected)<0)
+                            throw new IOException("The selected "+field+" is no longer available; refresh the workspace configuration.");
+                    }
+                    current=mux.Request("cinnabar/configure",requested);
+                    if(!String.IsNullOrEmpty(Text(current,"error")))throw new IOException(Text(current,"error"));
+                    foreach(var field in new[]{"target","profile","platform"})
+                        if(Text(current,field)!=Text(requested,field))throw new IOException("Crucible did not acknowledge the selected "+field);
+                }
+                SendLine(server,WindowsLspMux.Object("phase","configuration","configuration",current));
+                return;
+            }
+            if(action!="run" && action!="debug")throw new InvalidDataException("Unknown Kate launch control action");
             var config=Selection();
             var result=mux.Request("cinnabar/launchArtifact",WindowsLspMux.Object("target",Text(config,"target"),"profile",Text(config,"profile"),"platform",Text(config,"platform"),"currentSource",true));
             lease=Lease(result);
             var launch=Validate(config,result,lease);
+            if(action=="debug")
+            {
+                string pdb=Path.ChangeExtension(launch.Executable,".pdb");
+                if(!File.Exists(pdb) || (File.GetAttributes(pdb)&FileAttributes.ReparsePoint)!=0)
+                    throw new IOException("The selected build did not produce native PDB debug information; select a debug profile.");
+                SendLine(server,WindowsLspMux.Object("phase","ready","target",launch.Target,"executable",launch.Executable,"directory",launch.Directory));
+                if(ReadLine(server,128)!="start")throw new IOException("Debug canceled before launch");
+                // After acknowledgment the exact peer may have started a native
+                // inferior; an adapter/pipe failure is never proof of its exit.
+                debugStarted=true;
+                SendLine(server,WindowsLspMux.Object("phase","started"));
+                var completed=ReadLine(server,128); if(completed!="exited" && completed!="not-started")throw new IOException("Debug disconnected before confirmed inferior exit; lease retained");
+                releaseAttempted=true;Release(lease);lease=null;
+                SendLine(server,WindowsLspMux.Object("phase","completed"));
+                return;
+            }
             SendLine(server,WindowsLspMux.Object("phase","ready","target",launch.Target));
             if(ReadLine(server,128)!="start")throw new IOException("Run canceled before launch");
             process=NativeConsoleProcess.Start(compiler,launch.Executable,launch.Directory);
@@ -324,7 +363,7 @@ internal sealed class KateWindowsRunControl : IDisposable
         }
         finally
         {
-            if(lease!=null && !releaseAttempted && (process==null || exited))
+            if(lease!=null && !releaseAttempted && !debugStarted && (process==null || exited))
                 try {Release(lease);} catch(Exception e){CinnabarKateWindows.Log("Crucible launch lease release failed: "+e.Message);}
             if(process!=null)process.Dispose();
         }
@@ -340,21 +379,46 @@ internal sealed class KateWindowsRunControl : IDisposable
         }
         throw new FileNotFoundException("No cinnabar.yaml above the selected document");
     }
-    private static Dictionary<string,object> Reply(Stream stream)
+    internal static Dictionary<string,object> Reply(Stream stream)
     {
         var response=WindowsLspMux.Json().DeserializeObject(ReadLine(stream,65536)) as Dictionary<string,object>;
         if(response==null)throw new InvalidDataException("Invalid Kate Run response");
         if(Text(response,"phase")=="error")throw new IOException(Text(response,"message")??"Run failed");
         return response;
     }
-    internal static int RunTool(string document)
+    internal static NamedPipeClientStream ConnectTool(string document)
     {
-        using(var client=new NamedPipeClientStream(".",PipeName(FindManifest(document)),PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification))
+        var client=new NamedPipeClientStream(".",PipeName(FindManifest(document)),PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification);
+        try
         {
-            try {client.Connect(3000);}catch(TimeoutException){throw new IOException("Open the workspace in Kate and wait for LSP; close a previous running console if necessary");}
+            try {client.Connect(3000);}catch(TimeoutException){throw new IOException("Open the workspace in Kate and wait for LSP; close a previous running console/debug session if necessary");}
             uint pid;
             if(!CinnabarKateWindows.GetNamedPipeServerProcessId(client.SafePipeHandle,out pid) || !SameExecutable(pid))
-                throw new IOException("Run pipe does not belong to the installed Kate bridge");
+                throw new IOException("Launch pipe does not belong to the installed Kate bridge");
+            return client;
+        }
+        catch {client.Dispose();throw;}
+    }
+    internal static void ToolCommand(Stream client,string action)
+    {
+        var bytes=Encoding.ASCII.GetBytes(action+"\n");client.Write(bytes,0,bytes.Length);client.Flush();
+    }
+    internal static Dictionary<string,object> WorkspaceConfiguration(string document,Dictionary<string,object> requested=null)
+    {
+        using(var client=ConnectTool(document))
+        {
+            ToolCommand(client,requested==null?"status":"configure");
+            if(requested!=null)SendLine(client,requested);
+            var reply=Reply(client);object value;
+            if(Text(reply,"phase")!="configuration" || !reply.TryGetValue("configuration",out value) ||
+                !(value is Dictionary<string,object>))throw new IOException("Crucible did not return workspace configuration");
+            return (Dictionary<string,object>)value;
+        }
+    }
+    internal static int RunTool(string document)
+    {
+        using(var client=ConnectTool(document))
+        {
             var run=Encoding.ASCII.GetBytes("run\n");client.Write(run,0,run.Length);client.Flush();
             var ready=Reply(client);if(Text(ready,"phase")!="ready")throw new IOException("Crucible did not prepare a launch");
             var start=Encoding.ASCII.GetBytes("start\n");client.Write(start,0,start.Length);client.Flush();
@@ -400,13 +464,30 @@ internal sealed class NativeConsoleProcess : IDisposable
     private NativeConsoleProcess(IntPtr handle,uint pid){this.handle=handle;Pid=pid;}
     internal static NativeConsoleProcess Start(string compiler,string image,string directory)
     {
+        return StartCommand(compiler,new[]{"--console-child",image},directory);
+    }
+    internal static NativeConsoleProcess StartCommand(string application,IEnumerable<string> args,string directory)
+    {
         var startup=new StartupInfo{Size=(uint)Marshal.SizeOf(typeof(StartupInfo))};ProcessInfo process;
-        var command=new StringBuilder("\""+compiler+"\" --console-child \""+image+"\"");
+        var command=new StringBuilder(QuoteArgument(application));
+        foreach(string arg in args)command.Append(" ").Append(QuoteArgument(arg));
         const uint createNewConsole=0x10;
-        if(!CreateProcessW(compiler,command,IntPtr.Zero,IntPtr.Zero,false,createNewConsole,IntPtr.Zero,directory,ref startup,out process))
+        if(!CreateProcessW(application,command,IntPtr.Zero,IntPtr.Zero,false,createNewConsole,IntPtr.Zero,directory,ref startup,out process))
             throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not start Crucible's native console wrapper");
         CloseHandle(process.Thread);
         return new NativeConsoleProcess(process.Process,process.Pid);
+    }
+    // Windows CRT command-line quoting, including trailing backslashes.
+    internal static string QuoteArgument(string value)
+    {
+        var result=new StringBuilder("\"");int slashes=0;
+        foreach(char ch in value)
+        {
+            if(ch=='\\'){slashes++;continue;}
+            if(ch=='"'){result.Append('\\',slashes*2+1).Append(ch);slashes=0;continue;}
+            result.Append('\\',slashes).Append(ch);slashes=0;
+        }
+        return result.Append('\\',slashes*2).Append('"').ToString();
     }
     internal int Wait()
     {
