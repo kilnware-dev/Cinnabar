@@ -211,13 +211,13 @@ thread_local i32 global_thread_value = 42;
 \subsubsection{Native External Linkage}\label{sec:native-external-linkage}
 
 \provision
-At namespace scope, \code{extern} without an ABI string declares native external linkage. An ABI string selects a foreign ABI, except \code{"intrinsic"}, which selects compiler-provided linkage (\S\ref{sec:intrinsic-bindings}). A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
+At namespace scope, \code{extern} without an ABI string declares native external linkage. The strings \code{"intrinsic"} and \code{"abstract"} select compiler-provided runtime and proof-only bindings respectively (\S\ref{sec:intrinsic-bindings}); neither selects a foreign ABI. Other supported ABI strings select native calling conventions. A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
 
 \provision
 An external native declaration may omit its body. A definition in another target may supply that body when the declaration is visible to the provider and the canonical qualified name and signature match. The definition shall preserve the declaration's type identity, calling convention, and native symbol identity. A mismatched definition shall not satisfy the declaration. Each required external identity shall have exactly one compatible definition in the selected link closure.
 
 \provision\label{prov:target-local-definition-required}
-An ordinary target-local function declaration need not provide a definition if the function is not called and its address is not formed. A selected call or address formation for such a function requires its matching definition in the target. A missing definition is diagnosed during compilation of the target, rather than deferred to native linking. External, foreign and intrinsic linkage are governed by their respective rules.
+An ordinary target-local function declaration need not provide a definition if the function is not called and its address is not formed. A selected call or address formation for such a function requires its matching definition in the target. A missing definition is diagnosed during compilation of the target, rather than deferred to native linking. External, foreign and compiler-provided linkage are governed by their respective rules.
 
 \provision
 Native symbol identities shall be deterministic across compatible compilation targets and shall distinguish distinct overloads, template specializations, receiver qualifiers and semantically distinct parameter types, including pointer mutability. Source registration order and declaration ordinals shall not determine external identity. The interface encoding and native symbol naming scheme are independent. The exact native ABI and mangling grammar remain to be specified.
@@ -262,14 +262,20 @@ fn main(i32 argc, char** argv) -> i32 {
 \end{cbcode}
 \end{example}
 
-\subsubsection{Intrinsic Bindings}\label{sec:intrinsic-bindings}
+\subsubsection{Compiler-Provided Bindings}\label{sec:intrinsic-bindings}
 
 \provision
-A function declared with \code{extern "intrinsic"} has a compiler-supplied definition, and no separately linked intrinsic implementation library is required. The declaration shall not provide a user function body. Compiler-supported intrinsic identifiers and signatures shall be validated. Intrinsic declarations follow ordinary name lookup, symbol-context visibility, overload resolution, and function type checking. Grouped intrinsic linkage declarations apply the linkage to each enclosed function declaration.
+A runtime function declared with \code{extern "intrinsic"} has a compiler-supplied definition, and no separately linked intrinsic implementation library is required. The declaration shall not provide a user function body. Compiler-supported intrinsic identifiers and signatures shall be validated. Intrinsic declarations follow ordinary name lookup, symbol-context visibility, overload resolution, and function type checking. Grouped intrinsic linkage declarations apply the linkage to each enclosed function declaration.
 
 \provision
 An intrinsic call may be lowered directly to instructions or inlined. An implementation shall supply a callable implementation of an intrinsic where its address is taken or indirect invocation is required. Unused intrinsics need not be physically emitted. Compiler-provided intrinsic templates are permitted only for forms and specializations supported by the implementation; an arbitrary user-defined instantiation is not a new intrinsic implementation.
 
+
+\provision
+A declaration with \code{extern "abstract"} binds a compiler-defined proof operation. It shall be a function declaration without a body, receiver or raised failure interface. The operation identifier, signature and supported template specialization shall be recognized by the compiler as a proof operation. The same binding may be inherited from an enclosing \code{extern "abstract"} declaration group. Ordinary lookup, visibility and argument matching apply; a declaration does not define a new proof rule.
+
+\provision
+An abstract operation is callable directly only in an abstract native contract or proof-only helper. It has no runtime entry point or callable address and emits no native instruction, call, allocation or synchronization. Its effect is a checked transition of the compiler's abstract state. A runtime intrinsic, including a runtime atomic or source-location intrinsic, shall not be declared with this binding. An abstract native contract itself retains its actual native linkage; \code{extern "abstract"} is not a native contract ABI.
 
 \subsubsection{Abstract Native Contracts and Proof Helpers}\label{sec:abstract-native-contracts}
 
@@ -281,7 +287,7 @@ A namespace-scope declaration with the prefix \code{abstract fn} and no native l
 
 \begin{example}
 \begin{cbcode}
-extern "intrinsic" {
+extern "abstract" {
     fn abstract_read_cstring(char* text);
     fn abstract_observe_cstring_length(char* text, usize actual);
 }
@@ -302,7 +308,7 @@ The nested proof helper discharges the input requirement against the actual call
 \end{example}
 
 \begin{informative}
-Compiler-defined proof primitives declared with intrinsic linkage are restricted to abstract contract contexts; the ordinary intrinsic address and indirect-invocation provision does not grant them runtime entry points. The implementation currently supports selected primitive effects and finite lexical helper composition. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
+The current implementation recognizes selected proof operations. Some older source-backed interfaces use intrinsic linkage for these operations; their proof-only restriction remains in force when imported. New declarations use the abstract binding. Finite lexical helper composition is currently supported. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
 \end{informative}
 
 \subsubsection{Nominal Abstract Resources}\label{sec:nominal-abstract-resources}
@@ -316,7 +322,7 @@ Ownership of a storage region, the lifetimes of objects constructed within that 
 \paragraph{Storage-region primitives.}
 The current compiler recognizes the following abstract intrinsic declarations. The domain shall be a resolved nominal class type (not a built-in type, pointer or reference).
 \begin{cbcode}
-extern "intrinsic" {
+extern "abstract" {
     template<typename domain_t>
     fn abstract_observe_region_allocation(mut void* ptr, usize size);
     template<typename domain_t>
@@ -329,13 +335,13 @@ extern "intrinsic" {
 A region allocation claim establishes a fresh owned region at the actual non-null observed native address with the stated extent and, when provided, valid alignment. It establishes available storage, not initialized bytes or a constructed typed object (\S\ref{sec:available-storage}). Construction, byte initialization, access and destruction remain subject to the applicable requirements. A region release claim requires the original native pointer argument and a live region of precisely that domain and allocation identity, with no outstanding object lifetime or other obligation preventing release. A nonzero numerical address, pointer equality or a different domain is insufficient.
 
 \begin{informative}
-The implemented nominal release form observes a completed void native operation; status-dependent mapped-region release is not established by this form. Legacy \texttt{abstract \#memory} declarations and their add/remove operations remain compatibility forms. Existing compiler-defined ordinary and Windows aligned heap domains remain distinct; neither is implicitly equated with a nominal tag. Source-backed interface replay has been checked across distinct same-spelled provider declarations; general persisted interface round-trip coverage is not claimed.
+The implemented nominal release form observes a completed void native operation; status-dependent mapped-region release is not established by this form. Storage-region ownership is described through compiler-defined abstract operations, not a separately declared abstract memory container. Existing compiler-defined ordinary and Windows aligned heap domains remain distinct; neither is implicitly equated with a nominal tag. Source-backed interface replay has been checked across distinct same-spelled provider declarations; general persisted interface round-trip coverage is not claimed.
 \end{informative}
 
 \paragraph{Value-resource primitives.}
 The current compiler recognizes the following distinct ownership primitives for non-Boolean integral and pointer representations.
 \begin{cbcode}
-extern "intrinsic" {
+extern "abstract" {
     template<typename domain_t, typename value_t>
     fn abstract_acquire_resource(value_t actual);
     template<typename domain_t, typename value_t>
@@ -365,6 +371,8 @@ extern "intrinsic" {
     template<typename value_t>
     fn atomic_compare_exchange(mut value_t& object, value_t expected,
         value_t desired, u08 success, u08 failure) -> value_t;
+}
+extern "abstract" {
     template<typename value_t>
     fn abstract_require_atomic_compare_exchange(mut value_t* cell,
         value_t expected, value_t desired, u08 success, u08 failure);
@@ -380,7 +388,7 @@ The abstract pair establishes the target and applicable order requirements befor
 \paragraph{Logical atomic words on opaque resources.}
 The current compiler additionally recognizes a restricted abstract bridge for a logical integral word attached to a live value-resource generation, independently of native byte storage. The declarations are:
 \begin{cbcode}
-extern "intrinsic" {
+extern "abstract" {
     template<typename domain_t, typename handle_t, typename value_t>
     fn abstract_observe_logical_atomic_init(handle_t handle,
         value_t initial);
