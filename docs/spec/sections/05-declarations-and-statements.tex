@@ -271,6 +271,40 @@ A function declared with \code{extern "intrinsic"} has a compiler-supplied defin
 An intrinsic call may be lowered directly to instructions or inlined. An implementation shall supply a callable implementation of an intrinsic where its address is taken or indirect invocation is required. Unused intrinsics need not be physically emitted. Compiler-provided intrinsic templates are permitted only for forms and specializations supported by the implementation; an arbitrary user-defined instantiation is not a new intrinsic implementation.
 
 
+\subsubsection{Abstract Native Contracts and Proof Helpers}\label{sec:abstract-native-contracts}
+
+\provision
+A foreign function declaration may provide an abstract contract body using \code{extern "C" abstract fn} or the corresponding supported foreign ABI. The body describes the requirements and effects of the native operation rather than supplying a second native implementation. A direct call to that function within its own abstract body observes its actual native operation and result. State claims associated with the observation shall concern the actual arguments, actual result and applicable path; a claim cannot substitute a fabricated observation for the native operation. Such contracts are subject to the external-interface trust boundary in \S\ref{sec:external-state-effects}.
+
+\provision
+A namespace-scope declaration with the prefix \code{abstract fn} and no native linkage defines a proof-only helper. In the currently supported form the helper has a body, a void result, no receiver and no raised failure interface. It has no runtime entry point or callable address. It may be called directly within an abstract body, including within another proof-only helper. Ordinary lookup, argument binding and source visibility apply. Its applicable preconditions and effects compose with those of the enclosing abstract body, retaining each path's actual native arguments and observation. It shall not initiate another native observation, fabricate a native result, or be used in ordinary runtime code. Recursive helper invocation is not a supported proof-composition form.
+
+\begin{example}
+\begin{cbcode}
+extern "intrinsic" {
+    fn abstract_read_cstring(char* text);
+    fn abstract_observe_cstring_length(char* text, usize actual);
+}
+abstract fn require_text(char* text) {
+    abstract_read_cstring(text);
+}
+abstract fn check_text(char* text) {
+    require_text(text);
+}
+extern "C" abstract fn strlen(char* text) -> usize {
+    check_text(text);
+    usize actual = strlen(text);
+    abstract_observe_cstring_length(text, actual);
+    return actual;
+}
+\end{cbcode}
+The nested proof helper discharges the input requirement against the actual caller's state. The self-call observes the foreign operation; the subsequent compiler-supplied abstract primitive relates the returned length to the original string. Neither helper emits a separate native function.
+\end{example}
+
+\begin{informative}
+Compiler-defined proof primitives declared with intrinsic linkage are restricted to abstract contract contexts; the ordinary intrinsic address and indirect-invocation provision does not grant them runtime entry points. The implementation currently supports selected primitive effects and finite lexical helper composition. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
+\end{informative}
+
 \subsubsection{Dynamic Function Bindings}\label{sec:dynamic-function-bindings}
 
 \begin{grammarcode}
