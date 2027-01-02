@@ -305,6 +305,107 @@ The nested proof helper discharges the input requirement against the actual call
 Compiler-defined proof primitives declared with intrinsic linkage are restricted to abstract contract contexts; the ordinary intrinsic address and indirect-invocation provision does not grant them runtime entry points. The implementation currently supports selected primitive effects and finite lexical helper composition. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
 \end{informative}
 
+\subsubsection{Nominal Abstract Resources}\label{sec:nominal-abstract-resources}
+
+\provision
+An abstract resource domain is identified by its resolved nominal type declaration, not by a textual name, a numeric identifier, or the representation of a value. An alias of that type denotes the same domain; unrelated declarations, including declarations having the same spelling, do not. Domain tags have no required runtime object. A textual state claim shall not establish a compiler-owned nominal domain in place of its resolved type identity.
+
+\provision
+Ownership of a storage region, the lifetimes of objects constructed within that region, and ownership of a foreign resource represented by a value are distinct state facts. Acquiring one shall not imply the others. Each acquired ownership identity carries a corresponding obligation to release or transfer it according to its contract. Claims of acquisition and release shall describe the actual native operation on the applicable path, not a second runtime operation or fabricated observation. A valid release consumes the matching live ownership identity exactly once; equal addresses or equal value representations do not renew an ended identity.
+
+\paragraph{Storage-region primitives.}
+The current compiler recognizes the following abstract intrinsic declarations. The domain shall be a resolved nominal class type (not a built-in type, pointer or reference).
+\begin{cbcode}
+extern "intrinsic" {
+    template<typename domain_t>
+    fn abstract_observe_region_allocation(mut void* ptr, usize size);
+    template<typename domain_t>
+    fn abstract_observe_region_allocation(mut void* ptr, usize size, usize alignment);
+    template<typename domain_t>
+    fn abstract_observe_region_release(mut void* ptr);
+}
+\end{cbcode}
+\provision
+A region allocation claim establishes a fresh owned region at the actual non-null observed native address with the stated extent and, when provided, valid alignment. It establishes available storage, not initialized bytes or a constructed typed object (\S\ref{sec:available-storage}). Construction, byte initialization, access and destruction remain subject to the applicable requirements. A region release claim requires the original native pointer argument and a live region of precisely that domain and allocation identity, with no outstanding object lifetime or other obligation preventing release. A nonzero numerical address, pointer equality or a different domain is insufficient.
+
+\begin{informative}
+The implemented nominal release form observes a completed void native operation; status-dependent mapped-region release is not established by this form. Legacy \texttt{abstract \#memory} declarations and their add/remove operations remain compatibility forms. Existing compiler-defined ordinary and Windows aligned heap domains remain distinct; neither is implicitly equated with a nominal tag. Source-backed interface replay has been checked across distinct same-spelled provider declarations; general persisted interface round-trip coverage is not claimed.
+\end{informative}
+
+\paragraph{Value-resource primitives.}
+The current compiler recognizes the following distinct ownership primitives for non-Boolean integral and pointer representations.
+\begin{cbcode}
+extern "intrinsic" {
+    template<typename domain_t, typename value_t>
+    fn abstract_acquire_resource(value_t actual);
+    template<typename domain_t, typename value_t>
+    fn abstract_require_resource(value_t actual);
+    template<typename domain_t, typename value_t>
+    fn abstract_release_resource(value_t actual);
+}
+\end{cbcode}
+\provision
+Acquisition attaches a fresh ownership generation to the actual observed native result, its exact representation and nominal domain. A copy preserving that identity is an alias, not a new owner. Equal bits alone, an unrelated observation, or a representation-changing operation followed by a conversion back does not establish the original receipt. The requirement primitive establishes the matching live original native argument before the observation; the release primitive consumes that identity after an actual observation on the modeled releasing outcome. A failed operation may preserve the obligation when its contract so specifies. Every alias of a retired generation loses its resource authority. A later acquisition receives a fresh identity even when its native representation is numerically equal to the old one.
+
+\provision
+Acquiring a value resource does not assert a backing memory region, a live typed object, initialized bytes, access permission, non-nullness or any particular numeric range. Such claims, when applicable, require their own established facts. This permits ownership of opaque integral or pointer handles without treating their representation as allocated storage.
+
+\begin{informative}
+The current generic value-resource implementation is sequential and checks exact scalar and pointer receipts. General aggregate representation, concurrent ownership transfer and persisted interface round-trip support are not asserted by this clause.
+\end{informative}
+
+\subsubsection{Runtime Atomics and Abstract Atomic Transitions}\label{sec:abstract-atomic-transitions}
+
+\provision
+A runtime atomic intrinsic performs the atomic operation on the designated live storage (\S\ref{sec:concurrent-execution}, \S\ref{sec:standard-atomics}). A compiler-defined abstract atomic intrinsic instead describes the checked transition of an observed native operation. It emits no additional atomic instruction, function call or runtime synchronization. A foreign contract may use such a transition only when the actual native implementation provides the stated semantics. The native observation and applicable preconditions determine its result and effects; an abstract transition cannot make a non-atomic native operation atomic.
+
+The runtime old-value compare-exchange intrinsic and the currently supported abstract old-value compare-exchange pair have distinct signatures:
+\begin{cbcode}
+extern "intrinsic" {
+    template<typename value_t>
+    fn atomic_compare_exchange(mut value_t& object, value_t expected,
+        value_t desired, u08 success, u08 failure) -> value_t;
+    template<typename value_t>
+    fn abstract_require_atomic_compare_exchange(mut value_t* cell,
+        value_t expected, value_t desired, u08 success, u08 failure);
+    template<typename value_t>
+    fn abstract_observe_atomic_compare_exchange(mut value_t* cell,
+        value_t expected, value_t desired, u08 success, u08 failure,
+        value_t observed);
+}
+\end{cbcode}
+\provision
+The abstract pair establishes the target and applicable order requirements before the native self-call and consumes its actual old-value result after the observation. The target, expected and desired values and orders shall agree with the corresponding native operation. A successful strong compare-exchange writes the desired value; failure preserves the cell. The observation receipt shall not be duplicated, replaced by an inferred literal, reused for another operation, or omitted.
+
+\paragraph{Logical atomic words on opaque resources.}
+The current compiler additionally recognizes a restricted abstract bridge for a logical integral word attached to a live value-resource generation, independently of native byte storage. The declarations are:
+\begin{cbcode}
+extern "intrinsic" {
+    template<typename domain_t, typename handle_t, typename value_t>
+    fn abstract_observe_logical_atomic_init(handle_t handle,
+        value_t initial);
+    template<typename domain_t, typename handle_t, typename value_t,
+        typename status_t>
+    fn abstract_require_logical_atomic_compare_exchange(handle_t handle,
+        value_t expected, value_t desired, u08 success_order,
+        u08 failure_order, status_t success_code, bool success_when_equal);
+    template<typename domain_t, typename handle_t, typename value_t,
+        typename status_t>
+    fn abstract_observe_logical_atomic(handle_t handle, status_t actual);
+    template<typename domain_t, typename handle_t, typename value_t>
+    fn abstract_require_logical_atomic_store(handle_t handle,
+        value_t desired, u08 order);
+    template<typename domain_t, typename handle_t, typename value_t>
+    fn abstract_observe_logical_atomic(handle_t handle);
+}
+\end{cbcode}
+\provision
+The initialization claim requires the actual fresh resource creation observation and a live ownership receipt; resource acquisition alone does not initialize a logical word. A compare-exchange or store requires the original handle generation, its own current word epoch and a matching preflight before native observation. The compare-exchange status denotes success exactly according to its declared predicate: equality with \code{success_code} if \code{success_when_equal} is true, inequality otherwise. It is the actual native status, not a fabricated old word. Success establishes the desired word and advances its epoch; failure preserves word and epoch. Store observes actual completion of a void native operation and advances the epoch. The matching post-observation consumes the receipt once; retirement of the resource ends its logical word.
+
+\begin{informative}
+This bridge currently admits closed sequential native providers, exact integral words and orders, a supported bounded integral status representation, and provably distinct representations of simultaneous live logical cells. It does not establish native storage or mutex access permission, validate an operating-system implementation, or establish general concurrent synchronization or happens-before. Those are separate obligations under \S\ref{sec:concurrent-execution} and \S\ref{sec:static-state-verification}.
+\end{informative}
+
 \subsubsection{Dynamic Function Bindings}\label{sec:dynamic-function-bindings}
 
 \begin{grammarcode}
