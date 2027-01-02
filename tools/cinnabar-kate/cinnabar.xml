@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE language SYSTEM "language.dtd">
-<language name="Cinnabar" version="1" kateversion="5.79" section="Sources"
+<language name="Cinnabar" version="2" kateversion="5.79" section="Sources"
           extensions="*.cb;*.cbi" priority="10">
   <highlighting>
     <list name="keywords">
@@ -15,6 +15,7 @@
       <item>const</item>
       <item>concept</item>
       <item>continue</item>
+      <item>contract</item>
       <item>decltype</item>
       <item>default</item>
       <item>delete</item>

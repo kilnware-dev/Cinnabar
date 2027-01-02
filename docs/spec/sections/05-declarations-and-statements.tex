@@ -211,7 +211,7 @@ thread_local i32 global_thread_value = 42;
 \subsubsection{Native External Linkage}\label{sec:native-external-linkage}
 
 \provision
-At namespace scope, \code{extern} without an ABI string declares native external linkage. The strings \code{"intrinsic"} and \code{"abstract"} select compiler-provided runtime and proof-only bindings respectively (\S\ref{sec:intrinsic-bindings}); neither selects a foreign ABI. Other supported ABI strings select native calling conventions. A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
+At namespace scope, \code{extern} without an ABI string declares native external linkage. The string \code{"intrinsic"} selects compiler-provided operations (\S\ref{sec:intrinsic-bindings}), distinguished by their declaration kind: \code{fn} is a runtime intrinsic and \code{contract} is a proof-only primitive. It does not select a foreign ABI. Supported foreign ABI strings select native calling conventions. A declaration without either form has ordinary target-local identity, subject to the existing rules for exported library definitions. File export and module visibility control semantic interface exposure independently of linkage; it is not required on an external definition that supplies an already exported declaration.
 
 \provision
 An external native declaration may omit its body. A definition in another target may supply that body when the declaration is visible to the provider and the canonical qualified name and signature match. The definition shall preserve the declaration's type identity, calling convention, and native symbol identity. A mismatched definition shall not satisfy the declaration. Each required external identity shall have exactly one compatible definition in the selected link closure.
@@ -272,35 +272,35 @@ An intrinsic call may be lowered directly to instructions or inlined. An impleme
 
 
 \provision
-A declaration with \code{extern "abstract"} binds a compiler-defined proof operation. It shall be a function declaration without a body, receiver or raised failure interface. The operation identifier, signature and supported template specialization shall be recognized by the compiler as a proof operation. The same binding may be inherited from an enclosing \code{extern "abstract"} declaration group. Ordinary lookup, visibility and argument matching apply; a declaration does not define a new proof rule.
+A declaration of the form \code{extern "intrinsic" contract} followed by a compiler-reserved operation identifier, parameter list and semicolon binds a compiler-defined contract primitive. It has no \code{fn} keyword, body, receiver or raised failure interface. The identifier, signature and supported template specialization shall be recognized by the compiler as a proof-only operation. The same binding may be inherited from an enclosing \code{extern "intrinsic"} declaration group. Ordinary lookup, visibility and argument matching apply; a declaration does not define a new proof rule.
 
 \provision
-An abstract operation is callable directly only in an abstract native contract or proof-only helper. It has no runtime entry point or callable address and emits no native instruction, call, allocation or synchronization. Its effect is a checked transition of the compiler's abstract state. A runtime intrinsic, including a runtime atomic or source-location intrinsic, shall not be declared with this binding. An abstract native contract itself retains its actual native linkage; \code{extern "abstract"} is not a native contract ABI.
+A contract primitive is callable directly only within a native contract or proof-only contract helper. It has no runtime entry point or callable address and emits no native instruction, call, allocation or synchronization. Its effect is a checked transition of the compiler's abstract state. A runtime intrinsic, including a runtime atomic or source-location intrinsic, shall use \code{fn}, not \code{contract}. A native contract itself retains its actual native linkage.
 
-\subsubsection{Abstract Native Contracts and Proof Helpers}\label{sec:abstract-native-contracts}
-
-\provision
-A foreign function declaration may provide an abstract contract body using \code{extern "C" abstract fn} or the corresponding supported foreign ABI. The body describes the requirements and effects of the native operation rather than supplying a second native implementation. A direct call to that function within its own abstract body observes its actual native operation and result. State claims associated with the observation shall concern the actual arguments, actual result and applicable path; a claim cannot substitute a fabricated observation for the native operation. Such contracts are subject to the external-interface trust boundary in \S\ref{sec:external-state-effects}.
+\subsubsection{Native Contracts and Proof-Only Contract Helpers}\label{sec:abstract-native-contracts}
 
 \provision
-A namespace-scope declaration with the prefix \code{abstract fn} and no native linkage defines a proof-only helper. In the currently supported form the helper has a body, a void result, no receiver and no raised failure interface. It has no runtime entry point or callable address. It may be called directly within an abstract body, including within another proof-only helper. Ordinary lookup, argument binding and source visibility apply. Its applicable preconditions and effects compose with those of the enclosing abstract body, retaining each path's actual native arguments and observation. It shall not initiate another native observation, fabricate a native result, or be used in ordinary runtime code. Recursive helper invocation is not a supported proof-composition form.
+A foreign function declaration may provide an inline contract body using \code{extern "C" contract fn} or the corresponding supported foreign ABI. The body describes the requirements and effects of the native operation rather than supplying a second native implementation. A direct call to that function within its own contract body observes its actual native operation and result. State claims associated with the observation shall concern the actual arguments, actual result and applicable path; a claim cannot substitute a fabricated observation for the native operation. Such contracts are subject to the external-interface trust boundary in \S\ref{sec:external-state-effects}.
+
+\provision
+A namespace-scope declaration with \code{contract} followed directly by its identifier and no native linkage or \code{fn} keyword defines a proof-only helper. In the currently supported form the helper has a body, a void result, no receiver and no raised failure interface. It has no runtime entry point or callable address. It may be called directly within a contract body, including within another proof-only helper. Ordinary lookup, argument binding and source visibility apply. Its applicable preconditions and effects compose with those of the enclosing contract body, retaining each path's actual native arguments and observation. It shall not initiate another native observation, fabricate a native result, or be used in ordinary runtime code. Recursive helper invocation is not a supported proof-composition form.
 
 \begin{example}
 \begin{cbcode}
-extern "abstract" {
-    fn abstract_read_cstring(char* text);
-    fn abstract_observe_cstring_length(char* text, usize actual);
+extern "intrinsic" {
+    contract __require_readable_cstring(char* text);
+    contract __observe_cstring_length(char* text, usize actual);
 }
-abstract fn require_text(char* text) {
-    abstract_read_cstring(text);
+contract require_text(char* text) {
+    __require_readable_cstring(text);
 }
-abstract fn check_text(char* text) {
+contract check_text(char* text) {
     require_text(text);
 }
-extern "C" abstract fn strlen(char* text) -> usize {
+extern "C" contract fn strlen(char* text) -> usize {
     check_text(text);
     usize actual = strlen(text);
-    abstract_observe_cstring_length(text, actual);
+    __observe_cstring_length(text, actual);
     return actual;
 }
 \end{cbcode}
@@ -308,7 +308,7 @@ The nested proof helper discharges the input requirement against the actual call
 \end{example}
 
 \begin{informative}
-The current implementation recognizes selected proof operations. Some older source-backed interfaces use intrinsic linkage for these operations; their proof-only restriction remains in force when imported. New declarations use the abstract binding. Finite lexical helper composition is currently supported. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
+The current implementation recognizes selected proof operations. Some older source-backed interfaces use intrinsic linkage for these operations; their proof-only restriction remains in force when imported. New declarations use \code{extern "intrinsic" contract} and the canonical compiler-reserved identifiers. Older compiler spellings, including \code{extern "abstract" fn} and \code{abstract fn}, may be accepted during source-backed interface migration only; these are not additional normative declaration forms. Finite lexical helper composition is currently supported. Some specialized native effects require direct declaration-local claims; general composition of those specialized contracts, result-bearing helpers and additional observation forms are not asserted by this clause.
 \end{informative}
 
 \subsubsection{Nominal Abstract Resources}\label{sec:nominal-abstract-resources}
@@ -322,13 +322,13 @@ Ownership of a storage region, the lifetimes of objects constructed within that 
 \paragraph{Storage-region primitives.}
 The current compiler recognizes the following abstract intrinsic declarations. The domain shall be a resolved nominal class type (not a built-in type, pointer or reference).
 \begin{cbcode}
-extern "abstract" {
+extern "intrinsic" {
     template<typename domain_t>
-    fn abstract_observe_region_allocation(mut void* ptr, usize size);
+    contract __observe_region_allocation(mut void* ptr, usize size);
     template<typename domain_t>
-    fn abstract_observe_region_allocation(mut void* ptr, usize size, usize alignment);
+    contract __observe_region_allocation(mut void* ptr, usize size, usize alignment);
     template<typename domain_t>
-    fn abstract_observe_region_release(mut void* ptr);
+    contract __observe_region_release(mut void* ptr);
 }
 \end{cbcode}
 \provision
@@ -341,13 +341,13 @@ The implemented nominal release form observes a completed void native operation;
 \paragraph{Value-resource primitives.}
 The current compiler recognizes the following distinct ownership primitives for non-Boolean integral and pointer representations.
 \begin{cbcode}
-extern "abstract" {
+extern "intrinsic" {
     template<typename domain_t, typename value_t>
-    fn abstract_acquire_resource(value_t actual);
+    contract __acquire_resource(value_t actual);
     template<typename domain_t, typename value_t>
-    fn abstract_require_resource(value_t actual);
+    contract __require_resource_alive(value_t actual);
     template<typename domain_t, typename value_t>
-    fn abstract_release_resource(value_t actual);
+    contract __release_resource(value_t actual);
 }
 \end{cbcode}
 \provision
@@ -359,6 +359,23 @@ Acquiring a value resource does not assert a backing memory region, a live typed
 \begin{informative}
 The current generic value-resource implementation is sequential and checks exact scalar and pointer receipts. General aggregate representation, concurrent ownership transfer and persisted interface round-trip support are not asserted by this clause.
 \end{informative}
+
+\paragraph{Composable standard contracts.}
+The standard module \code{std::contracts} exposes reusable proof-only contracts over the compiler primitives. For example, nominal value-resource acquisition, liveness and release may be composed in an inline native contract:
+
+\begin{cbcode}
+include <std>;
+import <std::contracts>;
+
+class resource_domain {};
+extern "C" contract fn close_resource(i32 handle) {
+    std::contracts::require_resource_alive<resource_domain,i32>(handle);
+    close_resource(handle);
+    std::contracts::release_resource<resource_domain,i32>(handle);
+}
+\end{cbcode}
+
+These contracts preserve the same nominal receipt and actual observation requirements as the primitives. They do not themselves call a native function or assert a fact from a name alone. An ordinary proof-only contract does not implicitly attach itself to a runtime declaration with the same name.
 
 \subsubsection{Runtime Atomics and Abstract Atomic Transitions}\label{sec:abstract-atomic-transitions}
 
@@ -372,12 +389,12 @@ extern "intrinsic" {
     fn atomic_compare_exchange(mut value_t& object, value_t expected,
         value_t desired, u08 success, u08 failure) -> value_t;
 }
-extern "abstract" {
+extern "intrinsic" {
     template<typename value_t>
-    fn abstract_require_atomic_compare_exchange(mut value_t* cell,
+    contract __require_atomic_compare_exchange(mut value_t* cell,
         value_t expected, value_t desired, u08 success, u08 failure);
     template<typename value_t>
-    fn abstract_observe_atomic_compare_exchange(mut value_t* cell,
+    contract __observe_atomic_compare_exchange(mut value_t* cell,
         value_t expected, value_t desired, u08 success, u08 failure,
         value_t observed);
 }
@@ -388,23 +405,23 @@ The abstract pair establishes the target and applicable order requirements befor
 \paragraph{Logical atomic words on opaque resources.}
 The current compiler additionally recognizes a restricted abstract bridge for a logical integral word attached to a live value-resource generation, independently of native byte storage. The declarations are:
 \begin{cbcode}
-extern "abstract" {
+extern "intrinsic" {
     template<typename domain_t, typename handle_t, typename value_t>
-    fn abstract_observe_logical_atomic_init(handle_t handle,
+    contract __observe_logical_atomic_init(handle_t handle,
         value_t initial);
     template<typename domain_t, typename handle_t, typename value_t,
         typename status_t>
-    fn abstract_require_logical_atomic_compare_exchange(handle_t handle,
+    contract __require_logical_atomic_compare_exchange(handle_t handle,
         value_t expected, value_t desired, u08 success_order,
         u08 failure_order, status_t success_code, bool success_when_equal);
     template<typename domain_t, typename handle_t, typename value_t,
         typename status_t>
-    fn abstract_observe_logical_atomic(handle_t handle, status_t actual);
+    contract __observe_logical_atomic(handle_t handle, status_t actual);
     template<typename domain_t, typename handle_t, typename value_t>
-    fn abstract_require_logical_atomic_store(handle_t handle,
+    contract __require_logical_atomic_store(handle_t handle,
         value_t desired, u08 order);
     template<typename domain_t, typename handle_t, typename value_t>
-    fn abstract_observe_logical_atomic(handle_t handle);
+    contract __observe_logical_atomic(handle_t handle);
 }
 \end{cbcode}
 \provision
