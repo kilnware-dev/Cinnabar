@@ -16,6 +16,36 @@ using Microsoft.Win32.SafeHandles;
 
 internal static class CinnabarKateWindows
 {
+    // Kate's Windows QProcess provides redirected named-pipe handles opened
+    // for overlapped I/O. Console.OpenStandardInput() can stall on this pipe
+    // after the initial frame. Read the actual inherited handle through a
+    // non-owning FileStream with its real synchronous/overlapped mode.
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetStdHandle(int standardHandle);
+    [DllImport("kernel32.dll")]
+    private static extern uint GetFileType(IntPtr handle);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock { internal IntPtr Status; internal UIntPtr Information; }
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationFile(IntPtr handle,out IoStatusBlock status,out uint information,
+        uint length,int informationClass);
+
+    internal static Stream OpenEditorInput()
+    {
+        const int standardInput=-10,fileModeInformation=16;
+        const uint fileTypePipe=3, synchronousAlert=0x10, synchronousNonAlert=0x20;
+        var handle=GetStdHandle(standardInput);
+        if(handle==IntPtr.Zero || handle==new IntPtr(-1))
+            throw new IOException("Missing redirected Kate standard input");
+        if(GetFileType(handle)!=fileTypePipe)
+            return Console.OpenStandardInput();
+        IoStatusBlock status;uint mode;
+        if(NtQueryInformationFile(handle,out status,out mode,sizeof(uint),fileModeInformation)!=0)
+            throw new IOException("Cannot determine the inherited Kate input pipe mode");
+        bool overlapped=(mode&(synchronousAlert|synchronousNonAlert))==0;
+        return new FileStream(new SafeFileHandle(handle,false),FileAccess.Read,4096,overlapped);
+    }
+
     private const int StartupMilliseconds = 30000;
     private const int MaxFrame = 64 * 1024 * 1024;
 
@@ -154,7 +184,7 @@ internal static class CinnabarKateWindows
     {
         if (args.Length != 2 || args[0] != "--compiler" || !IsLocalAbsolute(args[1]) || !File.Exists(args[1]))
             throw new ArgumentException("Supply --compiler with the absolute local Crucible executable path");
-        var input=Console.OpenStandardInput(); var output=Console.OpenStandardOutput();
+        var input=OpenEditorInput(); var output=Console.OpenStandardOutput();
         Dictionary<string,object> message,parameters;
         byte[] initialize=ReadFrame(input,out message);
         object value;

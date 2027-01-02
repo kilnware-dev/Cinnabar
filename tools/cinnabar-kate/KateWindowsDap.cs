@@ -52,7 +52,7 @@ internal sealed class KateWindowsDap
 {
     private readonly Process adapter;
     private readonly string adapterPath;
-    private readonly Stream input=Console.OpenStandardInput(),output=Console.OpenStandardOutput(),toAdapter;
+    private readonly Stream input=CinnabarKateWindows.OpenEditorInput(),output=Console.OpenStandardOutput(),toAdapter;
     private readonly object gate=new object(),adapterWriter=new object(),clientWriter=new object();
     private readonly Dictionary<int,int> requests=new Dictionary<int,int>();
     private int adapterSeq,clientSeq;
