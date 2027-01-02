@@ -2,6 +2,7 @@
 """Optional real Linux smoke: one actual Crucible daemon, changed/dirty/failed Run."""
 
 import argparse
+import json
 from pathlib import Path
 import queue
 import subprocess
@@ -112,17 +113,38 @@ targets:
                 fresh = run()
                 assert fresh.returncode == 9, (fresh.stdout, fresh.stderr)
 
-                invalid = source("missing_symbol")
+                artifact = Path(config["launchArtifact"])
+                before = (artifact.read_bytes(), artifact.stat().st_mtime_ns)
+                invalid = source("+")
                 doc.write_text(invalid)
                 notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": 3},
                                                   "contentChanges": [{"text": invalid}]})
                 notify("textDocument/didSave", {"textDocument": {"uri": uri}})
                 barrier(5)
                 failed = run()
-                assert failed.returncode == 1 and failed.stderr, (failed.stdout, failed.stderr)
-                print("PASS real Linux daemon: exact initial/current Run, dirty rejection, invalid-source rejection")
-                notify("shutdown", id_=6)
-                answer(6)
+                assert failed.returncode == 1 and "CAT1001" in failed.stderr, (failed.stdout, failed.stderr)
+                # Explicit negative receipt distinguishes a failed saved-source build
+                # from a missing daemon, transport error, or arbitrary exit code.
+                notify("cinnabar/launchArtifact", {"currentSource": True}, 6)
+                rejected = answer(6)
+                assert rejected["success"] is False and rejected["currentSource"] is False, rejected
+                assert not rejected["executable"] and not rejected["launchLease"], rejected
+                diagnostics = json.loads(rejected["diagnostics"])["diagnostics"]
+                assert any(item["code"] == "CAT1001" and
+                           Path(item["location"]["path"]).name == doc.name and
+                           item["location"]["line"] == 0 for item in diagnostics), diagnostics
+                assert (artifact.read_bytes(), artifact.stat().st_mtime_ns) == before
+                # The failed launch must not poison the next fresh build or hold a lease.
+                doc.write_text(source(11))
+                notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": 4},
+                                                  "contentChanges": [{"text": source(11)}]})
+                notify("textDocument/didSave", {"textDocument": {"uri": uri}})
+                barrier(7)
+                recovered = run()
+                assert recovered.returncode == 11, (recovered.stdout, recovered.stderr)
+                print("PASS real Linux daemon: exact initial/current Run, dirty rejection, invalid-source receipt/diagnostics and unchanged image, recovered Run")
+                notify("shutdown", id_=8)
+                answer(8)
                 notify("exit")
                 bridge.stdin.close()
                 assert bridge.wait(timeout=15) == 0

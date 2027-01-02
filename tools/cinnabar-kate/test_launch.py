@@ -1,6 +1,7 @@
 """Portable launch protocol checks; Linux socket ownership is tested in the smoke test."""
 
 import io
+import json
 import os
 from pathlib import Path
 import socket
@@ -100,6 +101,20 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual([call[0] for call in mux.calls],
                          ["cinnabar/configurations", "cinnabar/launchArtifact"])
 
+    def test_failed_build_preserves_structured_diagnostic(self):
+        receipt = {**self.receipt, "success": False, "launchLease": "", "message": "Build failed.",
+                   "diagnostics": json.dumps({"diagnostics": [{"code": "CAT1001",
+                       "message": "Expected expression", "location": {"path": "main.cb", "line": 0}}]})}
+        mux = FakeMux(self.config, receipt)
+        client, worker = self.serve(mux)
+        with client, client.makefile("rb") as stream:
+            send_control(client, {"action": "launch"})
+            result = read_control(stream)
+            self.assertFalse(result["ok"])
+            self.assertIn("main.cb:1: CAT1001 Expected expression", result["error"])
+        worker.join(timeout=3)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(mux.calls), 2)
     def test_two_phase_launch_retains_until_exit_release(self):
         mux = FakeMux(self.config, self.receipt)
         client, worker = self.serve(mux)

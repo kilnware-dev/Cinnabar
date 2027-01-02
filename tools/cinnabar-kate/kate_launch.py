@@ -165,12 +165,37 @@ def selection(configuration):
     return values, executable, working
 
 
+def failure_message(result):
+    """Show actual saved-build diagnostics, not merely a generic failed build."""
+    message = result.get("message") or "Current-source launch failed"
+    if not isinstance(message, str):
+        message = "Current-source launch failed"
+    try:
+        report = json.loads(result.get("diagnostics") or "{}")
+        diagnostics = report.get("diagnostics", []) if isinstance(report, dict) else []
+    except (TypeError, ValueError):
+        diagnostics = []
+    if isinstance(diagnostics, list):
+        for item in diagnostics:
+            if not isinstance(item, dict) or item.get("severity", "error") != "error":
+                continue
+            code, detail, location = item.get("code"), item.get("message"), item.get("location")
+            if (not isinstance(code, str) or not code.startswith("CAT")
+                    or not isinstance(location, dict) or not isinstance(detail, str)):
+                continue
+            path, line = location.get("path"), location.get("line")
+            if not isinstance(path, str) or type(line) is not int or line < 0:
+                continue
+            # Bound the message for the local JSON control protocol.
+            return f"{message[:1024]}: {path[:2048]}:{line + 1}: {code[:32]} {detail[:2048]}"
+    return message[:1024]
+
 def validate_receipt(configuration, result):
     values, executable, working = selection(configuration)
     if any(result.get(key) != value for key, value in values.items()):
         raise RuntimeError("Selected configuration changed before launch")
     if result.get("success") is not True or result.get("runnable") is not True:
-        raise RuntimeError(result.get("message") or "Current-source launch failed")
+        raise RuntimeError(failure_message(result))
     if (result.get("currentSource") is not True
             or not isinstance(result.get("awaitedBuild"), bool)
             or not isinstance(result.get("buildRevision"), str)

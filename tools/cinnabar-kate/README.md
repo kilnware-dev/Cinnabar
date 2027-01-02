@@ -40,7 +40,7 @@ python3 "$HOME/.local/share/cinnabar-kate/kate_launch.py" select --target app --
 python3 "$HOME/.local/share/cinnabar-kate/kate_launch.py" run -- argument1 argument2
 ```
 
-The `select` action changes the daemon's existing target/profile/platform rather than starting a new process. `status` reports the current selection and choices. Both Run and Debug use the same selected target. A failed or unsaved build never falls back to a previously built executable.
+The `select` action changes the daemon's existing target/profile/platform rather than starting a new process. `status` reports the current selection and choices. Both Run and Debug use the same selected target. A failed or unsaved build never falls back to a previously built executable. For a failed saved-source build, Run and Debug show the compiler diagnostic code, source file, and line when the daemon supplies them.
 
 ### Debug Selected Target (native Kate GDB plugin)
 
@@ -64,6 +64,6 @@ Real Linux compiler smoke (does not require Kate GUI):
 python3 -B smoke_linux.py /absolute/path/to/crucible
 ```
 
-The smoke uses a temporary proof-enabled executable and verifies exact return codes for original and changed source, rejects unsaved editor text and rejects invalid saved source. For the live KDE test, open a project, verify syntax/hover/completion, invoke Run, edit and save a return value, invoke Run again, then create an invalid edit and confirm no old program launches. Restore valid code, set a breakpoint, use the debugger profile, inspect a local, step, and stop. Confirm the console remains after Run and a second Run succeeds after release. **The portable tests pass on Windows; the real Linux smoke and actual Kate/GDB GUI still require a Linux validation run.**
+The smoke uses a temporary proof-enabled executable and verifies exact return codes for original and changed source. It rejects unsaved editor text, requires a real CAT1001 saved-source diagnostic from the daemon with no executable or lease, verifies that the last good image is unchanged, and checks that a corrected build runs. A disconnected daemon or unrelated failure cannot satisfy the invalid-source case. For the live KDE test, open a project, verify syntax/hover/completion, invoke Run, edit and save a return value, invoke Run again, then create an invalid edit and confirm no old program launches. Restore valid code, set a breakpoint, use the debugger profile, inspect a local, step, and stop. Confirm the console remains after Run and a second Run succeeds after release. **The portable tests pass on Windows; the real Linux smoke and actual Kate/GDB GUI still require a Linux validation run.**
 
 Primary references: [Kate syntax definitions](https://docs.kde.org/stable_kf6/en/kate/katepart/highlight.html), [LSP Client](https://docs.kde.org/stable_kf6/en/kate/kate/kate-application-plugin-lspclient.html), [External Tools](https://docs.kde.org/stable_kf6/en/kate/kate/kate-application-plugin-external-tools.html), [GDB/DAP plugin](https://docs.kde.org/trunk_kf6/en/kate/kate/kate-application-plugin-gdb.html), and [Konsole options](https://docs.kde.org/stable_kf6/en/konsole/konsole/command-line-options.html).
