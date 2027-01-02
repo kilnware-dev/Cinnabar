@@ -20,20 +20,21 @@ internal static class CinnabarKateWindows
     private const int MaxFrame = 64 * 1024 * 1024;
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+    internal static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
 
-    private static void Log(string message)
+    internal static void Log(string message)
     {
         try { Console.Error.WriteLine(message); } catch (IOException) { }
     }
 
-    private static byte[] ReadInitialize(Stream input, out Dictionary<string, object> parameters)
+    internal static byte[] ReadFrame(Stream input, out Dictionary<string, object> message)
     {
         var header = new List<byte>();
         while (header.Count < 8192)
         {
             int next = input.ReadByte();
-            if (next < 0) throw new InvalidDataException("Missing LSP initialize headers");
+            if (next < 0 && header.Count==0) { message=null; return null; }
+            if (next < 0) throw new InvalidDataException("Truncated LSP headers");
             header.Add((byte)next);
             int n = header.Count;
             if ((n >= 2 && header[n-1] == 10 && header[n-2] == 10) ||
@@ -61,11 +62,8 @@ internal static class CinnabarKateWindows
             offset+=count;
         }
         var serializer=new JavaScriptSerializer { MaxJsonLength=MaxFrame, RecursionLimit=100 };
-        var message=serializer.DeserializeObject(new UTF8Encoding(false, true).GetString(body)) as Dictionary<string, object>;
-        object method, value;
-        if (message==null || !message.TryGetValue("method", out method) || !Equals(method, "initialize") ||
-            !message.TryGetValue("params", out value) || (parameters=value as Dictionary<string, object>)==null)
-            throw new InvalidDataException("Expected LSP initialize as first message");
+        message=serializer.DeserializeObject(new UTF8Encoding(false,true).GetString(body)) as Dictionary<string,object>;
+        if (message==null) throw new InvalidDataException("Expected an LSP object");
         var original=header.ToArray();
         var frame=new byte[original.Length+body.Length];
         Buffer.BlockCopy(original,0,frame,0,original.Length);
@@ -73,13 +71,13 @@ internal static class CinnabarKateWindows
         return frame;
     }
 
-    private static string Text(Dictionary<string,object> map, string key)
+    internal static string Text(Dictionary<string,object> map, string key)
     {
         object value;
         return map.TryGetValue(key,out value) ? value as string : null;
     }
 
-    private static string LocalUri(string value)
+    internal static string LocalUri(string value)
     {
         Uri uri;
         if (!Uri.TryCreate(value,UriKind.Absolute,out uri) || !uri.IsFile || uri.IsUnc ||
@@ -89,7 +87,7 @@ internal static class CinnabarKateWindows
         return uri.LocalPath;
     }
 
-    private static bool IsLocalAbsolute(string path)
+    internal static bool IsLocalAbsolute(string path)
     {
         return path!=null && path.Length>=3 && Char.IsLetter(path[0]) && path[1]==':' &&
             (path[2]=='\\' || path[2]=='/');
@@ -157,8 +155,12 @@ internal static class CinnabarKateWindows
         if (args.Length != 2 || args[0] != "--compiler" || !IsLocalAbsolute(args[1]) || !File.Exists(args[1]))
             throw new ArgumentException("Supply --compiler with the absolute local Crucible executable path");
         var input=Console.OpenStandardInput(); var output=Console.OpenStandardOutput();
-        Dictionary<string,object> parameters;
-        byte[] initialize=ReadInitialize(input,out parameters);
+        Dictionary<string,object> message,parameters;
+        byte[] initialize=ReadFrame(input,out message);
+        object value;
+        if(initialize==null || message==null || Text(message,"method")!="initialize" ||
+            !message.TryGetValue("params",out value) || (parameters=value as Dictionary<string,object>)==null)
+            throw new InvalidDataException("Expected LSP initialize as first message");
         var manifest=ManifestPath(parameters);
         Process child=null;
         try
@@ -172,17 +174,20 @@ internal static class CinnabarKateWindows
             child.ErrorDataReceived += (sender,eventArgs) => { if(eventArgs.Data!=null) Log(eventArgs.Data); };
             child.Start(); child.BeginOutputReadLine(); child.BeginErrorReadLine();
             using(var pipe=Connect(child))
+            using(var mux=new WindowsLspMux(pipe))
+            using(var control=new KateWindowsRunControl(manifest,Path.GetFullPath(args[1]),mux))
             {
-                await pipe.WriteAsync(initialize,0,initialize.Length);
-                await pipe.FlushAsync();
-                Task upload=input.CopyToAsync(pipe);
-                Task download=pipe.CopyToAsync(output);
-                await Task.WhenAny(upload,download);
-                // Named pipes have no write-half shutdown. Editor EOF or
-                // server disconnect closes only this exact owned connection.
+                mux.Send(initialize);
+                Task upload=Task.Run(()=>mux.ForwardEditor(input));
+                Task download=Task.Run(()=>mux.ForwardServer(output));
+                Task completed=await Task.WhenAny(upload,download);
+                // Editor EOF or server disconnect closes only this exact
+                // connection. An outstanding started Run retains its lease
+                // if the editor is lost, never releases prematurely.
+                mux.Dispose();
+                control.Dispose();
                 pipe.Dispose();
-                if(upload.IsCompleted) await upload;
-                if(download.IsCompleted) await download;
+                await completed;
                 await output.FlushAsync();
             }
             return 0;
@@ -192,7 +197,10 @@ internal static class CinnabarKateWindows
 
     private static int Main(string[] args)
     {
-        try { return Run(args).GetAwaiter().GetResult(); }
+        try {
+            if(args.Length==2 && args[0]=="--run") return KateWindowsRunControl.RunTool(args[1]);
+            return Run(args).GetAwaiter().GetResult();
+        }
         catch(Exception ex) { Log("Cinnabar Kate LSP: "+ex.Message); return 1; }
     }
 }
