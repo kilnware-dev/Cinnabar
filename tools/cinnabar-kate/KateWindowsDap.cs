@@ -203,8 +203,10 @@ internal sealed class KateWindowsDap
                     argv[1]!="--comm-file" || argv[2]!=comm || argv[3]!="--launch-target" ||
                     !SamePath(argv[4],lease.Executable) || !argv.Skip(5).SequenceEqual(arguments))
                     throw new IOException("Unexpected native debugger terminal launch arguments");
-                terminal=NativeConsoleProcess.StartCommand(adapterPath,argv.Skip(1),lease.Directory);
-                terminalStarted=true;reply["success"]=true;reply["body"]=Object("processId",terminal.Pid);
+                uint helper;
+                terminal=KateWindowsDebugConsole.Start(adapterPath,argv.Skip(1),lease.Directory,adapter.Id,
+                    started=>terminalStarted=started,out helper);
+                reply["success"]=true;reply["body"]=Object("processId",helper);
                 CinnabarKateWindows.Log("Cinnabar native debugger console PID "+terminal.Pid.ToString(CultureInfo.InvariantCulture));
             }
         }

@@ -230,6 +230,7 @@ internal static class CinnabarKateWindows
     {
         try {
             if(args.Length==2 && args[0]=="--run") return KateWindowsRunControl.RunTool(args[1]);
+            if(args.Length>=9 && args[0]=="--debug-console-host") return KateWindowsDebugConsole.Host(args);
             if(args.Length==3 && args[0]=="--dap") return KateWindowsDap.Run(args[1],args[2]);
             if(args.Length==2 && args[0]=="--workspace") return KateWindowsWorkspace.Show(args[1]);
             if(args.Length==2 && args[0]=="--workspace-status")

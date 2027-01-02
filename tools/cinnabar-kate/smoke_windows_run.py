@@ -23,7 +23,7 @@ from smoke_windows import frame, read
 # Direct input only to the exact console PID acknowledged by our Run bridge.
 # This separate helper is launched without an existing console. It never uses
 # keyboard focus, SendKeys, or any unrelated user window.
-def acknowledge_console(pid):
+def acknowledge_console(pid,expected_text=None):
     kernel=ctypes.WinDLL('kernel32',use_last_error=True)
     kernel.FreeConsole() # a test helper may inherit an automation console
     kernel.AttachConsole.argtypes=[wintypes.DWORD]
@@ -34,6 +34,29 @@ def acknowledge_console(pid):
         pids=(wintypes.DWORD*64)()
         count=kernel.GetConsoleProcessList(pids,64)
         assert 0<count<=64 and pid in pids[:count], 'Not the acknowledged Run console'
+        if expected_text is not None:
+            # Read the actual retained visible output buffer, not bridge logs.
+            class Coord(ctypes.Structure):
+                _fields_=[('x',ctypes.c_short),('y',ctypes.c_short)]
+            class Rect(ctypes.Structure):
+                _fields_=[('left',ctypes.c_short),('top',ctypes.c_short),('right',ctypes.c_short),('bottom',ctypes.c_short)]
+            class Info(ctypes.Structure):
+                _fields_=[('size',Coord),('cursor',Coord),('attributes',wintypes.WORD),('window',Rect),('maximum',Coord)]
+            kernel.CreateFileW.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+            kernel.CreateFileW.restype=wintypes.HANDLE
+            kernel.CloseHandle.argtypes=[wintypes.HANDLE]
+            screen=kernel.CreateFileW('CONOUT$',0x80000000,3,None,3,0,None)
+            if screen==ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                info=Info()
+                kernel.GetConsoleScreenBufferInfo.argtypes=[wintypes.HANDLE,ctypes.POINTER(Info)]
+                assert kernel.GetConsoleScreenBufferInfo(screen,ctypes.byref(info))
+                kernel.ReadConsoleOutputCharacterW.argtypes=[wintypes.HANDLE,wintypes.LPWSTR,wintypes.DWORD,Coord,ctypes.POINTER(wintypes.DWORD)]
+                count=info.size.x*(min(info.cursor.y+1,info.size.y))
+                text=ctypes.create_unicode_buffer(count+1);read=wintypes.DWORD()
+                assert kernel.ReadConsoleOutputCharacterW(screen,text,count,Coord(0,0),ctypes.byref(read))
+                if any(part not in text.value for part in expected_text):raise AssertionError('Expected retained console text not visible yet')
+            finally:kernel.CloseHandle(screen)
         class Key(ctypes.Structure):
             _fields_=[('down',wintypes.BOOL),('repeat',wintypes.WORD),('virtual',wintypes.WORD),
                       ('scan',wintypes.WORD),('character',wintypes.WCHAR),('state',wintypes.DWORD)]
@@ -58,9 +81,9 @@ def acknowledge_console(pid):
 
 
 class Workspace:
-    def __init__(self,root,bridge,compiler,kind):
+    def __init__(self,root,bridge,compiler,kind,manifest=None,source=None,files=None):
         self.root=root;self.bridge=bridge;self.compiler=compiler
-        (root/'cinnabar.yaml').write_text(f'''version: "2026.12"
+        (root/'cinnabar.yaml').write_text(manifest or f'''version: "2026.12"
 profiles:
   debug:
     optimization: O0
@@ -70,7 +93,8 @@ targets:
     type: {kind}
     entry: main.cb
 ''')
-        self.doc=root/'main.cb';self.source=('export fn sample(i32 value) -> i32 { return value; }\n' if kind=='interface' else self.app(7));self.doc.write_bytes((self.source.replace('\n','\r\n') if kind=='interface' else self.source).encode('utf-8'))
+        self.doc=root/'main.cb';self.source=source or ('export fn sample(i32 value) -> i32 { return value; }\n' if kind=='interface' else self.app(7));self.doc.write_bytes((self.source.replace('\n','\r\n') if kind=='interface' else self.source).encode('utf-8'))
+        for path,contents in (files or {}).items():(root/path).write_text(contents)
         self.log=(root/'bridge.log').open('w+',encoding='utf-8')
         self.process=subprocess.Popen([str(bridge),'--compiler',str(compiler)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.log,cwd=root,creationflags=subprocess.CREATE_NO_WINDOW)
         self.messages=queue.Queue();self.events=[];self.version=1
@@ -160,12 +184,19 @@ targets:
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bridge',type=Path,nargs='?');parser.add_argument('compiler',type=Path,nargs='?')
-    parser.add_argument('--visible-run',action='store_true');parser.add_argument('--acknowledge-console',type=int);parser.add_argument('--ack-log',type=Path)
+    parser.add_argument('--expect-console-text',action='append');parser.add_argument('--visible-run',action='store_true');parser.add_argument('--acknowledge-console',type=int);parser.add_argument('--ack-log',type=Path)
     args=parser.parse_args()
     if sys.platform!='win32':parser.error('Windows is required')
     if args.acknowledge_console is not None:
         assert args.ack_log is not None
-        try:acknowledge_console(args.acknowledge_console);args.ack_log.write_text('acknowledged exact owned console')
+        try:
+            end=time.monotonic()+8
+            while True:
+                try:acknowledge_console(args.acknowledge_console,args.expect_console_text);break
+                except AssertionError:
+                    if time.monotonic()>=end:raise
+                    time.sleep(.15)
+            args.ack_log.write_text('acknowledged exact owned console')
         except Exception:args.ack_log.write_text(traceback.format_exc());raise
         return
     bridge=args.bridge.resolve(strict=True);compiler=args.compiler.resolve(strict=True)

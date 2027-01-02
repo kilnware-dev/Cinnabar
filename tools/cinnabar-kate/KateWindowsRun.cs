@@ -129,7 +129,7 @@ internal sealed class KateWindowsRunControl : IDisposable
     private static extern SafePipeHandle CreateNamedPipeW(string name,uint openMode,uint pipeMode,uint maxInstances,
         uint outBuffer,uint inBuffer,uint timeout,ref SecurityAttributes attributes);
     [DllImport("kernel32.dll",SetLastError=true)]
-    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out uint pid);
+    internal static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out uint pid);
 
     private readonly NamedPipeServerStream server;
     private readonly WindowsLspMux mux;
@@ -143,7 +143,7 @@ internal sealed class KateWindowsRunControl : IDisposable
         using(var sha=SHA256.Create())
             return "Cinnabar.Kate.Run."+sid.Value+"."+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-","");
     }
-    private static NamedPipeServerStream CreateServer(string name)
+    internal static NamedPipeServerStream CreateServer(string name)
     {
         var sid=WindowsIdentity.GetCurrent().User;
         var acl=new PipeSecurity();acl.SetAccessRuleProtection(true,false);acl.SetOwner(sid);
@@ -161,7 +161,7 @@ internal sealed class KateWindowsRunControl : IDisposable
         }
         finally {pin.Free();}
     }
-    private static bool SameExecutable(uint pid)
+    internal static bool SameExecutable(uint pid)
     {
         try
         {
@@ -466,14 +466,14 @@ internal sealed class NativeConsoleProcess : IDisposable
     {
         return StartCommand(compiler,new[]{"--console-child",image},directory);
     }
-    internal static NativeConsoleProcess StartCommand(string application,IEnumerable<string> args,string directory)
+    internal static NativeConsoleProcess StartCommand(string application,IEnumerable<string> args,string directory,bool newConsole=true)
     {
         var startup=new StartupInfo{Size=(uint)Marshal.SizeOf(typeof(StartupInfo))};ProcessInfo process;
         var command=new StringBuilder(QuoteArgument(application));
         foreach(string arg in args)command.Append(" ").Append(QuoteArgument(arg));
         const uint createNewConsole=0x10;
-        if(!CreateProcessW(application,command,IntPtr.Zero,IntPtr.Zero,false,createNewConsole,IntPtr.Zero,directory,ref startup,out process))
-            throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not start Crucible's native console wrapper");
+        if(!CreateProcessW(application,command,IntPtr.Zero,IntPtr.Zero,false,newConsole?createNewConsole:0,IntPtr.Zero,directory,ref startup,out process))
+            throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not start the native console process");
         CloseHandle(process.Thread);
         return new NativeConsoleProcess(process.Process,process.Pid);
     }
